@@ -83,7 +83,7 @@
 	},
 	"dependencies": {
 		"@nocoo/basalt": "^3.6.3",
-		"jose": "6.2.18"
+		"jose": "6.2.19"
 	},
 	"patchedDependencies": {
 		"@nocoo/basalt@3.6.3": "patches/@nocoo%2Fbasalt@3.6.3.patch"
