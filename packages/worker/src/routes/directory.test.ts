@@ -154,9 +154,9 @@ describe("followed PR contributors and memberships", () => {
 				),
 			);
 			expect(concurrent.barrierArrivals()).toBe(2);
-			expect(responses.map((response) => response.status).sort()).toEqual([
-				200, 409,
-			]);
+			expect(
+				responses.map((response) => response.status).sort((a, b) => a - b),
+			).toEqual([200, 409]);
 			const winner = responses.findIndex((response) => response.status === 200);
 			expect(
 				concurrent.raw

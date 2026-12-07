@@ -523,10 +523,9 @@ describe("explicit discovery and refresh commands", () => {
 				),
 			);
 			expect(concurrent.barrierArrivals()).toBe(2);
-			expect(results.map((r) => r.status).sort()).toEqual([
-				"added",
-				"already_observed",
-			]);
+			expect(
+				results.map((r) => r.status).sort((a, b) => a.localeCompare(b)),
+			).toEqual(["added", "already_observed"]);
 			expect(new Set(results.map((r) => r.job?.id)).size).toBe(1);
 			expect(
 				concurrent.raw.query("SELECT COUNT(*) AS n FROM pr_observations").get(),
@@ -537,10 +536,9 @@ describe("explicit discovery and refresh commands", () => {
 					removeObservation(db, "cli", results[0]!.observation.id, 1, 200),
 				),
 			);
-			expect(removed.map((r) => r.status).sort()).toEqual([
-				"already_stopped",
-				"removed",
-			]);
+			expect(
+				removed.map((r) => r.status).sort((a, b) => a.localeCompare(b)),
+			).toEqual(["already_stopped", "removed"]);
 		} finally {
 			concurrent.close();
 		}
