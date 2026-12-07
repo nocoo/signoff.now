@@ -43,7 +43,9 @@ test("persists policy instructions and priority with CAS, scopes and reevaluatio
 			instructions,
 		});
 	const responses = await Promise.all([save(), save()]);
-	expect(responses.map((r) => r.status).sort()).toEqual([200, 409]);
+	expect(responses.map((r) => r.status).sort((a, b) => a - b)).toEqual([
+		200, 409,
+	]);
 	expect((await page()).instructions).toEqual(instructions);
 	expect(
 		sqlite.raw.query("SELECT input_revision FROM ai_evaluations").get(),

@@ -18,9 +18,9 @@
 		"tooling/*"
 	],
 	"devDependencies": {
-		"@biomejs/biome": "2.6.9",
+		"@biomejs/biome": "2.6.10",
 		"@cloudflare/workers-types": "5.20261129.1",
-		"@playwright/test": "1.65.1",
+		"@playwright/test": "1.65.2",
 		"@types/bun": "1.4.5",
 		"@vitest/coverage-v8": "^5.1.2",
 		"bun-types": "1.4.5",
@@ -29,9 +29,9 @@
 		"lint-staged": "^17.6.3",
 		"turbo": "2.11.13",
 		"typescript": "7.0.2",
-		"vite": "8.4.0",
+		"vite": "8.4.1",
 		"vitest": "5.1.2",
-		"wrangler": "4.168.0"
+		"wrangler": "4.171.0"
 	},
 	"scripts": {
 		"dev": "turbo run dev --filter=@signoff/web",
@@ -76,10 +76,10 @@
 		"postcss": "^8.5.23",
 		"sharp": "^0.35.5",
 		"tar": "^7.5.16",
-		"tailwind-merge": "3.7.2",
+		"tailwind-merge": "3.7.3",
 		"tmp": "^0.2.6",
 		"undici": "6.29.1",
-		"vite": "^8.3.5",
+		"vite": "^8.4.1",
 		"ws": "8.23.0",
 		"source-map-js": "^1.2.2"
 	},
