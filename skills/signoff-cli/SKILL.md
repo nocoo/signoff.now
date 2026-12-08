@@ -1,6 +1,6 @@
 ---
 name: signoff-cli
-description: Query cached SignOff PR status and maintain the shared web/CLI watch list from another local project. Use for SignOff PR readiness, checks, watch membership, explicit discovery or refresh, and integrating a local app with SignOff without publishing the CLI.
+description: "Query cached SignOff PR readiness/checks and manage the shared watch list locally via the SignOff CLI."
 ---
 
 # SignOff local CLI
