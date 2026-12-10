@@ -1,6 +1,6 @@
 /**
  * Apply ordered SQL migrations to a SQLite database (bun:sqlite).
- * Used by unit tests; production uses wrangler d1 migrations apply.
+ * Used by unit tests; production uses cf d1 migrations apply.
  */
 import { Database } from "bun:sqlite";
 import { readdirSync, readFileSync } from "node:fs";

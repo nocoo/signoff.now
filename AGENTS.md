@@ -6,7 +6,8 @@ Docs: [README](README.md) · [Index](docs/README.md) · [Collector](docs/14-coll
 ## Commands & Pitfalls
 
 - `bun run dev:all` / `start:all`: stop one first; `.env` (`0600`) holds secrets; live ADO needs `az` login.
-- `bun run db:seed:local --directory-only`: Sample directory only. CLIs: `signoff`, `gitinfo`, `pulse`.
+- Cloudflare CLI (`cf@1.0.0`, config in `packages/worker/cloudflare.config.ts`): `bun run cf:typegen` (`cf workers types`), `bun run build:worker` (`build:web` + `cf build` → `packages/worker/.cloudflare/output`), `bun run deploy:check` (`cf deploy --prebuilt --dry-run`), `bun run dev:worker` (`cf dev` on `127.0.0.1:37042`).
+- D1 (`a94a2bfd-e1e9-4795-a282-eaf2beb9352b`): `bun run db:migrate:local` / `db:migrate:remote` (`cf d1 migrations apply <UUID> --dir ../db/migrations`), `bun run db:seed:local --directory-only` (Sample directory only). CLIs: `signoff`, `gitinfo`, `pulse`.
 
 ## Invariants
 
@@ -29,7 +30,7 @@ Docs: [README](README.md) · [Index](docs/README.md) · [Collector](docs/14-coll
 
 Follows `system1-quality` ([quality-slots.yml](.github/workflows/quality-slots.yml)); hooks via `bun run prepare`.
 
-- `L2`, `L3`: `N/A` (`L1`/`L4` cover Worker); `P1`: `wrangler deploy --dry-run` reusing `B1`.
+- `L2`, `L3`: `N/A` (`L1`/`L4` cover Worker); `P1`: `cf deploy --prebuilt --dry-run` reusing `B1` (`packages/worker/.cloudflare/output`).
 - `L1` 80% x4 repo-wide and local `G1`/`S3` pre-commit / `B1`/`L4` pre-push are `planned` ([Ops](docs/24-local-dev-and-runtime-ops.md)).
 
 ## Skills
@@ -40,8 +41,8 @@ Follows `system1-quality` ([quality-slots.yml](.github/workflows/quality-slots.y
 
 | Lane | Endpoint / State | Boundary |
 | --- | --- | --- |
-| Dev | `https://signoff.dev.hexly.ai` (`7042`→`37042`), local D1 | Reuse stack; stop before switching |
-| Tests | `--local --persist-to`, temp SQLite (`test-e2e.ts`) | Isolated; run E2E sequentially |
+| Dev | `https://signoff.dev.hexly.ai` (`7042`→`37042`), local D1 (`packages/worker/.cloudflare/state`) | Reuse stack; stop before switching |
+| Tests | `cf dev --mode test` + `SIGNOFF_CF_PERSIST_PATH`, temp SQLite (`test-e2e.ts`) | Isolated; run E2E sequentially |
 
 <!-- BEGIN:turborepo-agent-rules -->
 

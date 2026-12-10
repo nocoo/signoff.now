@@ -1,5 +1,5 @@
 /**
- * Minimal Worker entry so wrangler.toml has a valid `main`.
+ * Minimal Worker entry placeholder for the db package.
  * Real API/SPA worker will replace this (see future architecture docs).
  */
 export default {

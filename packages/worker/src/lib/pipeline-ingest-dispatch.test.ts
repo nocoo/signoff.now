@@ -295,7 +295,9 @@ describe("06 §5.4 Phase 0 dispatch matrix", () => {
 	 */
 	test("the digest guard is not conditioned on chunk index", async () => {
 		const src = await Bun.file(
-			fileURLToPath(new URL("./pipeline-ingest-write.ts", import.meta.url)),
+			fileURLToPath(
+				new URL("./pipeline-ingest-write.ts", import.meta.url).href,
+			),
 		).text();
 
 		// Anchor on the guard's OUTCOME, not on its condition text: a decoy `if`

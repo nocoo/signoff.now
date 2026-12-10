@@ -12,7 +12,7 @@
 
 SignOff helps maintainers manage Azure DevOps projects and understand their PR queues. It shows reviews, policies, multiple builds and their stages, along with blockers, responsible people, and concrete next actions. This phase focuses on PRs; issues and ADO work items come later.
 
-**Live ADO PR collection is available locally:** Azure CLI provides authentication for read-only ADO API requests, and the collector publishes normalized PR, policy, build and stage snapshots through the local Worker into Wrangler SQLite. The global Live / Sample switch separates real data from five sample projects, 13 repositories, and 46 PRs across ADO and GitHub. Live GitHub collection will use the same normalized contract in a later phase.
+**Live ADO PR collection is available locally:** Azure CLI provides authentication for read-only ADO API requests, and the collector publishes normalized PR, policy, build and stage snapshots through the local Worker into Miniflare D1 SQLite. The global Live / Sample switch separates real data from five sample projects, 13 repositories, and 46 PRs across ADO and GitHub. Live GitHub collection will use the same normalized contract in a later phase.
 
 The existing Activity / Score APIs and ADO activity CLI remain available separately. Their ingest contract is not connected to the new PR snapshot tables. The `pulse` helper can query GitHub, but does not feed this workbench.
 
@@ -142,17 +142,17 @@ bun run dev
 
 Open `http://localhost:7042`. Vite proxies `/api` to the local Worker on `37042`. The dev script includes the local upstream and demo flag. If you already have a trusted HTTPS reverse proxy, `https://signoff.dev.hexly.ai` is supported.
 
-If the page opens but its data does not load, check `curl --max-time 10 http://127.0.0.1:37042/api/live` and compare actual list/query timings. A listening port or a single successful health probe does not establish dashboard health. Inspect Worker request logs before restarting; repeated slowness while awake needs investigation beyond sleep recovery. Preserve `.wrangler/state` and never seed existing data during recovery. The collector reconnects independently.
+If the page opens but its data does not load, check `curl --max-time 10 http://127.0.0.1:37042/api/live` and compare actual list/query timings. A listening port or a single successful health probe does not establish dashboard health. Inspect Worker request logs before restarting; repeated slowness while awake needs investigation beyond sleep recovery. Preserve `packages/worker/.cloudflare/state` and never seed existing data during recovery. The collector reconnects independently.
 
 Migration 0036 indexes non-null collection lease tokens. Claim queries must seek the current lease, including when no job is available; scanning retained job history on each daemon poll blocks other local D1 requests as history grows. A regression checks the query plans of the actual claim statements. Apply pending local migrations with `bun run db:migrate:local`.
 
 Collection history expires 12 hours after completion (or the last update if no completion time exists). Each daemon scheduling request removes at most 100 expired terminal jobs and 100 old scan receipts, using the retention indexes in migration 0037. Job deletion cascades to phase/results data, staged snapshots, claim bindings and repository receipts. Queued, running and authentication-blocked jobs remain; current PR caches, watch generations and Jev results are unaffected. Cleanup runs without an open browser and resumes in bounded batches after daemon downtime. Expired job IDs return `NOT_FOUND`; SQLite reuses freed pages without an automatic blocking vacuum.
 
-`bun run dev:worker` supervises only the Wrangler process group it starts. A sequential health probe runs every 15 seconds after the previous probe finishes, with a 5-second timeout. Startup and detected wake/clock changes receive a 30-second grace period; three consecutive failures after that window restart the owned Worker. A gap over 45 seconds discards pre-sleep failures and missed probes are never replayed. A successful probe resets the failure count. The launcher refuses an occupied port, preserves local storage, and stops its children on Ctrl+C or SIGTERM. This does not prevent sleep, restart unrelated processes, or change collection/Jev cooldowns.
+`bun run dev:worker` supervises only the `cf dev` process group it starts. A sequential health probe runs every 15 seconds after the previous probe finishes, with a 5-second timeout. Startup and detected wake/clock changes receive a 30-second grace period; three consecutive failures after that window restart the owned Worker. A gap over 45 seconds discards pre-sleep failures and missed probes are never replayed. A successful probe resets the failure count. The launcher refuses an occupied port, preserves local storage, and stops its children on Ctrl+C or SIGTERM. This does not prevent sleep, restart unrelated processes, or change collection/Jev cooldowns.
 
 Cache reads time out after 15 seconds. Network failures, timeouts and unavailable proxy responses use one connection message. The PR dashboard consolidates failures from its list, repository filters, watch queue and collector queries into one banner with Retry connection. It retains already loaded PRs, labels delayed updates, and clears the banner after those queries recover. Collector status is unknown while its API is unreachable; this does not imply the daemon has stopped or provider authentication has expired. Domain errors and provider authentication failures remain distinct. Automatic query retries use the existing bounded backoff and run while the page is visible; background collection and Jev scheduling are independent.
 
-Local data lives in `.wrangler/state/v3/d1/miniflare-D1DatabaseObject/*.sqlite`. The seed command resets only the five named demo projects and their PR / scan rows; other projects and existing analytics are preserved. It has no remote option. Migrations under `packages/db/migrations/` define the schema; `0019_observed_pull_requests.sql` adds the shared watch list, repository catalog, leases and snapshot versions, and cancels legacy page-scoped work.
+Local data lives in `packages/worker/.cloudflare/state/v3/d1/miniflare-D1DatabaseObject/*.sqlite`. The seed command resets only the five named demo projects and their PR / scan rows; other projects and existing analytics are preserved. It has no remote option. Migrations under `packages/db/migrations/` define the schema; `0019_observed_pull_requests.sql` adds the shared watch list, repository catalog, leases and snapshot versions, and cancels legacy page-scoped work.
 
 Loopback addresses and `*.dev.hexly.ai` use the development authentication path without production Access or pipeline credentials. `.env.example` is prefilled with the production machine endpoint; copy and configure it only when connecting to an existing deployment.
 
@@ -168,21 +168,21 @@ Loopback addresses and `*.dev.hexly.ai` use the development authentication path 
 
 ### Deployment configuration
 
-The current deployment setup requires a Cloudflare Workers Paid plan, D1, and Cloudflare Access. For self-hosting, update the D1 database ID and domains in [wrangler.toml](../wrangler.toml), then follow the [deployment document](08-真实数据上线与Dashboard统计.md) for remote migrations and the web build.
+The current deployment setup requires a Cloudflare Workers Paid plan, D1, and Cloudflare Access. For self-hosting, update the D1 database ID and domains in [packages/worker/cloudflare.config.ts](../packages/worker/cloudflare.config.ts), then follow the [deployment document](08-真实数据上线与Dashboard统计.md) for remote migrations and the web/worker build.
 
 Protect the entire web domain with an Access Application. The separate machine domain uses a pipeline token; its first DNS label must be `signoff-ingest` to match the current routing logic. Set these Worker secrets:
 
 ```bash
-bunx wrangler secret put CF_ACCESS_AUD
-bunx wrangler secret put CF_ACCESS_TEAM_DOMAIN
-bunx wrangler secret put SIGNOFF_PIPELINE_WRITE_TOKEN
+bunx cf workers secrets update CF_ACCESS_AUD --worker signoff
+bunx cf workers secrets update CF_ACCESS_TEAM_DOMAIN --worker signoff
+bunx cf workers secrets update SIGNOFF_PIPELINE_WRITE_TOKEN --worker signoff
 ```
 
 The first two values are the Access Application's AUD and full team domain, such as `example.cloudflareaccess.com`, without a protocol. Protected APIs return `500` if either is missing; `/api/live` and machine pipeline endpoints follow their own access rules. An optional `SIGNOFF_PIPELINE_READ_TOKEN` provides read-only pipeline access; reads use the write token when it is unset. The current configuration keeps `workers.dev` enabled as a fallback.
 
 ## Tests
 
-`bun run test:e2e` runs the browser, real Worker HTTP and CLI subprocesses against owned temporary Wrangler D1 state. It injects the provider, requires Chrome or Playwright Chromium, and never touches daily data or Azure.
+`bun run test:e2e` runs the browser, real Worker HTTP and CLI subprocesses against owned temporary local D1 state. It injects the provider, requires Chrome or Playwright Chromium, and never touches daily data or Azure.
 
 | Layer | Command | Prerequisites |
 | --- | --- | --- |
@@ -191,7 +191,7 @@ The first two values are the Access Application's AUD and full team domain, such
 | Git subprocess integration | `bun run --cwd apps/gitinfo test:integration` | Git available locally |
 | Local pipeline fixture | `PATH="$PWD/packages/worker/node_modules/.bin:$PATH" bash scripts/e2e-06-local.sh` | A fresh default local D1 and an already-running Worker |
 
-Use a separate test checkout for the pipeline fixture. Run `bun run build:web`, then start `bun run --cwd packages/worker dev --local-upstream localhost` in another terminal. The test command's PATH selects the workspace-installed Wrangler for the existing script. The script applies local migrations, seeds test entities, writes `.data/`, and checks ingestion, the heatmap, and the timeline. It requires the initial Settings configuration (version `1`) and modifies that checkout's local data.
+Use a separate test checkout for the pipeline fixture. Run `bun run build:web`, then start `bun run dev:worker` in another terminal. The script applies local migrations, seeds test entities, writes `.data/`, and checks ingestion, the heatmap, and the timeline. It requires the initial Settings configuration (version `1`) and modifies that checkout's local data.
 
 ## Stack
 

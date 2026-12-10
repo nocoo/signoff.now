@@ -9,7 +9,9 @@
  * Idempotent: clears its own rows first, in FK-safe order, so it can be re-run.
  */
 
+import { join } from "node:path";
 import { parseArgs } from "node:util";
+import { D1_DATABASE_ID } from "../packages/worker/cloudflare.config.ts";
 
 const DEFAULTS = {
 	developerId: "01K0E2E06DEV00000000000000",
@@ -80,11 +82,22 @@ INSERT INTO repos (id, provider, org, project, name, external_id, project_extern
 VALUES ('${q(cfg.repoId)}', 'ado', '${q(cfg.org)}', '${q(cfg.project)}', '${q(cfg.repoName)}', '${q(cfg.repoGuid)}', '${q(cfg.projectGuid)}', 1);
 `.trim();
 
-const target = values.remote ? "--remote" : "--local";
-const proc = Bun.spawnSync(
-	["bunx", "wrangler", "d1", "execute", "signoff-db", target, "--command", sql],
-	{ stdout: "pipe", stderr: "pipe" },
-);
+const root = join(import.meta.dirname, "..");
+const cfBin = join(root, "node_modules/.bin/cf");
+const args = [
+	cfBin,
+	"d1",
+	"raw",
+	D1_DATABASE_ID,
+	...(values.remote ? [] : ["--local"]),
+	"--sql",
+	sql,
+];
+const proc = Bun.spawnSync(args, {
+	cwd: join(root, "packages/worker"),
+	stdout: "pipe",
+	stderr: "pipe",
+});
 
 if (proc.exitCode !== 0) {
 	console.error(new TextDecoder().decode(proc.stderr));
@@ -92,5 +105,5 @@ if (proc.exitCode !== 0) {
 }
 
 console.log(
-	`seeded ${target}: developer=${cfg.developerId} repo=${cfg.repoId} (${cfg.org}/${cfg.project})`,
+	`seeded ${values.remote ? "remote" : "local"}: developer=${cfg.developerId} repo=${cfg.repoId} (${cfg.org}/${cfg.project})`,
 );

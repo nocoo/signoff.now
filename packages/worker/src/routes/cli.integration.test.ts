@@ -12,7 +12,7 @@ let server: ReturnType<typeof Bun.serve>;
 let requests: number;
 let directory: string;
 const main = fileURLToPath(
-	new URL("../../../../apps/collect/src/main.ts", import.meta.url),
+	new URL("../../../../apps/collect/src/main.ts", import.meta.url).href,
 );
 beforeEach(() => {
 	directory = mkdtempSync(path.join(tmpdir(), "signoff-cli-"));

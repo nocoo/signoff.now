@@ -53,7 +53,8 @@ yarn.lock
 # vitest coverage
 coverage/
 
-# Wrangler local state
+# Cloudflare CLI local state and build output
+.cloudflare/
 .wrangler/
 
 # Local Worker secrets

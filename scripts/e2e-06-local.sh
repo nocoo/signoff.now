@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # 06 local E2E gate: migrate → seed → ingest fixture → heatmap non-empty.
-# Requires: wrangler, bun; Worker not required if using wrangler d1 execute only for seed —
+# Requires: cf CLI, bun; Worker not required if using cf d1 raw only for seed —
 # ingest needs a running local Worker (dev:worker on 37042).
 # Idempotent: cleans prior e2e rows before re-seed (FK-safe order).
 set -euo pipefail
@@ -16,7 +16,7 @@ REPO_GUID="11111111-1111-4111-8111-111111111111"
 PROJ_GUID="22222222-2222-4222-8222-222222222222"
 
 echo "==> migrate local"
-bunx wrangler d1 migrations apply signoff-db --local
+bun run db:migrate:local
 
 echo "==> seed developer + repo (idempotent)"
 bun run scripts/seed-fixture.ts \
@@ -25,9 +25,9 @@ bun run scripts/seed-fixture.ts \
   --repo-guid "${REPO_GUID}" --project-guid "${PROJ_GUID}"
 
 echo "==> clean prior run rows"
-bunx wrangler d1 execute signoff-db --local --command \
+(cd packages/worker && ../../node_modules/.bin/cf d1 raw a94a2bfd-e1e9-4795-a282-eaf2beb9352b --local --sql \
   "DELETE FROM ingest_chunks WHERE run_id = '${RUN_ID}';
-   DELETE FROM ingest_runs WHERE id = '${RUN_ID}';"
+   DELETE FROM ingest_runs WHERE id = '${RUN_ID}';")
 
 mkdir -p .data
 FIXTURE=".data/e2e-06-fixture.json"

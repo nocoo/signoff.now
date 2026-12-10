@@ -30,7 +30,7 @@ export default defineConfig(() => ({
 			overlay: false,
 		},
 		// Same-origin /api/* in the browser; Caddy only terminates TLS for the SPA.
-		// Worker (wrangler) listens on 37042 when local API is up.
+		// Worker (cf dev) listens on 37042 when local API is up.
 		proxy: {
 			"/api": {
 				target: "http://127.0.0.1:37042",

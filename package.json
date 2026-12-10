@@ -24,14 +24,14 @@
 		"@types/bun": "1.4.5",
 		"@vitest/coverage-v8": "^5.1.2",
 		"bun-types": "1.4.5",
+		"cf": "1.0.0",
 		"happy-dom": "21.0.4",
 		"husky": "^9.1.7",
 		"lint-staged": "^17.6.3",
 		"turbo": "2.11.13",
 		"typescript": "7.0.2",
 		"vite": "8.4.1",
-		"vitest": "5.1.2",
-		"wrangler": "4.171.0"
+		"vitest": "5.1.2"
 	},
 	"scripts": {
 		"dev": "turbo run dev --filter=@signoff/web",
@@ -41,7 +41,11 @@
 		"start:web": "bun run --cwd apps/web preview",
 		"start:all": "bun run build:web && FORCE_COLOR=1 bun run --no-orphans --parallel start:web dev:worker dev:collector",
 		"build:web": "turbo run build --filter=@signoff/web",
+		"build:worker": "bun run build:web && bun --cwd packages/worker build",
 		"build": "turbo build",
+		"cf:typegen": "bun --cwd packages/worker cf:typegen",
+		"deploy": "bun --cwd packages/worker deploy",
+		"deploy:check": "bun --cwd packages/worker deploy:check",
 		"test": "bun test scripts/dev-worker-health.test.ts scripts/dev-worker-log.test.ts && turbo test",
 		"test:coverage": "bun test scripts/dev-worker-health.test.ts scripts/dev-worker-log.test.ts --coverage && turbo test:coverage",
 		"lint": "bunx @biomejs/biome check --error-on-warnings .",
@@ -55,10 +59,10 @@
 		"gitinfo": "bun run apps/gitinfo/src/main.ts",
 		"pulse": "bun run apps/pulse/src/main.ts",
 		"signoff": "bun run apps/collect/src/main.ts",
-		"db:migrate:local": "wrangler d1 migrations apply signoff-db --local",
+		"db:migrate:local": "bun --cwd packages/worker db:migrate:local",
 		"db:seed:local": "bun run scripts/seed-demo.ts",
-		"db:migrate:remote": "wrangler d1 migrations apply signoff-db --remote",
-		"db:list:remote": "wrangler d1 migrations list signoff-db --remote",
+		"db:migrate:remote": "bun --cwd packages/worker db:migrate:remote",
+		"db:list:remote": "bun --cwd packages/worker db:list:remote",
 		"test:e2e": "bun run scripts/test-e2e.ts"
 	},
 	"lint-staged": {

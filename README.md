@@ -12,7 +12,7 @@
 
 SignOff 为大型项目维护者提供跨项目 PR 工作台。用户添加 Azure DevOps 项目后，可以查看各仓库的 PR、必需 policy、评审、多个 build 和每个 build 的 stage，知道哪里失败、谁需要处理、下一步做什么。第一期专注 PR，issue / ADO work item 放在后续阶段。
 
-**当前支持本地真实 ADO PR 采集**：本机 Azure CLI 提供登录令牌，采集器读取 ADO API，将统一后的 PR、policy、build 和 stage 快照写入本地 Worker / Wrangler SQLite。工作台显示采集队列、进度和登录状态。全局 Live / Sample 切换分别查看真实数据与 5 个项目、13 个仓库、46 个 PR 的示例；示例同时包含 ADO 和 GitHub。GitHub 的真实采集后续通过 `gh` 接入同一数据契约。
+**当前支持本地真实 ADO PR 采集**：本机 Azure CLI 提供登录令牌，采集器读取 ADO API，将统一后的 PR、policy、build 和 stage 快照写入本地 Worker / Miniflare D1 SQLite。工作台显示采集队列、进度和登录状态。全局 Live / Sample 切换分别查看真实数据与 5 个项目、13 个仓库、46 个 PR 的示例；示例同时包含 ADO 和 GitHub。GitHub 的真实采集后续通过 `gh` 接入同一数据契约。
 
 | 能力 | Azure DevOps | GitHub |
 | --- | --- | --- |
@@ -168,7 +168,7 @@ bun run start:all
 
 This builds the frontend, then serves it with Vite preview alongside the same local Worker and Connector. Preview inherits the Vite `/api` proxy. Both modes use port 7042 for the frontend, port 37042 for the API and the same local D1 cache. This command does not deploy to Cloudflare or use production D1. Stop existing frontend/API/Connector processes before switching modes. Ctrl+C stops all grouped processes; a failed child stops its siblings. Caddy runs separately as a machine service.
 
-数据位于 `.wrangler/state/v3/d1/miniflare-D1DatabaseObject/*.sqlite`。`db:seed:local` 只重置 5 个预置 Demo 项目及其 PR / 扫描记录，保留其他项目与既有分析数据；它没有远端写入选项。表结构见 `packages/db/migrations/`；`0019_observed_pull_requests.sql` 引入共享关注清单、仓库目录、任务租约和快照版本，并取消旧页面采集任务。后续 `0020_resolved_project_scope.sql` 保留已存清单和缓存，让项目编辑按稳定仓库 ID 与 Unicode 名称别名校验范围。本地与线上 D1 使用相同的 schema，真实 PR 采集本轮只接入本地数据库。
+数据位于 `packages/worker/.cloudflare/state/v3/d1/miniflare-D1DatabaseObject/*.sqlite`。`db:seed:local` 只重置 5 个预置 Demo 项目及其 PR / 扫描记录，保留其他项目与既有分析数据；它没有远端写入选项。表结构见 `packages/db/migrations/`；`0019_observed_pull_requests.sql` 引入共享关注清单、仓库目录、任务租约和快照版本，并取消旧页面采集任务。后续 `0020_resolved_project_scope.sql` 保留已存清单和缓存，让项目编辑按稳定仓库 ID 与 Unicode 名称别名校验范围。本地与线上 D1 使用相同的 schema，真实 PR 采集本轮只接入本地数据库。
 
 本地回环地址与 `*.dev.hexly.ai` 使用开发认证分支，无须生产 Access 或 pipeline 凭据。`.env.example` 预填生产机器域名，只在需要连接已有部署时复制并填写。
 
@@ -184,14 +184,14 @@ This builds the frontend, then serves it with Vite preview alongside the same lo
 
 ### 部署配置
 
-当前部署约定使用 Cloudflare Workers Paid plan、D1 和 Cloudflare Access。自托管时先调整 [wrangler.toml](wrangler.toml) 的 D1 数据库 ID 与域名，按[上线文档](docs/08-真实数据上线与Dashboard统计.md)应用远端 migrations 并构建 Web。
+当前部署约定使用 Cloudflare Workers Paid plan、D1 和 Cloudflare Access。自托管时先调整 [packages/worker/cloudflare.config.ts](packages/worker/cloudflare.config.ts) 的 D1 数据库 ID 与域名，按[上线文档](docs/08-真实数据上线与Dashboard统计.md)应用远端 migrations 并构建 Web 与 Worker。
 
 为 Web 域名配置整域 Access Application；机器域名独立使用 pipeline token，其首个域名标签必须为 `signoff-ingest`，与当前路由识别逻辑一致。Worker 需要以下 secrets：
 
 ```bash
-bunx wrangler secret put CF_ACCESS_AUD
-bunx wrangler secret put CF_ACCESS_TEAM_DOMAIN
-bunx wrangler secret put SIGNOFF_PIPELINE_WRITE_TOKEN
+bunx cf workers secrets update CF_ACCESS_AUD --worker signoff
+bunx cf workers secrets update CF_ACCESS_TEAM_DOMAIN --worker signoff
+bunx cf workers secrets update SIGNOFF_PIPELINE_WRITE_TOKEN --worker signoff
 ```
 
 前两项分别来自 Access Application 的 AUD 与完整 team domain（如 `example.cloudflareaccess.com`，不含协议）。受保护 API 缺任意一项会返回 `500`；`/api/live` 和机器管线入口走各自的访问规则。`SIGNOFF_PIPELINE_READ_TOKEN` 可单独设置为只读管线凭据，未设置时读请求沿用 write token。当前配置保留 `workers.dev` 作为备用入口。
@@ -206,9 +206,9 @@ bunx wrangler secret put SIGNOFF_PIPELINE_WRITE_TOKEN
 | 浏览器 + Worker + CLI E2E | `bun run test:e2e` | Chrome 或 Playwright Chromium；自动分配临时 D1、端口与 fixture，无需 Azure 登录 |
 | 旧 Activity 管线 fixture | `PATH="$PWD/packages/worker/node_modules/.bin:$PATH" bash scripts/e2e-06-local.sh` | 新的默认本地 D1，且 Worker 已运行 |
 
-PR 工作台的模型、HTTP 契约、ViewModel、CLI 认证、采集归一化和 SQLite 并发写入测试包含在上述测试中。浏览器 E2E 使用真实 Worker HTTP、独立 Wrangler D1 和 CLI 子进程，仅 provider 边界使用 fixture；不会访问 Azure 或改动日常数据库。真实数据验收见 [11 — 真实 PR 采集](docs/11-真实PR采集与本地工作台.md)，示例预览见 [10 — PR 工作台与 Mock 预览](docs/10-PR工作台与Mock预览.md)。
+PR 工作台的模型、HTTP 契约、ViewModel、CLI 认证、采集归一化和 SQLite 并发写入测试包含在上述测试中。浏览器 E2E 使用真实 Worker HTTP、独立本地 D1 和 CLI 子进程，仅 provider 边界使用 fixture；不会访问 Azure 或改动日常数据库。真实数据验收见 [11 — 真实 PR 采集](docs/11-真实PR采集与本地工作台.md)，示例预览见 [10 — PR 工作台与 Mock 预览](docs/10-PR工作台与Mock预览.md)。
 
-管线 fixture 测试请使用独立测试副本，先执行 `bun run build:web`，再在另一终端运行 `bun run --cwd packages/worker dev --local-upstream localhost`。测试命令的 PATH 让原脚本使用 workspace 已安装的 Wrangler。脚本会应用本地 migrations、种入测试实体、写入 `.data/` 并验证 ingest、热力图和时间线；它要求初始 Settings（配置版本 `1`），会改写该副本的本地数据。
+管线 fixture 测试请使用独立测试副本，先执行 `bun run build:web`，再在另一终端运行 `bun run dev:worker`。脚本会应用本地 migrations、种入测试实体、写入 `.data/` 并验证 ingest、热力图和时间线；它要求初始 Settings（配置版本 `1`），会改写该副本的本地数据。
 
 ## 技术栈
 

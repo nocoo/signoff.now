@@ -8,6 +8,10 @@
 			"dependsOn": ["^build"],
 			"outputs": ["dist/**"]
 		},
+		"@signoff/worker#build": {
+			"dependsOn": ["@signoff/web#build", "^build"],
+			"outputs": [".cloudflare/output/**"]
+		},
 		"dev": {
 			"cache": false,
 			"persistent": true

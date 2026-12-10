@@ -22,7 +22,7 @@ const repo = {
 };
 const repositoryUrl = "https://dev.azure.com/test-org/Platform/_git/web-app";
 const main = fileURLToPath(
-	new URL("../../../../apps/collect/src/main.ts", import.meta.url),
+	new URL("../../../../apps/collect/src/main.ts", import.meta.url).href,
 );
 beforeEach(() => {
 	directory = mkdtempSync(path.join(tmpdir(), "signoff-import-"));

@@ -3,7 +3,7 @@ import { type LogCategory, runtimeLog } from "../apps/collect/src/runtime-log";
 
 export function formatWorkerLog(line: string, color?: boolean): string {
 	const match =
-		/^\[wrangler:info\] (GET|POST|PUT|PATCH|DELETE|OPTIONS|HEAD) (\S+) (\d{3}) (.*?) \((\d+(?:\.\d+)?)(ms|s)\)$/.exec(
+		/^\[(?:cf|wrangler):info\] (GET|POST|PUT|PATCH|DELETE|OPTIONS|HEAD) (\S+) (\d{3}) (.*?) \((\d+(?:\.\d+)?)(ms|s)\)$/.exec(
 			stripVTControlCharacters(line),
 		);
 	if (!match) return line;

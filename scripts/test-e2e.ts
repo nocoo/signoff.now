@@ -5,7 +5,6 @@ import {
 	cp,
 	mkdir,
 	mkdtemp,
-	readdir,
 	readFile,
 	realpath,
 	rm,
@@ -16,11 +15,13 @@ import { createServer } from "node:net";
 import { tmpdir } from "node:os";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
-import { getPlatformProxy, unstable_splitSqlQuery } from "wrangler";
+import { E2E_D1_DATABASE_ID } from "../packages/worker/cloudflare.config.ts";
 
-// Every run owns its config, assets, database, ports and child process group.
-// No daily .wrangler state, production credentials or provider network is used.
+// Every run owns its assets, database, ports and child process group.
+// No daily .cloudflare state, production credentials or provider network is used.
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
+const workerDir = path.join(root, "packages/worker");
+const cfBin = path.join(root, "node_modules/.bin/cf");
 const directory = await realpath(
 	await mkdtemp(path.join(tmpdir(), "signoff-e2e-")),
 );
@@ -33,16 +34,11 @@ await writeFile(
 const env: NodeJS.ProcessEnv = {
 	...process.env,
 	NODE_ENV: "test",
-	WRANGLER_SEND_METRICS: "false",
 	CI: "1",
 };
 delete env.CLOUDFLARE_API_TOKEN;
 delete env.CLOUDFLARE_API_KEY;
 const bun = process.execPath;
-const node = Bun.which("node");
-if (!node) throw new Error("Wrangler E2E requires Node.js");
-const wrangler = path.join(root, "node_modules/wrangler/bin/wrangler.js");
-const config = path.join(directory, "wrangler.json");
 const workerLog = path.join(directory, "worker.log");
 let worker: ChildProcess | undefined;
 let stopped = false;
@@ -66,7 +62,7 @@ async function command(
 	const child = spawn(executable, args, {
 		cwd,
 		env: { ...env, ...extraEnv },
-		stdio: "inherit",
+		stdio: ["ignore", "inherit", "inherit"],
 	});
 	const code = await new Promise<number>((resolve, reject) => {
 		child.once("error", reject);
@@ -119,43 +115,16 @@ for (const signal of ["SIGINT", "SIGTERM"] as const)
 
 try {
 	const port = await freePort();
-	const inspectorPort = await freePort();
 	const base = `http://127.0.0.1:${port}`;
-	await writeFile(
-		config,
-		JSON.stringify({
-			name: "signoff-e2e",
-			main: path.join(root, "packages/worker/src/index.ts"),
-			compatibility_date: "2026-07-07",
-			vars: {
-				SIGNOFF_DEMO_MODE: "1",
-				SIGNOFF_LOCAL_TRUST: "1",
-				SIGNOFF_AI_ENCRYPTION_KEY: btoa("e".repeat(32)),
-			},
-			assets: {
-				directory: path.join(directory, "assets"),
-				binding: "ASSETS",
-				not_found_handling: "single-page-application",
-				run_worker_first: ["/api/*"],
-			},
-			d1_databases: [
-				{
-					binding: "DB",
-					database_name: "signoff-e2e",
-					database_id: "00000000-0000-0000-0000-000000000001",
-					migrations_dir: path.join(root, "packages/db/migrations"),
-				},
-			],
-		}),
-	);
 	const prebuiltAssets = path.join(root, "apps/web/dist");
+	const assetsDir = path.join(directory, "assets");
 	const stateDir = path.join(directory, "state");
 	const prepareAssets = async () => {
 		if (
 			process.env.SIGNOFF_SKIP_BUILD === "true" &&
 			existsSync(path.join(prebuiltAssets, "index.html"))
 		) {
-			await cp(prebuiltAssets, path.join(directory, "assets"), {
+			await cp(prebuiltAssets, assetsDir, {
 				recursive: true,
 			});
 			return;
@@ -165,68 +134,77 @@ try {
 				path.join(root, "node_modules/.bin/vite"),
 				"build",
 				"--outDir",
-				path.join(directory, "assets"),
+				assetsDir,
 			],
 			path.join(root, "apps/web"),
 		);
 	};
 	const prepareD1 = async () => {
-		const migrationsDir = path.join(root, "packages/db/migrations");
-		const migrationFiles = (await readdir(migrationsDir))
-			.filter((name) => name.endsWith(".sql"))
-			.sort();
-		const statements: string[] = [];
-		for (const file of migrationFiles) {
-			const sql = await readFile(path.join(migrationsDir, file), "utf8");
-			statements.push(...unstable_splitSqlQuery(sql));
-		}
+		await command(
+			[
+				"d1",
+				"migrations",
+				"apply",
+				E2E_D1_DATABASE_ID,
+				"--mode",
+				"test",
+				"--local",
+				"--persist-to",
+				stateDir,
+				"--dir",
+				"../db/migrations",
+			],
+			workerDir,
+			{},
+			cfBin,
+		);
 		const seedSql = await readFile(
 			path.join(root, "tests/e2e/sample-project.sql"),
 			"utf8",
 		);
-		statements.push(...unstable_splitSqlQuery(seedSql));
-		const proxy = await getPlatformProxy<{
-			DB: import("@cloudflare/workers-types").D1Database;
-		}>({
-			configPath: config,
-			persist: { path: path.join(stateDir, "v3") },
-			remoteBindings: false,
-			envFiles: [],
-		});
-		try {
-			if (statements.length > 0) {
-				await proxy.env.DB.batch(
-					statements.map((sql) => proxy.env.DB.prepare(sql)),
-				);
-			}
-		} finally {
-			await proxy.dispose();
-		}
+		await command(
+			[
+				"d1",
+				"raw",
+				E2E_D1_DATABASE_ID,
+				"--mode",
+				"test",
+				"--local",
+				"--persist-to",
+				stateDir,
+				"--sql",
+				seedSql,
+			],
+			workerDir,
+			{},
+			cfBin,
+		);
 	};
 	await Promise.all([prepareAssets(), prepareD1()]);
 	const output = createWriteStream(workerLog);
 	worker = spawn(
-		node,
+		cfBin,
 		[
-			wrangler,
 			"dev",
-			"--config",
-			config,
-			"--local",
-			"--local-upstream",
-			"localhost",
-			"--ip",
+			"--mode",
+			"test",
+			"--",
+			"--host",
 			"127.0.0.1",
 			"--port",
 			String(port),
-			"--inspector-ip",
-			"127.0.0.1",
-			"--inspector-port",
-			String(inspectorPort),
-			"--persist-to",
-			path.join(directory, "state"),
+			"--strictPort",
 		],
-		{ cwd: directory, env, detached: true, stdio: ["ignore", "pipe", "pipe"] },
+		{
+			cwd: workerDir,
+			env: {
+				...env,
+				SIGNOFF_CF_PERSIST_PATH: stateDir,
+				SIGNOFF_ASSETS_DIR: assetsDir,
+			},
+			detached: true,
+			stdio: ["ignore", "pipe", "pipe"],
+		},
 	);
 	worker.stdout?.pipe(output);
 	worker.stderr?.pipe(output);

@@ -7,6 +7,10 @@ import { WorkerHealth } from "./dev-worker-health";
 import { formatWorkerLog } from "./dev-worker-log";
 
 const root = fileURLToPath(new URL("../", import.meta.url));
+const workerDir = fileURLToPath(new URL("../packages/worker", import.meta.url));
+const cfBin = fileURLToPath(
+	new URL("../node_modules/.bin/cf", import.meta.url),
+);
 const shutdown = new AbortController();
 let child: ChildProcess | undefined;
 
@@ -27,24 +31,15 @@ async function stopChild() {
 }
 
 function startChild() {
-	const node = Bun.which("node");
-	if (!node) throw new Error("Local Worker requires Node.js");
 	const worker = spawn(
-		node,
-		[
-			"node_modules/wrangler/bin/wrangler.js",
-			"dev",
-			"--port",
-			"37042",
-			"--local",
-			"--local-upstream",
-			"localhost",
-			"--var",
-			"SIGNOFF_DEMO_MODE:1",
-			"--var",
-			"SIGNOFF_LOCAL_TRUST:1",
-		],
-		{ cwd: root, detached: true, stdio: ["ignore", "pipe", "pipe"] },
+		cfBin,
+		["dev", "--", "--host", "127.0.0.1", "--port", "37042", "--strictPort"],
+		{
+			cwd: workerDir,
+			detached: true,
+			stdio: ["ignore", "pipe", "pipe"],
+			env: { ...process.env, SIGNOFF_ASSETS_DIR: `${root}apps/web/dist` },
+		},
 	);
 	child = worker;
 	for (const [input, output] of [
