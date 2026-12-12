@@ -20,16 +20,16 @@
 		"@signoff/domain": "workspace:*",
 		"@typesafe-ai/sdk": "0.7.0",
 		"hono": "4.13.23",
-		"jose": "^6.2.19",
+		"jose": "^6.3.1",
 		"zod": "^4.6.7"
 	},
 	"devDependencies": {
-		"@cloudflare/vite-plugin": "2.0.0",
+		"@cloudflare/vite-plugin": "2.0.3",
 		"@cloudflare/workers-types": "5.20261129.1",
 		"@signoff/typescript": "workspace:*",
 		"bun-types": "1.4.5",
-		"cf": "1.0.0",
+		"cf": "1.1.0",
 		"typescript": "7.0.2",
-		"vite": "8.4.1"
+		"vite": "8.4.2"
 	}
 }

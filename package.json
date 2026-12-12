@@ -24,13 +24,13 @@
 		"@types/bun": "1.4.5",
 		"@vitest/coverage-v8": "^5.1.2",
 		"bun-types": "1.4.5",
-		"cf": "1.0.0",
+		"cf": "1.1.0",
 		"happy-dom": "21.0.4",
 		"husky": "^9.1.7",
-		"lint-staged": "^17.6.3",
-		"turbo": "2.11.13",
+		"lint-staged": "^17.7.0",
+		"turbo": "2.11.14",
 		"typescript": "7.0.2",
-		"vite": "8.4.1",
+		"vite": "8.4.2",
 		"vitest": "5.1.2"
 	},
 	"scripts": {
@@ -82,14 +82,13 @@
 		"tar": "^7.5.16",
 		"tailwind-merge": "3.7.3",
 		"tmp": "^0.2.6",
-		"undici": "6.29.1",
-		"vite": "^8.4.1",
+		"vite": "^8.4.2",
 		"ws": "8.23.0",
 		"source-map-js": "^1.2.2"
 	},
 	"dependencies": {
 		"@nocoo/basalt": "^3.6.3",
-		"jose": "6.2.19"
+		"jose": "6.3.1"
 	},
 	"patchedDependencies": {
 		"@nocoo/basalt@3.6.3": "patches/@nocoo%2Fbasalt@3.6.3.patch"
