@@ -30,7 +30,7 @@
 		"lint-staged": "^17.7.0",
 		"turbo": "2.11.14",
 		"typescript": "7.0.2",
-		"vite": "8.4.1",
+		"vite": "8.4.2",
 		"vitest": "5.1.2"
 	},
 	"scripts": {
@@ -83,7 +83,7 @@
 		"tailwind-merge": "3.7.3",
 		"tmp": "^0.2.6",
 		"undici": "6.29.1",
-		"vite": "^8.4.1",
+		"vite": "^8.4.2",
 		"ws": "8.23.0",
 		"source-map-js": "^1.2.2"
 	},
