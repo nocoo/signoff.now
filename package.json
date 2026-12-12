@@ -27,7 +27,7 @@
 		"cf": "1.0.0",
 		"happy-dom": "21.0.4",
 		"husky": "^9.1.7",
-		"lint-staged": "^17.6.3",
+		"lint-staged": "^17.7.0",
 		"turbo": "2.11.13",
 		"typescript": "7.0.2",
 		"vite": "8.4.1",
