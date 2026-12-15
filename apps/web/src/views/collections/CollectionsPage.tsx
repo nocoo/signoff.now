@@ -190,7 +190,7 @@ function CollectionWorkspace({
 					onClose={() => setEditing(undefined)}
 					onSaved={async (c) => {
 						await catalog.reload();
-						if (!editing) navigate(collectionHref(c));
+						if (!editing) await navigate(collectionHref(c));
 					}}
 				/>
 			) : null}
@@ -501,7 +501,7 @@ function CollectionDetail({
 							onClick={() =>
 								void mutation.run(async () => {
 									const result = await deleteCollection(source, c);
-									navigate(`/collections?source=${c.source}`);
+									await navigate(`/collections?source=${c.source}`);
 									return result;
 								})
 							}

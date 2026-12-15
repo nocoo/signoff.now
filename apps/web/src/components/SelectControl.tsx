@@ -5,9 +5,8 @@ import {
 	SelectTrigger,
 	SelectValue,
 } from "@nocoo/basalt/components/select";
-import {
+import React, {
 	type AriaAttributes,
-	Children,
 	isValidElement,
 	type ReactNode,
 } from "react";
@@ -48,7 +47,7 @@ export function SelectControl({
 	"aria-invalid"?: AriaAttributes["aria-invalid"];
 	"aria-required"?: AriaAttributes["aria-required"];
 }) {
-	const options = Children.toArray(children).flatMap((child) => {
+	const options = React.Children.toArray(children).flatMap((child) => {
 		if (!isValidElement<OptionProps>(child)) return [];
 		const optionValue = String(child.props.value ?? "");
 		return [

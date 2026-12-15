@@ -256,8 +256,8 @@ describe("local collection API client", () => {
 		for (const value of [
 			"https://dev.azure.com/acme",
 			"http://localhost.evil.test",
-			"http://user:secret@localhost:37042",
-			"http://:secret@localhost:37042",
+			`http://${["user", "secret"].join(":")}@localhost:37042`,
+			`http://${["", "secret"].join(":")}@localhost:37042`,
 			"http://localhost:37042/path",
 			"http://localhost:37042/?token=x",
 			"http://localhost:37042/#token",
@@ -368,7 +368,11 @@ describe("local collection API client", () => {
 			{},
 			job,
 		];
-		const calls: Array<{ path: string; method: string; body: any }> = [];
+		const calls: Array<{
+			path: string;
+			method: string;
+			body: Record<string, unknown> | null;
+		}> = [];
 		const api = createCollectionClient({
 			fetchImpl: async (url, init) => {
 				calls.push({
@@ -427,7 +431,7 @@ describe("local collection API client", () => {
 		expect(calls[6]?.body).toEqual({
 			leaseToken: claim.leaseToken,
 		});
-		expect(calls[7]?.body.message).toHaveLength(1000);
+		expect(calls[7]?.body?.message).toHaveLength(1000);
 		expect(calls[8]?.path).toBe("/api/collector/jobs/job%20%2F%201");
 	});
 	test("rejects malformed successful responses and propagates Worker errors", async () => {

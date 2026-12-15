@@ -28,7 +28,7 @@ function base64Url(bytes: Uint8Array): string {
 	return btoa(String.fromCharCode(...bytes))
 		.replace(/\+/g, "-")
 		.replace(/\//g, "_")
-		.replace(/=+$/, "");
+		.replace(/[=]+$/, "");
 }
 
 export async function hashToken(token: string): Promise<string> {

@@ -33,7 +33,7 @@ function mockReq(body: string, headers?: Record<string, string>) {
 			raw: new Request("http://x", {
 				method: "POST",
 				body: bytes,
-				headers: headers,
+				headers,
 			}),
 		},
 	};

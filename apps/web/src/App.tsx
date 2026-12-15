@@ -5,7 +5,7 @@ import {
 	TooltipProvider,
 } from "@nocoo/basalt";
 import { AccentProvider } from "@nocoo/basalt/providers/accent";
-import { type ComponentType, lazy, type ReactNode, Suspense } from "react";
+import React, { type ComponentType, lazy, type ReactNode } from "react";
 import { BrowserRouter, Link, Navigate, Route, Routes } from "react-router";
 import { AppShell } from "@/components/layout/app-shell";
 import { SessionProvider } from "@/viewmodels/SessionProvider";
@@ -98,13 +98,13 @@ export default function App() {
 									<Route
 										path="/policy-instructions/*"
 										element={
-											<Suspense
+											<React.Suspense
 												fallback={
 													<p role="status">Loading policy instructions…</p>
 												}
 											>
 												<PolicyInstructionsPage />
-											</Suspense>
+											</React.Suspense>
 										}
 									/>
 									{["/sm/*", "/state-machines"].map((path) => (
@@ -112,13 +112,13 @@ export default function App() {
 											key={path}
 											path={path}
 											element={
-												<Suspense
+												<React.Suspense
 													fallback={
 														<p role="status">Loading state machines…</p>
 													}
 												>
 													<StateMachinesPage />
-												</Suspense>
+												</React.Suspense>
 											}
 										/>
 									))}

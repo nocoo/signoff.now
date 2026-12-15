@@ -64,7 +64,7 @@ export default function PolicyInstructionsPage() {
 					value={projectId}
 					onChange={(v) => {
 						const next = projects.find((p) => p.id === v);
-						if (next) navigate(policyHref(next));
+						if (next) void navigate(policyHref(next));
 					}}
 					className="w-72"
 				>
@@ -81,7 +81,7 @@ export default function PolicyInstructionsPage() {
 					scope={scope}
 					onRepository={(id) => {
 						const next = repositories.find((r) => r.id === id);
-						if (project) navigate(policyHref(project, next ?? null));
+						if (project) void navigate(policyHref(project, next ?? null));
 					}}
 				/>
 			) : (

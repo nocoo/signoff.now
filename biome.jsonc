@@ -8,6 +8,9 @@
 	"files": {
 		"includes": ["**", "!**/*.template.js", "!**/*.template.sh"]
 	},
+	"javascript": {
+		"globals": ["Bun", "__APP_VERSION__"]
+	},
 	"formatter": {
 		"formatWithErrors": true
 	},
@@ -35,18 +38,18 @@
 				"noForEach": "error",
 				"noUselessUndefined": "error",
 				"noImplicitCoercions": "off",
-				"noDivRegex": "off"
+				"noDivRegex": "error"
 			},
 			"correctness": {
 				"preset": "recommended",
 				"useImportExtensions": "off",
 				"noNodejsModules": "off",
-				"noUndeclaredDependencies": "off",
-				"noUnresolvedImports": "off",
-				"noUndeclaredVariables": "off",
+				"noUndeclaredDependencies": "error",
+				"noUnresolvedImports": "error",
+				"noUndeclaredVariables": "error",
 				"noSolidDestructuredProps": "off",
 				"useQwikValidLexicalScope": "off",
-				"noGlobalDirnameFilename": "off"
+				"noGlobalDirnameFilename": "error"
 			},
 			"performance": {
 				"preset": "recommended",
@@ -54,12 +57,17 @@
 				"noBarrelFile": "off",
 				"noReExportAll": "off",
 				"noNamespaceImport": "off",
-				"noSyncScripts": "off",
+				"noSyncScripts": "error",
 				"noJsxPropsBind": "off"
 			},
 			"security": {
 				"preset": "recommended",
-				"noSecrets": "off"
+				"noSecrets": {
+					"level": "error",
+					"options": {
+						"entropyThreshold": 58
+					}
+				}
 			},
 			"style": {
 				"preset": "recommended",
@@ -72,25 +80,25 @@
 				"useExportsLast": "off",
 				"useConsistentArrowReturn": "off",
 				"noDefaultExport": "off",
-				"noCommonJs": "off",
+				"noCommonJs": "error",
 				"noProcessEnv": "off",
 				"noEnum": "off",
 				"noParameterProperties": "off",
 				"noNegationElse": "off",
-				"noNamespace": "off",
+				"noNamespace": "error",
 				"useFilenamingConvention": "off",
 				"noJsxLiterals": "off",
 				"useComponentExportOnlyModules": "off",
-				"useConsistentObjectDefinitions": "off",
+				"useConsistentObjectDefinitions": "error",
 				"useConsistentMemberAccessibility": "off",
-				"noInferrableTypes": "off",
+				"noInferrableTypes": "error",
 				"noExportedImports": "off",
 				"noHexColors": "off",
 				"noTernary": "off",
 				"noIncrementDecrement": "off",
 				"noContinue": "off",
 				"noExcessiveLinesPerFile": "off",
-				"noExcessiveClassesPerFile": "off",
+				"noExcessiveClassesPerFile": "error",
 				"useDestructuring": "off",
 				"useConsistentMethodSignatures": "off",
 				"useErrorCause": "off",
@@ -112,12 +120,12 @@
 				"noUnnecessaryConditions": "off",
 				"noUndeclaredEnvVars": "off",
 				"noNestedPromises": "error",
-				"useExpect": "off",
-				"noConditionalExpect": "off"
+				"useExpect": "error",
+				"noConditionalExpect": "error"
 			},
 			"nursery": {
 				"preset": "recommended",
-				"noFloatingPromises": "off",
+				"noFloatingPromises": "error",
 				"useExplicitType": "off",
 				"useRegexpExec": "error",
 				"useAwaitThenable": "error",
@@ -140,17 +148,8 @@
 						"noNonNullAssertion": "off"
 					},
 					"suspicious": {
-						"noConsole": "off",
 						"noEmptyBlockStatements": "off",
-						"useAwait": "off",
-						"noExplicitAny": "off",
 						"noConditionalExpect": "off"
-					},
-					"nursery": {
-						"noFloatingPromises": "off"
-					},
-					"performance": {
-						"noJsxPropsBind": "off"
 					}
 				}
 			}

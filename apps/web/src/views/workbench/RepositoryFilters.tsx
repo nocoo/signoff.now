@@ -6,7 +6,7 @@ import {
 	projectUrl,
 	repositoryUrl,
 } from "@signoff/domain/workbench";
-import { Fragment, type ReactNode } from "react";
+import React, { type ReactNode } from "react";
 import { SelectControl } from "@/components/SelectControl";
 import type { WorkbenchViewModel } from "@/viewmodels/useWorkbenchViewModel";
 
@@ -147,7 +147,7 @@ export function RepositoryScopeLinks({
 			: []),
 	];
 	return links.map(([kind, label, href], index) => (
-		<Fragment key={kind}>
+		<React.Fragment key={kind}>
 			{index > 0 ? <span aria-hidden> / </span> : null}
 			<a
 				href={href}
@@ -159,6 +159,6 @@ export function RepositoryScopeLinks({
 			>
 				{label}
 			</a>
-		</Fragment>
+		</React.Fragment>
 	));
 }

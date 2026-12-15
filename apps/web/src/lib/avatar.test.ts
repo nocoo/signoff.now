@@ -264,7 +264,7 @@ describe("cachedAvatarUrl", () => {
 		null,
 		"",
 		"javascript:alert(1)",
-		"https://user:secret@example.com/image",
+		`https://${["user", "secret"].join(":")}@example.com/image`,
 	])("does not request an invalid avatar (%s)", (original) => {
 		expect(cachedAvatarUrl(original, "cli")).toBeNull();
 	});

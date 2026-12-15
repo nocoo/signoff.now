@@ -6,6 +6,8 @@
  */
 
 import { describe, expect, test } from "bun:test";
+import { readFileSync } from "node:fs";
+import { resolve } from "node:path";
 import {
 	adoListSchema,
 	propNumber,
@@ -19,7 +21,12 @@ import {
 } from "./raw.js";
 
 const fixture = (name: string) =>
-	require(`../fixtures/raw/${name}.sample.json`) as {
+	JSON.parse(
+		readFileSync(
+			resolve(import.meta.dirname, `../fixtures/raw/${name}.sample.json`),
+			"utf8",
+		),
+	) as {
 		count?: number;
 		value: unknown[];
 	};

@@ -139,7 +139,7 @@ export function Sidebar({
 	const navigate = useNavigate();
 	const workbench = useWorkbench();
 	const go = (href: string) => {
-		navigate(
+		void navigate(
 			href === "/prs"
 				? workbench.pullsHref
 				: `${href}?source=${workbench.filter.source === "demo" ? "sample" : "live"}`,

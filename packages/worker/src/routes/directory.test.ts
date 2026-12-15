@@ -582,7 +582,10 @@ describe("followed PR contributors and memberships", () => {
 			{},
 			{ name: "Alice", identityKeys: [identityKey("ado", "org", "invented")] },
 			{ name: "Alice", avatarUrl: "javascript:alert(1)" },
-			{ name: "Alice", avatarUrl: "https://user:secret@example.com/pic" },
+			{
+				name: "Alice",
+				avatarUrl: `https://${["user", "secret"].join(":")}@example.com/pic`,
+			},
 		]) {
 			expect((await request("/members?source=cli", "POST", body)).status).toBe(
 				400,

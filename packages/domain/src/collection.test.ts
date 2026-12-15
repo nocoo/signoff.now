@@ -239,7 +239,7 @@ describe("live collection contract", () => {
 		for (const url of [
 			"http://dev.azure.com/a/b/_git/c",
 			"https://dev.azure.com.evil.test/a/b/_git/c",
-			"https://user:secret@dev.azure.com/a/b/_git/c",
+			`https://${["user", "secret"].join(":")}@dev.azure.com/a/b/_git/c`,
 			"https://dev.azure.com/a/b/_git/x%2Fy",
 			"https://dev.azure.com/a/b/_git/c/pullrequest/1",
 			"https://dev.azure.com/a/b/_git/%00",

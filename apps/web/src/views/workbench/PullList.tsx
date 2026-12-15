@@ -26,7 +26,7 @@ import {
 } from "@nocoo/basalt/icons";
 import { isWatched } from "@signoff/domain/monitoring";
 import { pullUrl, repositoryBranchUrl } from "@signoff/domain/workbench";
-import { Fragment, type ReactNode } from "react";
+import React, { type ReactNode } from "react";
 import { EntityLabel } from "@/components/EntityAvatar";
 import { Skeleton } from "@/components/Skeleton";
 import { cn } from "@/lib/utils";
@@ -624,7 +624,7 @@ function PullTableRow({
 			{defaultColumns
 				.filter((column) => columns.includes(column))
 				.map((column) => (
-					<Fragment key={column}>{cells[column]}</Fragment>
+					<React.Fragment key={column}>{cells[column]}</React.Fragment>
 				))}
 			{actions ? (
 				<TableCell className="sticky right-0 bg-[var(--basalt-control-fill)] px-2 py-2 align-middle">

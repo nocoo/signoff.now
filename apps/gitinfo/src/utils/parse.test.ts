@@ -54,7 +54,7 @@ describe("parseKV", () => {
 	});
 
 	it("uses custom separator", () => {
-		expect(parseKV("key=value", /=/)).toEqual({ key: "key", value: "value" });
+		expect(parseKV("key=value", /[=]/)).toEqual({ key: "key", value: "value" });
 	});
 });
 

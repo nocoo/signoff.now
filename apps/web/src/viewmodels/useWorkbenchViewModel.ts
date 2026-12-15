@@ -220,7 +220,7 @@ function usePullDetail(
 		const pull = query.data.data;
 		const href = pullHref(queryProject(pull.project), pull, params);
 		if (href !== `${location.pathname}${location.search}`)
-			navigate(href, { replace: true });
+			void navigate(href, { replace: true });
 	}, [
 		isPullsPage,
 		query.data,
@@ -280,7 +280,7 @@ function usePullFilters(route: WorkspaceLocation | null) {
 		// Give restored preferences an explicit history entry so Back uses that
 		// entry's filters, rather than the latest localStorage preferences.
 		if (location.pathname === "/" || (isPullsList && !hasFilterParams))
-			navigate(withQuery("/prs", writePullFilter(filter, params)), {
+			void navigate(withQuery("/prs", writePullFilter(filter, params)), {
 				replace: true,
 			});
 	}, [
@@ -655,7 +655,7 @@ export function useWorkbenchViewModel() {
 				pullReference ||
 				location.pathname.startsWith("/policy-instructions"))
 		) {
-			navigate(
+			void navigate(
 				withQuery(
 					location.pathname.startsWith("/policy-instructions")
 						? "/policy-instructions"
@@ -1043,7 +1043,7 @@ export function useWorkbenchViewModel() {
 			const next = writePullFilter(filter, params);
 			next.delete("pr");
 			if (!id) {
-				navigate(withQuery("/prs", next));
+				void navigate(withQuery("/prs", next));
 				return;
 			}
 			const row =
@@ -1052,10 +1052,10 @@ export function useWorkbenchViewModel() {
 			if (row) {
 				const href = pullHref(row.project, row.pull, next);
 				detail.remember(id, href);
-				navigate(href);
+				void navigate(href);
 			} else {
 				next.set("pr", id);
-				navigate(withQuery("/prs", next));
+				void navigate(withQuery("/prs", next));
 			}
 		},
 		selectRepository: (key: string) => {

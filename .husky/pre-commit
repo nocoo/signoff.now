@@ -47,6 +47,9 @@ for entry in "$repo/node_modules"/*; do
 	ln -s "$entry" "$snapshot/node_modules/${entry##*/}"
 done
 ln -s "$repo/node_modules/.bin" "$snapshot/node_modules/.bin"
+if [ -d "$repo/node_modules/.bun" ]; then
+	ln -s "$repo/node_modules/.bun" "$snapshot/node_modules/.bun"
+fi
 for workspace in packages/* apps/* tooling/*; do
 	[ -d "$repo/$workspace/node_modules" ] || continue
 	[ -d "$snapshot/$workspace" ] || continue

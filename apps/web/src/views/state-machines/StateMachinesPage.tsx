@@ -145,7 +145,7 @@ export default function StateMachinesPage() {
 				const repository = workbench.projects
 					.find((p) => p.project.id === id)
 					?.repositories.find((r) => r.id === repo);
-				if (project) navigate(machineHref(project, repository));
+				if (project) void navigate(machineHref(project, repository));
 			}}
 		/>
 	);
@@ -229,7 +229,7 @@ function MachineWorkspace({
 				params,
 			);
 			if (`${location.pathname}${location.search}` !== href)
-				navigate(href, { replace: true });
+				void navigate(href, { replace: true });
 		}
 	}, [
 		page,
