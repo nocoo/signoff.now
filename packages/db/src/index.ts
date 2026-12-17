@@ -4,4 +4,4 @@
  *
  * Must match the highest applied migration number under migrations/.
  */
-export const DB_SCHEMA_VERSION = 49;
+export const DB_SCHEMA_VERSION = 50;

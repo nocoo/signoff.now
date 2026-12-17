@@ -1,8 +1,11 @@
 import {
+	type AiMode,
 	canonicalJson,
 	type DecisionState,
 	decisionFingerprint,
+	decisionRouteKey,
 	type jevResultSchema,
+	normalizeMagpieUrl,
 	policyCatalog,
 	readinessShortcut,
 } from "@signoff/domain/ai-readiness";
@@ -19,11 +22,14 @@ import {
 	inputState,
 	nextEligibleAt,
 } from "./decision.js";
-import { evaluateJev, JevError } from "./jev.js";
+import { evaluateJev, JevError, type JevTarget } from "./jev.js";
 import { numberPolicies } from "./policy-codes.js";
 import { openKey } from "./secrets.js";
 export type SettingsRow = {
+	mode: AiMode;
 	encrypted_key: string | null;
+	magpie_url: string;
+	magpie_group: string;
 	revision: number;
 	tested_at: number | null;
 	test_state: "untested" | "valid" | "error";
@@ -32,12 +38,31 @@ export type SettingsRow = {
 export const readAiSettings = async (db: D1Database) => {
 	const row = await db
 		.prepare(
-			"SELECT encrypted_key,revision,tested_at,test_state,test_error FROM ai_settings WHERE id=1",
+			"SELECT mode,encrypted_key,magpie_url,magpie_group,revision,tested_at,test_state,test_error FROM ai_settings WHERE id=1",
 		)
 		.first<SettingsRow>();
 	if (!row) throw new Error("AI settings storage is unavailable");
 	return row;
 };
+export async function resolveJevTarget(
+	settings: SettingsRow,
+	master: string | undefined,
+): Promise<JevTarget> {
+	if (settings.mode === "magpie") {
+		const baseUrl = normalizeMagpieUrl(settings.magpie_url);
+		const group = settings.magpie_group.trim();
+		if (!baseUrl || !group)
+			throw new JevError(
+				"missing_magpie_config",
+				"Configure a valid Magpie gateway URL and route group in AI Settings.",
+			);
+		return { mode: "magpie", baseUrl, group };
+	}
+	return {
+		mode: "api_key",
+		apiKey: await openKey(settings.encrypted_key, master),
+	};
+}
 
 type WatchRow = EvaluationRow & { project_id: string; snapshot: string };
 type Candidate = {
@@ -84,6 +109,10 @@ async function candidates(db: D1Database, source: DataSource, now: number) {
 		for (const [id, code] of codes)
 			work.context.codes.set(`${project.id}:${id}`, code);
 	}
+	const routeKey = decisionRouteKey({
+		mode: work.context.settings.mode,
+		magpieGroup: work.context.settings.magpie_group,
+	});
 	const inputs = await Promise.all(
 		work.rows.map(async (row) => {
 			const project = work.projects.get(row.project_id);
@@ -100,7 +129,7 @@ async function candidates(db: D1Database, source: DataSource, now: number) {
 				row,
 				state,
 				stateJson,
-				fingerprint: await decisionFingerprint(state),
+				fingerprint: await decisionFingerprint(state, routeKey),
 				attempt: 1,
 			};
 		}),
@@ -272,11 +301,13 @@ async function evaluateClaim(
 	const completed = () => now + Math.floor((Date.now() - started) / 1000);
 	let result: ReturnType<typeof jevResultSchema.parse> | null = null;
 	let failure: JevError | null = null;
-	let usage: { input_tokens: number; output_tokens: number } | undefined;
+	let usage:
+		| { input_tokens: number | null; output_tokens: number | null }
+		| undefined;
 	let sent = false;
 	try {
-		const key = await openKey(
-			settings.encrypted_key,
+		const target = await resolveJevTarget(
+			settings,
 			env.SIGNOFF_AI_ENCRYPTION_KEY,
 		);
 		sent = true;
@@ -287,7 +318,7 @@ async function evaluateClaim(
 			.bind(c.row.project_id, now)
 			.run();
 		const answer = await evaluateJev(
-			key,
+			target,
 			c.state,
 			c.fingerprint,
 			now,

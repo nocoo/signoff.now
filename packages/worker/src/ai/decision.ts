@@ -1,11 +1,12 @@
 import {
 	AI_LABELS,
+	type AiMode,
 	type AiReadiness,
 	COMMON_RULES,
 	canonicalJson,
+	decisionRouteKey,
 	decisionState,
 	defaultProjectRules,
-	JEV_MODEL,
 	JEV_RUBRIC,
 	jevResultSchema,
 	NEXT_ACTIONS,
@@ -24,7 +25,7 @@ export function decisionContextQueries(db: Database) {
 			"SELECT a.project_id,a.gate_id,p.id,p.code FROM ai_policy_aliases a JOIN ai_policy_codes p ON p.id=a.policy_id",
 		),
 		db.prepare(
-			"SELECT revision,encrypted_key IS NOT NULL AS configured,cooldown_seconds FROM ai_settings WHERE id=1",
+			"SELECT revision,mode,magpie_group,CASE WHEN mode='magpie' THEN (magpie_url<>'' AND magpie_group<>'') ELSE encrypted_key IS NOT NULL END AS configured,cooldown_seconds FROM ai_settings WHERE id=1",
 		),
 	];
 }
@@ -47,6 +48,8 @@ export function decisionContext(results: D1Result[]) {
 		),
 		settings: results[2]?.results[0] as {
 			revision: number;
+			mode: AiMode;
+			magpie_group: string;
 			configured: number;
 			cooldown_seconds: number;
 		},
@@ -86,8 +89,14 @@ export function currentEvaluation(
 		checksValidity(pull) === "valid" &&
 		row.state_json === canonicalJson(inputState(pull, project, context));
 	const result = row.result_json ? JSON.parse(row.result_json) : null;
+	const expectedRoute = decisionRouteKey({
+		mode: context.settings.mode,
+		magpieGroup: context.settings.magpie_group,
+	});
 	const current =
-		matches && result?.model === JEV_MODEL && result?.rubric === JEV_RUBRIC;
+		matches &&
+		(result?.route ?? result?.model) === expectedRoute &&
+		result?.rubric === JEV_RUBRIC;
 	return {
 		...row,
 		status: current

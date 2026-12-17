@@ -1,11 +1,15 @@
-import { aiRulesSchema, aiSettingsSchema } from "@signoff/domain/ai-readiness";
+import {
+	type AiSettingsWrite,
+	aiRulesSchema,
+	aiSettingsSchema,
+} from "@signoff/domain/ai-readiness";
 import { apiFetch } from "@/lib/api";
 export const loadAiSettings = async (signal?: AbortSignal) =>
 	aiSettingsSchema.parse(await apiFetch("/api/ai/settings", { signal }));
-export const saveAiKey = (revision: number, apiKey: string | null) =>
+export const saveAiSettings = (input: AiSettingsWrite) =>
 	apiFetch("/api/ai/settings", {
 		method: "PUT",
-		body: JSON.stringify({ revision, apiKey }),
+		body: JSON.stringify(input),
 	});
 export const testAiConnection = () =>
 	apiFetch("/api/ai/test", { method: "POST" });

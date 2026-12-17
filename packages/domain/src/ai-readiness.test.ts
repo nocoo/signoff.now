@@ -1,14 +1,23 @@
 import { expect, test } from "bun:test";
 import {
+	AI_MODES,
+	aiSettingsSchema,
+	aiSettingsWriteSchema,
 	CLASSIFICATION,
 	COMMON_RULES,
 	canonicalJson,
+	DEFAULT_MAGPIE_GROUP,
+	DEFAULT_MAGPIE_URL,
 	decisionFingerprint,
+	decisionRouteKey,
 	decisionState,
 	isMainTarget,
 	JEV_MODEL,
 	JEV_RUBRIC,
 	jevResultSchema,
+	MAGPIE_DEFAULT_GROUPS,
+	magpieGroupSchema,
+	normalizeMagpieUrl,
 	partialBuildAdvice,
 	policyCatalog,
 	policyInstructions,
@@ -626,4 +635,105 @@ test("shortcuts and repository-scoped policy context are independent of model ju
 			authorVoteCounts: false,
 		}),
 	);
+});
+
+test("Magpie URL normalization, route keys, schemas, and per-route fingerprints", async () => {
+	expect(AI_MODES).toEqual(["api_key", "magpie"]);
+	expect(DEFAULT_MAGPIE_URL).toBe("http://127.0.0.1:3425");
+	expect(MAGPIE_DEFAULT_GROUPS).toEqual([
+		"typesafe/jev-latest",
+		"typesafe/jev-preview",
+	]);
+	expect(DEFAULT_MAGPIE_GROUP).toBe("typesafe/jev-latest");
+
+	expect(normalizeMagpieUrl(" http://127.0.0.1:3425/ ")).toBe(
+		"http://127.0.0.1:3425",
+	);
+	expect(normalizeMagpieUrl("http://127.0.0.1:3425/v1/")).toBe(
+		"http://127.0.0.1:3425",
+	);
+	expect(normalizeMagpieUrl("https://magpie.dev.hexly.ai/v1/systemone")).toBe(
+		"https://magpie.dev.hexly.ai",
+	);
+	expect(normalizeMagpieUrl("https://proxy.example.com/magpie/v1/")).toBe(
+		"https://proxy.example.com/magpie",
+	);
+	for (const bad of [
+		"",
+		"   ",
+		"not-a-url",
+		"ftp://127.0.0.1:3425",
+		"http://user@127.0.0.1:3425",
+		`http://${["user", "secret"].join(":")}@127.0.0.1:3425`,
+		"http://127.0.0.1:3425?foo=bar",
+		"http://127.0.0.1:3425#hash",
+	])
+		expect(normalizeMagpieUrl(bad)).toBeNull();
+
+	expect(magpieGroupSchema.parse(" group/gemini-decision ")).toBe(
+		"group/gemini-decision",
+	);
+	expect(() => magpieGroupSchema.parse("bad group")).toThrow();
+	expect(() => magpieGroupSchema.parse("   ")).toThrow();
+
+	expect(
+		decisionRouteKey({ mode: "api_key", magpieGroup: "typesafe/jev-latest" }),
+	).toBe(JEV_MODEL);
+	expect(
+		decisionRouteKey({ mode: "magpie", magpieGroup: "typesafe/jev-latest" }),
+	).toBe("magpie:typesafe/jev-latest");
+
+	const state = { pr: 1 };
+	expect(await decisionFingerprint(state)).toBe(
+		await decisionFingerprint(state, JEV_MODEL),
+	);
+	expect(
+		await decisionFingerprint(state, "magpie:typesafe/jev-latest"),
+	).not.toBe(await decisionFingerprint(state, "magpie:typesafe/jev-preview"));
+
+	expect(
+		jevResultSchema.parse({
+			...result,
+			route: "magpie:typesafe/jev-latest",
+		}).route,
+	).toBe("magpie:typesafe/jev-latest");
+	expect(jevResultSchema.parse(result).route).toBeUndefined();
+
+	expect(
+		aiSettingsSchema.parse({
+			mode: "magpie",
+			configured: true,
+			hasApiKey: false,
+			storageReady: false,
+			magpieUrl: DEFAULT_MAGPIE_URL,
+			magpieGroup: DEFAULT_MAGPIE_GROUP,
+			magpiePresets: [...MAGPIE_DEFAULT_GROUPS],
+			revision: 2,
+			testedAt: null,
+			testState: "untested",
+			testError: null,
+			model: DEFAULT_MAGPIE_GROUP,
+			rubric: JEV_RUBRIC,
+		}),
+	).toMatchObject({ mode: "magpie", magpieGroup: "typesafe/jev-latest" });
+
+	expect(
+		aiSettingsWriteSchema.parse({
+			mode: "api_key",
+			revision: 1,
+		}),
+	).toEqual({ mode: "api_key", revision: 1 });
+	expect(
+		aiSettingsWriteSchema.parse({
+			mode: "magpie",
+			revision: 2,
+			magpieUrl: DEFAULT_MAGPIE_URL,
+			magpieGroup: "typesafe/jev-preview",
+		}),
+	).toEqual({
+		mode: "magpie",
+		revision: 2,
+		magpieUrl: DEFAULT_MAGPIE_URL,
+		magpieGroup: "typesafe/jev-preview",
+	});
 });

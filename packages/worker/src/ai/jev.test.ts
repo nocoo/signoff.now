@@ -6,6 +6,7 @@ import { createSqliteD1 } from "../test/sqlite-d1";
 import { evaluateJev, JEV_QUESTIONS, JEV_REQUEST_TIMEOUT_MS } from "./jev";
 
 const now = 1_790_200_800;
+const apiKeyTarget = { mode: "api_key", apiKey: "private-key" } as const;
 const result = () => ({
 	model: JEV_MODEL,
 	usage: { input_tokens: 10, output_tokens: 5 },
@@ -58,7 +59,7 @@ test("uses the official SDK identity, exact endpoint and model, 30-second deadli
 		return Response.json(result());
 	});
 	const answer = await evaluateJev(
-		"private-key",
+		apiKeyTarget,
 		{ synthetic: true },
 		"fingerprint",
 		now,
@@ -87,7 +88,7 @@ test.each([429, 500])(
 		try {
 			await expect(
 				evaluateJev(
-					"private-key",
+					apiKeyTarget,
 					{},
 					"fingerprint",
 					now,
@@ -115,7 +116,7 @@ test("SDK does not retry transport errors and never exposes their private detail
 		throw new Error("private-key upstream details");
 	});
 	await expect(
-		evaluateJev("private-key", {}, "fingerprint", now, transport(send)),
+		evaluateJev(apiKeyTarget, {}, "fingerprint", now, transport(send)),
 	).rejects.toMatchObject({
 		code: "transport",
 		message: "Jev could not be reached within 30 seconds.",
@@ -135,7 +136,7 @@ test("SDK logging is disabled even when the environment enables body logging", a
 	];
 	try {
 		await evaluateJev(
-			"private-key",
+			apiKeyTarget,
 			{ private: "evidence" },
 			"fingerprint",
 			now,
@@ -153,7 +154,7 @@ test("rejects oversized UTF-8 evidence before SDK dispatch", async () => {
 	const send = mock(() => Response.json(result()));
 	await expect(
 		evaluateJev(
-			"private-key",
+			apiKeyTarget,
 			"界".repeat(32000),
 			"fingerprint",
 			now,
@@ -182,7 +183,7 @@ test("retains strict model, complete distribution, selected maximum, and confide
 	])
 		await expect(
 			evaluateJev(
-				"private-key",
+				apiKeyTarget,
 				{},
 				"fingerprint",
 				now,
@@ -194,7 +195,7 @@ test("retains strict model, complete distribution, selected maximum, and confide
 test("distinguishes a TypeSafe Cloudflare gateway rejection without leaking its body", async () => {
 	await expect(
 		evaluateJev(
-			"private-key",
+			apiKeyTarget,
 			{},
 			"fingerprint",
 			now,
@@ -209,5 +210,99 @@ test("distinguishes a TypeSafe Cloudflare gateway rejection without leaking its 
 		code: "gateway_blocked",
 		transient: false,
 		message: "The TypeSafe gateway blocked the SDK request (Cloudflare 1010).",
+	});
+});
+
+test.each([
+	["typesafe/jev-latest", "jev-1.14.0"],
+	["typesafe/jev-preview", "jev-preview"],
+	["group/gemini-decision", "gemini-decision-1"],
+] as const)(
+	"routes Magpie requests for %s and accepts resolved model %s with nullable usage",
+	async (group, resolvedModel) => {
+		const send = mock((input: RequestInfo | URL, init?: RequestInit) => {
+			expect(input).toBe("http://127.0.0.1:3425/v1/systemone");
+			const headers = new Headers(
+				(init?.headers ?? {}) as Record<string, string>,
+			);
+			expect(headers.get("authorization")).toBe("Bearer magpie");
+			expect(init?.redirect).toBe("manual");
+			expect(parseJevRequestBody(init)).toEqual({
+				model: group,
+				state: { synthetic: true },
+				questions: JEV_QUESTIONS,
+			});
+			return Response.json({
+				...result(),
+				model: resolvedModel,
+				usage: { input_tokens: null, output_tokens: null },
+			});
+		});
+		const answer = await evaluateJev(
+			{ mode: "magpie", baseUrl: "http://127.0.0.1:3425", group },
+			{ synthetic: true },
+			"fingerprint",
+			now,
+			transport(send),
+		);
+		expect(answer.result).toMatchObject({
+			kind: "running",
+			model: resolvedModel,
+			route: `magpie:${group}`,
+			fingerprint: "fingerprint",
+		});
+		expect(answer.usage).toEqual({ input_tokens: null, output_tokens: null });
+	},
+);
+
+test("sanitizes Magpie HTTP and transport errors without leaking upstream details", async () => {
+	const target = {
+		mode: "magpie",
+		baseUrl: "http://127.0.0.1:3425",
+		group: "group/missing",
+	} as const;
+	for (const [status, code, transient, snippet] of [
+		[404, "magpie_group_not_found", false, "could not find"],
+		[400, "magpie_invalid_group", false, "rejected the configured route group"],
+		[401, "http_401", false, "Magpie or its upstream Jev provider"],
+		[403, "http_403", false, "Magpie or its upstream Jev provider"],
+		[402, "http_402", false, "credits are exhausted"],
+		[429, "http_429", true, "rate limit"],
+		[500, "http_500", true, "HTTP 500"],
+	] as const) {
+		await expect(
+			evaluateJev(
+				target,
+				{},
+				"fingerprint",
+				now,
+				transport(
+					() =>
+						new Response("secret upstream body", {
+							status,
+							headers: { "retry-after": "7" },
+						}),
+				),
+			),
+		).rejects.toMatchObject({
+			code,
+			transient,
+			message: expect.stringContaining(snippet),
+		});
+	}
+	await expect(
+		evaluateJev(
+			target,
+			{},
+			"fingerprint",
+			now,
+			transport(() => {
+				throw new Error("ECONNREFUSED 127.0.0.1:3425");
+			}),
+		),
+	).rejects.toMatchObject({
+		code: "transport",
+		transient: true,
+		message: expect.stringContaining("Magpie gateway could not be reached"),
 	});
 });

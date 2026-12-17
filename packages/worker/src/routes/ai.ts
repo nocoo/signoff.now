@@ -2,17 +2,24 @@ import {
 	aiCooldownSchema,
 	aiRuleWriteSchema,
 	aiSettingsSchema,
+	aiSettingsWriteSchema,
 	aiTickSchema,
 	JEV_MODEL,
 	JEV_RUBRIC,
+	MAGPIE_DEFAULT_GROUPS,
+	normalizeMagpieUrl,
 } from "@signoff/domain/ai-readiness";
 import { Hono } from "hono";
 import { z } from "zod";
 import { evaluateJev, JevError } from "../ai/jev.js";
 import { readAiRules } from "../ai/rules.js";
 import { readAiSchedule } from "../ai/schedule.js";
-import { readAiSettings, runAiOnce } from "../ai/scheduler.js";
-import { openKey, sealKey } from "../ai/secrets.js";
+import {
+	readAiSettings,
+	resolveJevTarget,
+	runAiOnce,
+} from "../ai/scheduler.js";
+import { sealKey } from "../ai/secrets.js";
 import { readJsonBodyWithSize } from "../lib/http-body.js";
 import { measuredJevFetch } from "../monitoring/network.js";
 import type { AppEnv } from "../types.js";
@@ -42,37 +49,60 @@ aiRoutes.get("/settings", async (c) => {
 	const row = await readAiSettings(c.env.DB);
 	return c.json(
 		aiSettingsSchema.parse({
-			configured: Boolean(row.encrypted_key),
+			mode: row.mode,
+			configured:
+				row.mode === "magpie"
+					? Boolean(row.magpie_url && row.magpie_group)
+					: Boolean(row.encrypted_key),
+			hasApiKey: Boolean(row.encrypted_key),
 			storageReady: Boolean(c.env.SIGNOFF_AI_ENCRYPTION_KEY),
+			magpieUrl: row.magpie_url,
+			magpieGroup: row.magpie_group,
+			magpiePresets: [...MAGPIE_DEFAULT_GROUPS],
 			revision: row.revision,
 			testedAt: row.tested_at
 				? new Date(row.tested_at * 1000).toISOString()
 				: null,
 			testState: row.test_state,
 			testError: row.test_error,
-			model: JEV_MODEL,
+			model: row.mode === "magpie" ? row.magpie_group : JEV_MODEL,
 			rubric: JEV_RUBRIC,
 		}),
 	);
 });
 aiRoutes.put("/settings", async (c) => {
 	const body = await readJsonBodyWithSize(c, 8192);
-	const input = z
-		.object({
-			revision: z.number().int().positive(),
-			apiKey: z.string().trim().min(1).max(4096).nullable(),
-		})
-		.strict()
-		.parse(body.ok ? body.value : null);
-	const encrypted =
-		input.apiKey === null
-			? null
-			: await sealKey(input.apiKey, c.env.SIGNOFF_AI_ENCRYPTION_KEY);
-	const result = await c.env.DB.prepare(
-		"UPDATE ai_settings SET encrypted_key=?,revision=revision+1,tested_at=NULL,test_state='untested',test_error=NULL WHERE id=1 AND revision=?",
-	)
-		.bind(encrypted, input.revision)
-		.run();
+	const input = aiSettingsWriteSchema.parse(body.ok ? body.value : null);
+	let result: D1Result;
+	if (input.mode === "magpie") {
+		const magpieUrl = normalizeMagpieUrl(input.magpieUrl);
+		if (!magpieUrl)
+			throw new JevError(
+				"invalid_magpie_url",
+				"Enter a valid HTTP or HTTPS Magpie gateway URL.",
+			);
+		result = await c.env.DB.prepare(
+			"UPDATE ai_settings SET mode='magpie',magpie_url=?,magpie_group=?,revision=revision+1,tested_at=NULL,test_state='untested',test_error=NULL WHERE id=1 AND revision=?",
+		)
+			.bind(magpieUrl, input.magpieGroup, input.revision)
+			.run();
+	} else if (input.apiKey === undefined) {
+		result = await c.env.DB.prepare(
+			"UPDATE ai_settings SET mode='api_key',revision=revision+1,tested_at=NULL,test_state='untested',test_error=NULL WHERE id=1 AND revision=?",
+		)
+			.bind(input.revision)
+			.run();
+	} else {
+		const encrypted =
+			input.apiKey === null
+				? null
+				: await sealKey(input.apiKey, c.env.SIGNOFF_AI_ENCRYPTION_KEY);
+		result = await c.env.DB.prepare(
+			"UPDATE ai_settings SET mode='api_key',encrypted_key=?,revision=revision+1,tested_at=NULL,test_state='untested',test_error=NULL WHERE id=1 AND revision=?",
+		)
+			.bind(encrypted, input.revision)
+			.run();
+	}
 	return result.meta.changes
 		? c.json({ saved: true })
 		: c.json({ error: "AI Settings changed. Reload before saving." }, 409);
@@ -80,13 +110,12 @@ aiRoutes.put("/settings", async (c) => {
 aiRoutes.post("/test", async (c) => {
 	const row = await readAiSettings(c.env.DB);
 	let message: string | null = null;
+	let testedModel: string =
+		row.mode === "magpie" ? row.magpie_group : JEV_MODEL;
 	try {
-		const key = await openKey(
-			row.encrypted_key,
-			c.env.SIGNOFF_AI_ENCRYPTION_KEY,
-		);
-		await evaluateJev(
-			key,
+		const target = await resolveJevTarget(row, c.env.SIGNOFF_AI_ENCRYPTION_KEY);
+		const answer = await evaluateJev(
+			target,
 			{
 				connectionTest: true,
 				pr: { lifecycle: "open" },
@@ -97,6 +126,7 @@ aiRoutes.post("/test", async (c) => {
 			Math.floor(Date.now() / 1000),
 			measuredJevFetch(c.env.DB),
 		);
+		testedModel = answer.result.model;
 	} catch (error) {
 		message =
 			error instanceof JevError ? error.message : "Jev connection test failed.";
@@ -113,12 +143,15 @@ aiRoutes.post("/test", async (c) => {
 		.run();
 	if (!written.meta.changes)
 		return c.json(
-			{ error: "The key changed during the test. Test the current key again." },
+			{
+				error:
+					"AI Settings changed during the test. Test the current settings again.",
+			},
 			409,
 		);
 	return message
 		? c.json({ error: message }, 400)
-		: c.json({ tested: true, model: JEV_MODEL });
+		: c.json({ tested: true, model: testedModel });
 });
 aiRoutes.post("/tick", async (c) => {
 	const body = await readJsonBodyWithSize(c, 2048);

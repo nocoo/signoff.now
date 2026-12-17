@@ -1,5 +1,6 @@
 import {
 	CLASSIFICATION,
+	decisionRouteKey,
 	JEV_MODEL,
 	JEV_RUBRIC,
 	jevResultSchema,
@@ -95,8 +96,73 @@ async function normalizeFetchResponse(response: Response) {
 		headers: response.headers,
 	});
 }
+export type JevTarget =
+	| { mode: "api_key"; apiKey: string }
+	| { mode: "magpie"; baseUrl: string; group: string };
+
+function mapHttpError(
+	target: JevTarget,
+	status: number,
+	body: unknown,
+	retryAfter: number,
+) {
+	const blocked =
+		status === 403 &&
+		z
+			.object({
+				cloudflare_error: z.literal(true),
+				error_code: z.literal(1010),
+			})
+			.safeParse(body).success;
+	if (blocked)
+		return new JevError(
+			"gateway_blocked",
+			"The TypeSafe gateway blocked the SDK request (Cloudflare 1010).",
+			false,
+			retryAfter,
+		);
+	if (target.mode === "magpie") {
+		const message =
+			status === 404
+				? "Magpie could not find the configured route group. Check the group name in AI Settings."
+				: status === 400
+					? "Magpie rejected the configured route group for System One requests. Choose a decision group or model in AI Settings."
+					: status === 401 || status === 403
+						? "Magpie or its upstream Jev provider rejected the request. Check Magpie provider credentials."
+						: status === 402
+							? "Upstream TypeSafe API credits are exhausted. Restore credits in TypeSafe billing."
+							: status === 429
+								? "Magpie or Jev rate limit reached."
+								: `Magpie Jev request failed (HTTP ${status}).`;
+		const code =
+			status === 404
+				? "magpie_group_not_found"
+				: status === 400
+					? "magpie_invalid_group"
+					: `http_${status}`;
+		return new JevError(
+			code,
+			message,
+			status === 429 || status >= 500,
+			retryAfter,
+		);
+	}
+	return new JevError(
+		`http_${status}`,
+		status === 401 || status === 403
+			? "Jev rejected the API key. Replace it in AI Settings."
+			: status === 402
+				? "TypeSafe API credits are exhausted. Restore credits in TypeSafe billing."
+				: status === 429
+					? "Jev rate limit reached."
+					: `Jev request failed (HTTP ${status}).`,
+		status === 429 || status >= 500,
+		retryAfter,
+	);
+}
+
 async function requestJev(
-	key: string,
+	target: JevTarget,
 	request: SystemOneRequest,
 	fetcher: typeof fetch,
 ) {
@@ -109,8 +175,9 @@ async function requestJev(
 	let response: unknown;
 	try {
 		const client = new TypeSafeClient({
-			apiKey: key,
-			baseURL: "https://api.typesafe.ai",
+			apiKey: target.mode === "magpie" ? "magpie" : target.apiKey,
+			baseURL:
+				target.mode === "magpie" ? target.baseUrl : "https://api.typesafe.ai",
 			timeout: JEV_REQUEST_TIMEOUT_MS,
 			retry: { maxRetries: 0 },
 			logLevel: "off",
@@ -122,28 +189,11 @@ async function requestJev(
 		response = await client.systemOne(request);
 	} catch (error) {
 		if (error instanceof APIError) {
-			const status = error.status;
 			const delay = Number(error.headers.get("retry-after"));
-			const blocked =
-				status === 403 &&
-				z
-					.object({
-						cloudflare_error: z.literal(true),
-						error_code: z.literal(1010),
-					})
-					.safeParse(error.body).success;
-			throw new JevError(
-				blocked ? "gateway_blocked" : `http_${status}`,
-				blocked
-					? "The TypeSafe gateway blocked the SDK request (Cloudflare 1010)."
-					: status === 401 || status === 403
-						? "Jev rejected the API key. Replace it in AI Settings."
-						: status === 402
-							? "TypeSafe API credits are exhausted. Restore credits in TypeSafe billing."
-							: status === 429
-								? "Jev rate limit reached."
-								: `Jev request failed (HTTP ${status}).`,
-				status === 429 || status >= 500,
+			throw mapHttpError(
+				target,
+				error.status,
+				error.body,
 				Number.isFinite(delay) && delay > 0 ? Math.min(300, delay) : 5,
 			);
 		}
@@ -154,7 +204,9 @@ async function requestJev(
 		)
 			throw new JevError(
 				"transport",
-				"Jev could not be reached within 30 seconds.",
+				target.mode === "magpie"
+					? "Magpie gateway could not be reached within 30 seconds. Ensure Magpie is running."
+					: "Jev could not be reached within 30 seconds.",
 				true,
 			);
 		throw new JevError(
@@ -165,13 +217,17 @@ async function requestJev(
 	try {
 		return z
 			.object({
-				model: z.literal(JEV_MODEL),
+				model:
+					target.mode === "magpie"
+						? z.string().trim().min(1)
+						: z.literal(JEV_MODEL),
 				answers: z.record(z.string(), z.unknown()),
 				usage: z
 					.object({
-						input_tokens: z.number().int().nonnegative(),
-						output_tokens: z.number().int().nonnegative(),
+						input_tokens: z.number().int().nonnegative().nullable().optional(),
+						output_tokens: z.number().int().nonnegative().nullable().optional(),
 					})
+					.nullable()
 					.optional(),
 			})
 			.parse(response);
@@ -183,6 +239,8 @@ async function requestJev(
 	}
 }
 function judgment(
+	target: JevTarget,
+	model: string,
 	answers: Record<string, unknown>,
 	readiness: string,
 	fingerprint: string,
@@ -195,7 +253,15 @@ function judgment(
 		);
 		return jevResultSchema.parse({
 			kind: choice.choice,
-			model: JEV_MODEL,
+			model,
+			...(target.mode === "magpie"
+				? {
+						route: decisionRouteKey({
+							mode: "magpie",
+							magpieGroup: target.group,
+						}),
+					}
+				: {}),
 			rubric: JEV_RUBRIC,
 			fingerprint,
 			evaluatedAt: new Date(now * 1000).toISOString(),
@@ -210,23 +276,35 @@ function judgment(
 	}
 }
 export async function evaluateJev(
-	key: string,
+	target: JevTarget,
 	state: EntryType,
 	fingerprint: string,
 	now: number,
 	fetcher: typeof fetch = fetch,
 ) {
 	const raw = await requestJev(
-		key,
+		target,
 		{
-			model: JEV_MODEL,
+			model: target.mode === "magpie" ? target.group : JEV_MODEL,
 			state: state as NonNullable<EntryType>,
 			questions: JEV_QUESTIONS,
 		},
 		fetcher,
 	);
 	return {
-		result: judgment(raw.answers, "readiness", fingerprint, now),
-		usage: raw.usage,
+		result: judgment(
+			target,
+			raw.model,
+			raw.answers,
+			"readiness",
+			fingerprint,
+			now,
+		),
+		usage: raw.usage
+			? {
+					input_tokens: raw.usage.input_tokens ?? null,
+					output_tokens: raw.usage.output_tokens ?? null,
+				}
+			: undefined,
 	};
 }

@@ -41,8 +41,11 @@ export function MachineInspector({
 		return (
 			<div className="space-y-3">
 				<p className="text-basalt-muted-foreground">
-					{JEV_MODEL} · {JEV_RUBRIC}. Policy context and all evidence inform
-					Jev. Drawing or moving nodes never changes a judgment.
+					{pull?.readiness.current?.model ??
+						pull?.readiness.previous?.model ??
+						JEV_MODEL}{" "}
+					· {JEV_RUBRIC}. Policy context and all evidence inform Jev. Drawing or
+					moving nodes never changes a judgment.
 				</p>
 				<details>
 					<summary className="cursor-pointer font-semibold">

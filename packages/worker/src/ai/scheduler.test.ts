@@ -551,7 +551,7 @@ test.each([401, 403, 429, 500])(
 	async (status) => {
 		await expect(
 			evaluateJev(
-				"secret",
+				{ mode: "api_key", apiKey: "secret" },
 				{},
 				"f",
 				now,
@@ -571,18 +571,19 @@ test.each([401, 403, 429, 500])(
 	},
 );
 test("invalid typed responses, transport failures and oversized state fail explicitly", async () => {
+	const target = { mode: "api_key", apiKey: "key" } as const;
 	await expect(
-		evaluateJev("key", {}, "f", now, (async () =>
+		evaluateJev(target, {}, "f", now, (async () =>
 			Response.json({})) as unknown as typeof fetch),
 	).rejects.toThrow("invalid typed");
 	await expect(
-		evaluateJev("key", {}, "f", now, (async () => {
+		evaluateJev(target, {}, "f", now, (async () => {
 			throw Error("private upstream error");
 		}) as unknown as typeof fetch),
 	).rejects.toThrow("could not be reached");
-	await expect(evaluateJev("key", "x".repeat(96000), "f", now)).rejects.toThrow(
-		"request budget",
-	);
+	await expect(
+		evaluateJev(target, "x".repeat(96000), "f", now),
+	).rejects.toThrow("request budget");
 });
 
 test("a publication between semantic recheck and result write is fenced and retains completion cooldown", async () => {
@@ -668,4 +669,130 @@ test("removing credentials before claiming prevents an old configuration from se
 	} finally {
 		prepare.mockRestore();
 	}
+});
+
+test("magpie mode evaluates without encryption key and isolates cache per route group", async () => {
+	await sqlite.db
+		.prepare(
+			"UPDATE ai_settings SET mode='magpie',magpie_url='http://127.0.0.1:3425',magpie_group='typesafe/jev-latest',encrypted_key=NULL,revision=revision+1",
+		)
+		.run();
+	await addObservation(sqlite.db, "cli", { pullId: "pull-1" }, now);
+	const requests: { url: string; auth: string | null; model: string }[] = [];
+	const fetcher = fake((input, init) => {
+		const headers = new Headers(
+			(init?.headers ?? {}) as Record<string, string>,
+		);
+		const body = parseJevRequestBody(init);
+		requests.push({
+			url: String(input),
+			auth: headers.get("authorization"),
+			model: body.model,
+		});
+		const resolvedModel =
+			body.model === "typesafe/jev-latest" ? "jev-1.14.0" : "jev-preview";
+		return Response.json({
+			model: resolvedModel,
+			usage: { input_tokens: 100, output_tokens: 10 },
+			answers: {
+				readiness: {
+					type: "choice",
+					choice: body.model === "typesafe/jev-latest" ? "running" : "ready",
+					probabilities: Object.fromEntries(
+						Object.keys(CLASSIFICATION).map((k) => [
+							k,
+							Number(
+								k ===
+									(body.model === "typesafe/jev-latest" ? "running" : "ready"),
+							),
+						]),
+					),
+					confidence: 1,
+				},
+			},
+		});
+	});
+	const noSecretEnv = { DB: sqlite.db, SIGNOFF_LOCAL_TRUST: "1" };
+	expect(await runAiOnce(noSecretEnv, "cli", now, fetcher)).toEqual({
+		processed: true,
+	});
+	expect(requests).toEqual([
+		{
+			url: "http://127.0.0.1:3425/v1/systemone",
+			auth: "Bearer magpie",
+			model: "typesafe/jev-latest",
+		},
+	]);
+	expect(evaluationOutput(row(), true).current).toMatchObject({
+		kind: "running",
+		model: "jev-1.14.0",
+		route: "magpie:typesafe/jev-latest",
+	});
+	const obs1 = await queryObservations(
+		sqlite.db,
+		"cli",
+		parseQuery(new URLSearchParams()),
+		now,
+	);
+	expect(
+		(Array.isArray(obs1.data) ? obs1.data[0] : obs1.data)?.readiness,
+	).toMatchObject({
+		state: "running",
+		isCurrent: true,
+		model: "jev-1.14.0",
+	});
+	const pulls1 = await queryPulls(
+		sqlite.db,
+		"cli",
+		parseQuery(new URLSearchParams("draft=include")),
+		now,
+	);
+	expect(pulls1.data[0]?.readiness.status).toBe("complete");
+
+	expect(await runAiOnce(noSecretEnv, "cli", now + 400, fetcher)).toEqual({
+		processed: false,
+	});
+	expect(requests).toHaveLength(1);
+
+	await sqlite.db
+		.prepare(
+			"UPDATE ai_settings SET magpie_group='typesafe/jev-preview',revision=revision+1",
+		)
+		.run();
+	const obsStale = await queryObservations(
+		sqlite.db,
+		"cli",
+		parseQuery(new URLSearchParams()),
+		now + 401,
+	);
+	expect(
+		(Array.isArray(obsStale.data) ? obsStale.data[0] : obsStale.data)?.readiness
+			.isCurrent,
+	).toBe(false);
+
+	expect(await runAiOnce(noSecretEnv, "cli", now + 402, fetcher)).toEqual({
+		processed: true,
+	});
+	expect(requests).toHaveLength(2);
+	expect(requests[1]?.model).toBe("typesafe/jev-preview");
+	expect(evaluationOutput(row(), true).current).toMatchObject({
+		kind: "ready",
+		model: "jev-preview",
+		route: "magpie:typesafe/jev-preview",
+	});
+
+	await sqlite.db
+		.prepare(
+			"UPDATE ai_settings SET magpie_group='typesafe/jev-latest',revision=revision+1",
+		)
+		.run();
+	expect(await runAiOnce(noSecretEnv, "cli", now + 403, fetcher)).toEqual({
+		processed: false,
+	});
+	expect(requests).toHaveLength(2);
+	expect(evaluationOutput(row(), true).current).toMatchObject({
+		kind: "running",
+		model: "jev-1.14.0",
+		route: "magpie:typesafe/jev-latest",
+	});
 });

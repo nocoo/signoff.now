@@ -35,6 +35,56 @@ test("AI Settings persist masked credentials, replace and clear without classify
 	expect(testResult.status()).toBe(400);
 	await page.reload();
 	await expect(page.getByText("Test failed", { exact: true })).toBeVisible();
+
+	await page.getByRole("radio", { name: "Magpie", exact: true }).click();
+	await expect(
+		page.getByLabel("Magpie gateway URL", { exact: true }),
+	).toHaveValue("http://127.0.0.1:3425");
+	const groupSelect = page.getByRole("combobox", {
+		name: "Magpie route group",
+	});
+	await expect(groupSelect).toHaveText("typesafe/jev-latest");
+	await groupSelect.click();
+	await expect(
+		page.getByRole("option", { name: "typesafe/jev-latest", exact: true }),
+	).toBeVisible();
+	await page
+		.getByRole("option", { name: "typesafe/jev-preview", exact: true })
+		.click();
+	await page
+		.getByRole("button", { name: "Save Magpie settings", exact: true })
+		.click();
+	await expect(
+		page.getByRole("status").filter({ hasText: "Magpie settings saved" }),
+	).toBeVisible();
+	await page.reload();
+	await expect(
+		page.getByText("Magpie · typesafe/jev-preview", { exact: true }),
+	).toBeVisible();
+
+	await page.getByRole("combobox", { name: "Magpie route group" }).click();
+	await page
+		.getByRole("option", { name: "Custom group or model…", exact: true })
+		.click();
+	await page
+		.getByLabel("Custom Magpie group", { exact: true })
+		.fill("group/gemini-decision");
+	await page
+		.getByRole("button", { name: "Save Magpie settings", exact: true })
+		.click();
+	await expect(
+		page.getByRole("status").filter({ hasText: "Magpie settings saved" }),
+	).toBeVisible();
+	await page.reload();
+	await expect(
+		page.getByText("Magpie · group/gemini-decision", { exact: true }),
+	).toBeVisible();
+	await expect(
+		page.getByLabel("Custom Magpie group", { exact: true }),
+	).toHaveValue("group/gemini-decision");
+
+	await page.getByRole("radio", { name: "API key", exact: true }).click();
+	await expect(page.getByLabel("API key", { exact: true })).toBeVisible();
 	const rules = page.getByLabel("General rules", { exact: true });
 	await expect(rules).toHaveValue(
 		/Build failure or unsatisfied Comment requirements/,

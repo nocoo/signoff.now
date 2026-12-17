@@ -18,6 +18,53 @@ import type { Project, PullRequest } from "./workbench.js";
 
 export const JEV_MODEL = "jev-1.13.0";
 export const JEV_RUBRIC = "signoff-evidence-v9";
+export const AI_MODES = ["api_key", "magpie"] as const;
+export const aiModeSchema = z.enum(AI_MODES);
+export type AiMode = z.infer<typeof aiModeSchema>;
+export const DEFAULT_MAGPIE_URL = "http://127.0.0.1:3425";
+export const MAGPIE_DEFAULT_GROUPS = [
+	"typesafe/jev-latest",
+	"typesafe/jev-preview",
+] as const;
+export const DEFAULT_MAGPIE_GROUP = MAGPIE_DEFAULT_GROUPS[0];
+export const magpieGroupSchema = z
+	.string()
+	.trim()
+	.min(1)
+	.max(256)
+	.refine(
+		(value) => !/\s/.test(value),
+		"Magpie route group must not contain whitespace.",
+	);
+
+export function normalizeMagpieUrl(raw: string): string | null {
+	const trimmed = raw.trim();
+	if (!trimmed) return null;
+	let url: URL;
+	try {
+		url = new URL(trimmed);
+	} catch {
+		return null;
+	}
+	if (url.protocol !== "http:" && url.protocol !== "https:") return null;
+	if (url.username || url.password || url.search || url.hash) return null;
+	let pathname = url.pathname.replace(/\/+$/, "");
+	if (pathname.endsWith("/v1/systemone"))
+		pathname = pathname.slice(0, -"/v1/systemone".length);
+	else if (pathname.endsWith("/v1"))
+		pathname = pathname.slice(0, -"/v1".length);
+	pathname = pathname.replace(/\/+$/, "");
+	return `${url.origin}${pathname}`;
+}
+
+export function decisionRouteKey(settings: {
+	mode: AiMode;
+	magpieGroup: string;
+}): string {
+	return settings.mode === "magpie"
+		? `magpie:${settings.magpieGroup}`
+		: JEV_MODEL;
+}
 export const CLASSIFICATION = {
 	attention:
 		"Human inspection is needed now: a failed or explicitly expired build, requested code changes, or another actionable blocker. Missing reviews and PoP deferred until builds/reviews finish are not Attention. Do not decide rerun versus repair.",
@@ -79,6 +126,7 @@ export const jevResultSchema = z.object({
 		"waiting",
 	]),
 	model: z.string(),
+	route: z.string().optional(),
 	rubric: z.string(),
 	fingerprint: z.string(),
 	evaluatedAt: z.iso.datetime(),
@@ -97,8 +145,13 @@ export const aiReadinessSchema = z.object({
 });
 export type AiReadiness = z.infer<typeof aiReadinessSchema>;
 export const aiSettingsSchema = z.object({
+	mode: aiModeSchema,
 	configured: z.boolean(),
+	hasApiKey: z.boolean(),
 	storageReady: z.boolean(),
+	magpieUrl: z.string(),
+	magpieGroup: z.string(),
+	magpiePresets: z.array(z.string()),
 	revision: z.number(),
 	testedAt: z.iso.datetime().nullable(),
 	testState: z.enum(["untested", "valid", "error"]),
@@ -106,6 +159,24 @@ export const aiSettingsSchema = z.object({
 	model: z.string(),
 	rubric: z.string(),
 });
+export const aiSettingsWriteSchema = z.discriminatedUnion("mode", [
+	z
+		.object({
+			mode: z.literal("api_key"),
+			revision: z.number().int().positive(),
+			apiKey: z.string().trim().min(1).max(4096).nullable().optional(),
+		})
+		.strict(),
+	z
+		.object({
+			mode: z.literal("magpie"),
+			revision: z.number().int().positive(),
+			magpieUrl: z.string().trim().min(1).max(512),
+			magpieGroup: magpieGroupSchema,
+		})
+		.strict(),
+]);
+export type AiSettingsWrite = z.infer<typeof aiSettingsWriteSchema>;
 export const AI_LABELS = {
 	skipped: "Skipped",
 	conflict: "Conflict",
@@ -224,9 +295,12 @@ export function canonicalJson(value: unknown): string {
 			.join(",")}}`;
 	return JSON.stringify(value);
 }
-export async function decisionFingerprint(state: unknown) {
+export async function decisionFingerprint(
+	state: unknown,
+	model: string = JEV_MODEL,
+) {
 	const data = new TextEncoder().encode(
-		canonicalJson({ model: JEV_MODEL, rubric: JEV_RUBRIC, state }),
+		canonicalJson({ model, rubric: JEV_RUBRIC, state }),
 	);
 	return Array.from(
 		new Uint8Array(await crypto.subtle.digest("SHA-256", data)),

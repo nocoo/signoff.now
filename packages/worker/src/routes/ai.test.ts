@@ -46,20 +46,33 @@ function request(
 }
 const settings = async () =>
 	(await (await request()).json()) as {
+		mode: "api_key" | "magpie";
 		configured: boolean;
+		hasApiKey: boolean;
+		storageReady: boolean;
+		magpieUrl: string;
+		magpieGroup: string;
+		magpiePresets: string[];
 		revision: number;
 		testState: string;
 		testError: string | null;
+		model: string;
 	};
 test("secret write, reload metadata, CAS replacement and removal never reveal plaintext", async () => {
 	expect(await settings()).toMatchObject({
+		mode: "api_key",
 		configured: false,
+		hasApiKey: false,
+		magpieUrl: "http://127.0.0.1:3425",
+		magpieGroup: "typesafe/jev-latest",
+		magpiePresets: ["typesafe/jev-latest", "typesafe/jev-preview"],
 		revision: 1,
 		testState: "untested",
 	});
 	expect(
 		(
 			await request("/settings", "PUT", {
+				mode: "api_key",
 				revision: 1,
 				apiKey: "test-private-key",
 			})
@@ -67,7 +80,9 @@ test("secret write, reload metadata, CAS replacement and removal never reveal pl
 	).toBe(200);
 	const metadata = await settings();
 	expect(metadata).toMatchObject({
+		mode: "api_key",
 		configured: true,
+		hasApiKey: true,
 		revision: 2,
 		testState: "untested",
 	});
@@ -77,15 +92,31 @@ test("secret write, reload metadata, CAS replacement and removal never reveal pl
 		.get() as { encrypted_key: string };
 	expect(stored.encrypted_key).not.toContain("test-private-key");
 	expect(
-		(await request("/settings", "PUT", { revision: 1, apiKey: "other" }))
-			.status,
+		(
+			await request("/settings", "PUT", {
+				mode: "api_key",
+				revision: 1,
+				apiKey: "other",
+			})
+		).status,
 	).toBe(409);
 	expect(
-		(await request("/settings", "PUT", { revision: 2, apiKey: "replacement" }))
-			.status,
+		(
+			await request("/settings", "PUT", {
+				mode: "api_key",
+				revision: 2,
+				apiKey: "replacement",
+			})
+		).status,
 	).toBe(200);
 	expect(
-		(await request("/settings", "PUT", { revision: 3, apiKey: null })).status,
+		(
+			await request("/settings", "PUT", {
+				mode: "api_key",
+				revision: 3,
+				apiKey: null,
+			})
+		).status,
 	).toBe(200);
 	expect((await settings()).configured).toBe(false);
 	expect((await request("/test", "POST")).status).toBe(400);
@@ -95,18 +126,25 @@ test("secret write, reload metadata, CAS replacement and removal never reveal pl
 			await request(
 				"/settings",
 				"PUT",
-				{ revision: 4, apiKey: "key" },
+				{ mode: "api_key", revision: 4, apiKey: "key" },
 				{},
 				"invalid",
 			)
 		).status,
 	).toBe(400);
 	expect(
-		(await request("/settings", "PUT", { revision: 4, apiKey: "" })).status,
+		(
+			await request("/settings", "PUT", {
+				mode: "api_key",
+				revision: 4,
+				apiKey: "",
+			})
+		).status,
 	).toBe(400);
 	expect(
 		(
 			await request("/settings", "PUT", {
+				mode: "api_key",
 				revision: 4,
 				apiKey: "x".repeat(9000),
 			})
@@ -148,7 +186,11 @@ test("rejects untrusted origins and nonlocal hosts", async () => {
 	).toBe(200);
 });
 test("bounded connection request handles invalid keys, typed success and key replacement during test", async () => {
-	await request("/settings", "PUT", { revision: 1, apiKey: "test-key" });
+	await request("/settings", "PUT", {
+		mode: "api_key",
+		revision: 1,
+		apiKey: "test-key",
+	});
 	const fetcher = spyOn(
 		globalThis as {
 			fetch: (...args: Parameters<typeof fetch>) => ReturnType<typeof fetch>;
@@ -262,4 +304,152 @@ test("editable common and project rules persist with CAS and isolate invalidatio
 	expect(saved.projects.find((p) => p.id === projectId)?.text).toBe(
 		"Build expiry needs a person.",
 	);
+});
+
+test("magpie mode validates URL/group, works without encryption secret, preserves saved key, and tests route groups", async () => {
+	await request("/settings", "PUT", {
+		mode: "api_key",
+		revision: 1,
+		apiKey: "saved-secret-key",
+	});
+	expect(
+		(
+			await request(
+				"/settings",
+				"PUT",
+				{
+					mode: "magpie",
+					revision: 2,
+					magpieUrl: "http://127.0.0.1:3425/v1/",
+					magpieGroup: "typesafe/jev-preview",
+				},
+				{},
+				undefined,
+			)
+		).status,
+	).toBe(200);
+	expect(await settings()).toMatchObject({
+		mode: "magpie",
+		configured: true,
+		hasApiKey: true,
+		magpieUrl: "http://127.0.0.1:3425",
+		magpieGroup: "typesafe/jev-preview",
+		model: "typesafe/jev-preview",
+		revision: 3,
+		testState: "untested",
+	});
+	expect(
+		(
+			await request("/settings", "PUT", {
+				mode: "magpie",
+				revision: 2,
+				magpieUrl: "http://127.0.0.1:3425",
+				magpieGroup: "typesafe/jev-latest",
+			})
+		).status,
+	).toBe(409);
+	expect(
+		(
+			await request("/settings", "PUT", {
+				mode: "magpie",
+				revision: 3,
+				magpieUrl: "ftp://127.0.0.1:3425",
+				magpieGroup: "typesafe/jev-latest",
+			})
+		).status,
+	).toBe(400);
+	expect(
+		(
+			await request("/settings", "PUT", {
+				mode: "magpie",
+				revision: 3,
+				magpieUrl: "http://127.0.0.1:3425",
+				magpieGroup: "group/gemini-decision",
+			})
+		).status,
+	).toBe(200);
+
+	const fetcher = spyOn(
+		globalThis as {
+			fetch: (...args: Parameters<typeof fetch>) => ReturnType<typeof fetch>;
+		},
+		"fetch",
+	).mockImplementation(async () => new Response("Not found", { status: 404 }));
+	try {
+		const missing = await request("/test", "POST", undefined, {}, undefined);
+		expect(missing.status).toBe(400);
+		expect((await settings()).testError).toContain("could not find");
+
+		fetcher.mockImplementation(
+			async () => new Response("Bad group", { status: 400 }),
+		);
+		const invalid = await request("/test", "POST", undefined, {}, undefined);
+		expect(invalid.status).toBe(400);
+		expect((await settings()).testError).toContain(
+			"rejected the configured route group",
+		);
+
+		fetcher.mockImplementation(async (input, init) => {
+			expect(input).toBe("http://127.0.0.1:3425/v1/systemone");
+			const headers = new Headers(
+				(init?.headers ?? {}) as Record<string, string>,
+			);
+			expect(headers.get("authorization")).toBe("Bearer magpie");
+			const payload = parseJevRequestBody(init);
+			expect(payload.model).toBe("group/gemini-decision");
+			return Response.json({
+				model: "gemini-decision-1",
+				answers: {
+					readiness: {
+						type: "choice",
+						choice: "running",
+						confidence: 1,
+						probabilities: Object.fromEntries(
+							Object.keys(CLASSIFICATION).map((k) => [
+								k,
+								Number(k === "running"),
+							]),
+						),
+					},
+				},
+			});
+		});
+		const ok = await request("/test", "POST", undefined, {}, undefined);
+		expect(ok.status).toBe(200);
+		expect(await ok.json()).toEqual({
+			tested: true,
+			model: "gemini-decision-1",
+		});
+		expect(await settings()).toMatchObject({
+			mode: "magpie",
+			testState: "valid",
+		});
+
+		fetcher.mockImplementation(async () => {
+			sqlite.raw.query("UPDATE ai_settings SET revision=revision+1").run();
+			return new Response(null, { status: 500 });
+		});
+		expect(
+			(await request("/test", "POST", undefined, {}, undefined)).status,
+		).toBe(409);
+	} finally {
+		fetcher.mockRestore();
+	}
+
+	expect(
+		(
+			await request("/settings", "PUT", {
+				mode: "api_key",
+				revision: 5,
+			})
+		).status,
+	).toBe(200);
+	expect(await settings()).toMatchObject({
+		mode: "api_key",
+		configured: true,
+		hasApiKey: true,
+		model: JEV_MODEL,
+		revision: 6,
+		testState: "untested",
+	});
 });

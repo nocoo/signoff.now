@@ -37,11 +37,11 @@ Other decision state includes lifecycle/draft/mergeability, exact approval count
 
 ## Configuration and credentials
 
-The API key is server-side AES-256-GCM ciphertext in D1. The encryption master is the separate `SIGNOFF_AI_ENCRYPTION_KEY` secret; local development loads the ignored `.dev.vars`. Neither secret appears in API reads, browser storage, URLs, model state or logs. Saving does not claim validity; Test connection makes one bounded synthetic request. It never reclassifies the watch list.
+The API key is server-side AES-256-GCM ciphertext in D1 (`mode: "api_key"`). The encryption master is the separate `SIGNOFF_AI_ENCRYPTION_KEY` secret; local development loads the ignored `.dev.vars`. Alternatively, `mode: "magpie"` routes requests through a local Magpie gateway (`http://127.0.0.1:3425` by default) to a selected Magpie route group or decision model (`typesafe/jev-latest` and `typesafe/jev-preview` by default, or any custom decision group such as `group/gemini-decision`) without storing a Jev API key in SignOff. Neither secret appears in API reads, browser storage, URLs, model state or logs. Saving does not claim validity; Test connection makes one bounded synthetic request. It never reclassifies the watch list.
 
 Local authorized endpoints:
 
-- `GET/PUT /api/ai/settings`: metadata / `{revision,apiKey}`; null clears. Revision CAS.
+- `GET/PUT /api/ai/settings`: metadata / `{mode:"api_key",revision,apiKey?}` (`null` clears the saved key, omitted preserves it) or `{mode:"magpie",revision,magpieUrl,magpieGroup}`. Revision CAS.
 - `POST /api/ai/test`: bounded explicit synthetic connection test.
 - `GET /api/ai/rules`: common instructions and project-specific modules.
 - `PUT /api/ai/rules`: `{scope,revision,text}`; `common` or a live project ID. Revision CAS, project validation. Only affected watched PRs are invalidated, including responses already in flight.
@@ -61,7 +61,7 @@ The PR list keeps the last successful Jev badge visible while an update is pendi
 
 The browser never sends inference ticks or presence heartbeats. The daemon uses an independent loop so slow inference does not block ADO collection. The scheduler runs at most three distinct single-PR requests concurrently and coalesces equal project/input keys. The shared state machine checks generation, input revision and lease tokens, then rechecks semantic evidence before attaching results. Transient failures retry at most three times under per-PR completion cooldown. No query initiates inference.
 
-`POST https://api.typesafe.ai/v1/systemone` receives Bearer authentication and `{model,state,questions}` with one readiness Choice. Timeout is 30 seconds; redirects are refused. A 96,000-byte request ceiling rejects oversized input explicitly without truncation. Returned usage is actual token usage; bytes are not token estimates. Independent requests isolate malformed answers and provider failures. See [architecture and cache boundaries](21-readiness-architecture.md).
+`POST https://api.typesafe.ai/v1/systemone` (in `api_key` mode) or `POST {magpieUrl}/v1/systemone` (in `magpie` mode, with `Authorization: Bearer magpie` and the configured `magpieGroup` as `model`) receives Bearer authentication and `{model,state,questions}` with one readiness Choice. Timeout is 30 seconds; redirects are refused. A 96,000-byte request ceiling rejects oversized input explicitly without truncation. Returned usage is actual token usage; bytes are not token estimates. Independent requests isolate malformed answers and provider failures. See [architecture and cache boundaries](21-readiness-architecture.md).
 
 ## Validation
 
