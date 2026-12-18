@@ -95,9 +95,10 @@ export function PullList({
 	return (
 		<div ref={tableContainer} className="group/pulls overflow-x-auto">
 			<Table
+				density="compact"
 				aria-label={label}
 				aria-busy={loading}
-				className="table-auto text-[11px] [&_th]:w-px [&_th]:whitespace-nowrap [&_th]:px-3 [&_td]:whitespace-nowrap [&_td]:px-3"
+				className="table-auto text-[11px] [&_th]:w-px [&_th]:whitespace-nowrap [&_th]:px-3 [&_td]:whitespace-nowrap [&_td]:px-3 [&_td]:py-1.5"
 			>
 				<TableHeader>
 					<TableRow>
@@ -174,7 +175,7 @@ function PullTableSkeleton({
 		<TableRow
 			key={row}
 			aria-hidden="true"
-			className="pointer-events-none h-16 [&_td]:py-2 [&_td]:align-middle [&_div[aria-hidden=true]]:bg-basalt-muted-foreground/10"
+			className="pointer-events-none h-12 [&_td]:py-1.5 [&_td]:align-middle [&_div[aria-hidden=true]]:bg-basalt-muted-foreground/10"
 		>
 			{selectable ? (
 				<TableCell>
@@ -182,19 +183,19 @@ function PullTableSkeleton({
 				</TableCell>
 			) : null}
 			<TableCell>
-				<div className="mx-auto flex h-8 w-8 items-center justify-center rounded-md bg-basalt-primary/5">
-					<Skeleton className="h-4 w-4 [&>div]:rounded-full" />
+				<div className="mx-auto flex h-7 w-7 items-center justify-center rounded-md bg-basalt-primary/5">
+					<Skeleton className="h-3.5 w-3.5 [&>div]:rounded-full" />
 				</div>
 			</TableCell>
 			{columns.includes("title") ? (
 				<TableCell>
-					<div className="w-[32rem] space-y-2">
+					<div className="w-[32rem] space-y-1.5">
 						<Skeleton
 							className={cn("h-3", row % 3 === 0 ? "w-3/4" : "w-11/12")}
 						/>
 						<div className="flex items-center gap-2">
 							<Skeleton className="h-2.5 w-10" />
-							<Skeleton className="h-5 w-12 [&>div]:rounded-full" />
+							<Skeleton className="h-4 w-12 [&>div]:rounded-full" />
 							<Skeleton className="h-2.5 w-28" />
 						</div>
 					</div>
@@ -229,7 +230,6 @@ function PullTableSkeleton({
 							<Skeleton key={stage} className="h-1.5 min-w-0 flex-1" />
 						))}
 					</div>
-					<Skeleton className="mt-1 h-2.5 w-28" />
 				</TableCell>
 			) : null}
 			{columns.includes("action") ? (
@@ -292,7 +292,7 @@ function SortableHead({
 				disabled={disabled}
 				onClick={onSort}
 				className={cn(
-					"h-8 gap-1 px-0 text-xs hover:bg-transparent",
+					"h-7 gap-1 px-0 text-xs hover:bg-transparent",
 					active && "text-basalt-foreground",
 				)}
 			>
@@ -331,7 +331,7 @@ function PullSourceLink({ pull, project }: Pick<PullRow, "pull" | "project">) {
 			asChild
 			variant="ghost"
 			size="icon"
-			className="h-5 w-5 shrink-0 text-basalt-muted-foreground"
+			className="h-4 w-4 shrink-0 text-basalt-muted-foreground"
 		>
 			<a
 				href={pullUrl(project, pull)}
@@ -340,7 +340,7 @@ function PullSourceLink({ pull, project }: Pick<PullRow, "pull" | "project">) {
 				aria-label={`Open PR #${pull.number} in ${project.provider === "ado" ? "Azure DevOps" : "GitHub"} (new tab)`}
 				title="Open source PR in a new tab"
 			>
-				<ExternalLink className="h-3.5 w-3.5" aria-hidden />
+				<ExternalLink className="h-3 w-3" aria-hidden />
 			</a>
 		</Button>
 	);
@@ -383,11 +383,11 @@ function PullTableRow({
 
 	const cells: Record<PullColumn, ReactNode> = {
 		title: (
-			<TableCell className="py-2 align-middle">
-				<div className="flex items-start gap-1.5">
+			<TableCell className="align-middle">
+				<div className="flex items-center gap-1.5">
 					<Button
 						variant="link"
-						className="h-auto min-w-0 justify-start whitespace-nowrap p-0 text-left text-xs font-semibold leading-5 text-basalt-foreground"
+						className="h-auto min-w-0 justify-start whitespace-nowrap p-0 text-left text-xs font-semibold leading-4 text-basalt-foreground"
 						aria-label={`Open PR #${pull.number}: ${pull.title}`}
 						onClick={(event) => {
 							onOpen(event.currentTarget);
@@ -397,7 +397,7 @@ function PullTableRow({
 					</Button>
 					<PullSourceLink pull={pull} project={project} />
 				</div>
-				<div className="mt-1 flex items-center gap-x-1.5 gap-y-1 text-[11px] text-basalt-muted-foreground">
+				<div className="mt-0.5 flex items-center gap-x-1.5 gap-y-0.5 text-[11px] leading-4 text-basalt-muted-foreground">
 					<a
 						href={pullUrl(project, pull)}
 						target="_blank"
@@ -433,14 +433,12 @@ function PullTableRow({
 			</TableCell>
 		),
 		repository: (
-			<TableCell
-				className={cn(repositoryColumn, "py-2 align-middle text-[11px]")}
-			>
+			<TableCell className={cn(repositoryColumn, "align-middle text-[11px]")}>
 				<RepositoryScopeLinks project={project} repository={pull.repository} />
 			</TableCell>
 		),
 		author: (
-			<TableCell className={cn(authorColumn, "py-2 align-middle text-[11px]")}>
+			<TableCell className={cn(authorColumn, "align-middle text-[11px]")}>
 				<EntityLabel
 					name={pull.author.name}
 					avatarUrl={pull.author.avatarUrl}
@@ -450,7 +448,7 @@ function PullTableRow({
 			</TableCell>
 		),
 		readiness: (
-			<TableCell className="py-2 align-middle">
+			<TableCell className="align-middle">
 				<ReadinessCell
 					display={readinessDisplay(
 						readiness,
@@ -463,7 +461,7 @@ function PullTableRow({
 			</TableCell>
 		),
 		progress: (
-			<TableCell className="py-2 align-middle">
+			<TableCell className="align-middle">
 				{pull.checksObservedAt === null ? (
 					<p
 						className="text-[11px] text-basalt-muted-foreground"
@@ -473,34 +471,32 @@ function PullTableRow({
 					</p>
 				) : (
 					<>
-						<div className="mb-1 flex items-baseline justify-between gap-4 text-xs">
+						<div className="mb-1 flex items-baseline justify-between gap-3 text-[11px] leading-4">
 							<span className="font-medium tabular-nums">
 								{progress.checksPassed}/{progress.checksTotal} required
 							</span>
-							<span className="text-[11px] text-basalt-muted-foreground">
-								{pull.builds.length} builds
+							<span className="tabular-nums text-basalt-muted-foreground">
+								{progress.stagesPassed}/{progress.stagesTotal} stages
+								{progress.optionalFailures
+									? ` · ${progress.optionalFailures} advisory`
+									: ""}
+								{` · ${pull.builds.length} builds`}
 							</span>
 						</div>
 						<StageBar builds={pull.builds} />
-						<p className="mt-1 text-[11px] text-basalt-muted-foreground">
-							{progress.stagesPassed}/{progress.stagesTotal} stages passed
-							{progress.optionalFailures
-								? ` · ${progress.optionalFailures} advisory`
-								: ""}
-						</p>
 					</>
 				)}
 			</TableCell>
 		),
 		action: (
-			<TableCell className="py-2 align-middle">
+			<TableCell className="align-middle">
 				<p className="text-[11px] leading-4" title={readiness.nextAction}>
 					{readiness.nextAction}
 				</p>
 			</TableCell>
 		),
 		evaluated: (
-			<TableCell className="py-2 align-middle text-right text-[11px] text-basalt-muted-foreground">
+			<TableCell className="align-middle text-right text-[11px] text-basalt-muted-foreground">
 				{evaluation && evaluatedAt !== null ? (
 					<time
 						dateTime={evaluation.evaluatedAt}
@@ -522,7 +518,7 @@ function PullTableRow({
 			</TableCell>
 		),
 		updated: (
-			<TableCell className="py-2 align-middle text-right text-[11px] whitespace-nowrap text-basalt-muted-foreground">
+			<TableCell className="align-middle text-right text-[11px] whitespace-nowrap text-basalt-muted-foreground">
 				<time
 					dateTime={new Date(pull.updatedAt * 1000).toISOString()}
 					title={new Date(pull.updatedAt * 1000).toLocaleString()}
@@ -532,7 +528,7 @@ function PullTableRow({
 			</TableCell>
 		),
 		stateChecked: (
-			<TableCell className="py-2 align-middle text-right text-[11px] whitespace-nowrap text-basalt-muted-foreground">
+			<TableCell className="align-middle text-right text-[11px] whitespace-nowrap text-basalt-muted-foreground">
 				<time
 					dateTime={new Date(stateAt * 1000).toISOString()}
 					title={`PR state checked: ${new Date(stateAt * 1000).toLocaleString()}`}
@@ -542,7 +538,7 @@ function PullTableRow({
 			</TableCell>
 		),
 		checksChecked: (
-			<TableCell className="py-2 align-middle text-right text-[11px] whitespace-nowrap text-basalt-muted-foreground">
+			<TableCell className="align-middle text-right text-[11px] whitespace-nowrap text-basalt-muted-foreground">
 				{checksAt === null ? (
 					<abbr title="Checks have not been collected" className="no-underline">
 						—
@@ -561,11 +557,11 @@ function PullTableRow({
 	return (
 		<TableRow
 			data-pull-id={pull.id}
-			className="group h-16"
+			className="group h-12"
 			aria-selected={selection?.ids.has(pull.id)}
 		>
 			{selection ? (
-				<TableCell className="w-10 px-2 py-2 align-middle">
+				<TableCell className="w-10 px-2 align-middle">
 					<div className="flex items-center justify-center">
 						<Checkbox
 							aria-label={`Select PR #${pull.number} in ${project.projectKey}/${pull.repository.name}`}
@@ -583,11 +579,11 @@ function PullTableRow({
 					</div>
 				</TableCell>
 			) : null}
-			<TableCell className="w-12 px-1 py-2 align-middle">
+			<TableCell className="w-10 px-1 align-middle">
 				<div className="flex items-center justify-center">
 					<Button
 						variant="ghost"
-						size="icon"
+						size="icon-sm"
 						className={cn(
 							watching
 								? "bg-basalt-primary/10 text-basalt-primary hover:bg-basalt-primary/15 hover:text-basalt-primary"
@@ -627,7 +623,7 @@ function PullTableRow({
 					<React.Fragment key={column}>{cells[column]}</React.Fragment>
 				))}
 			{actions ? (
-				<TableCell className="sticky right-0 bg-[var(--basalt-control-fill)] px-2 py-2 align-middle">
+				<TableCell className="sticky right-0 bg-[var(--basalt-control-fill)] px-2 align-middle">
 					{actions(row)}
 				</TableCell>
 			) : null}
@@ -655,7 +651,7 @@ export function PullListPagination({
 	const pageCount = Math.max(1, Math.ceil(total / pageSize));
 	if (total === 0 && page <= 1) return null;
 	return (
-		<LayerCard.Footer className="justify-between">
+		<LayerCard.Footer className="justify-between py-2">
 			<p className="text-xs text-basalt-muted-foreground">
 				{loaded
 					? `${(page - 1) * pageSize + 1}–${Math.min(page * pageSize, total)} of ${total} pull requests`

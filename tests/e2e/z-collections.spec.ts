@@ -256,7 +256,7 @@ test("collections persist all PR states, multiple memberships and compact CRUD f
 
 			await expect(
 				memberTable.locator("tbody tr[data-pull-id]").first(),
-			).toHaveClass(/h-16/);
+			).toHaveClass(/h-12/);
 			await page
 				.getByRole("button", {
 					name: "Remove PR #1 from collection",
