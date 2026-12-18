@@ -11,8 +11,15 @@ export const saveAiSettings = (input: AiSettingsWrite) =>
 		method: "PUT",
 		body: JSON.stringify(input),
 	});
-export const testAiConnection = () =>
-	apiFetch("/api/ai/test", { method: "POST" });
+export const testAiConnection = async () => {
+	const result = await apiFetch("/api/ai/test", { method: "POST" });
+	if (!result || typeof result !== "object") return null;
+	const record = result as { tested?: unknown; model?: unknown };
+	return {
+		tested: typeof record.tested === "boolean" ? record.tested : undefined,
+		model: typeof record.model === "string" ? record.model : undefined,
+	};
+};
 export const retryAiEvaluations = () =>
 	apiFetch("/api/ai/retry", { method: "POST" });
 

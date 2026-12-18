@@ -50,6 +50,7 @@ it("keeps common and project edits separate, saves CAS revisions and retains fai
 		revision: 0,
 		text: "Build failure means Attention",
 	});
+	expect(result.current.messageTone).toBe("success");
 	act(() => result.current.select("a"));
 	expect(result.current.text).toBe("Project A");
 	act(() => result.current.edit("PoP last"));
@@ -60,6 +61,7 @@ it("keeps common and project edits separate, saves CAS revisions and retains fai
 	await awaitReactAct(() => result.current.save());
 	expect(result.current.text).toBe("Keep this draft");
 	expect(result.current.message).toContain("Reload");
+	expect(result.current.messageTone).toBe("error");
 	act(() => result.current.select("common"));
 	expect(result.current.text).toBe("Build failure means Attention");
 });

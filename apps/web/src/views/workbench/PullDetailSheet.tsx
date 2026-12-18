@@ -414,9 +414,9 @@ function PullDetail({
 											: "Jev classification · Provider merge requirements remain authoritative."}
 								</p>
 								{Boolean(readiness.error) && (
-									<p role="alert" className="mt-2 text-sm text-basalt-danger">
+									<AlertBanner variant="error" className="mt-3">
 										{readiness.error}
-									</p>
+									</AlertBanner>
 								)}
 								{readiness.current !== null && (
 									<p className="mt-2 break-all text-xs text-basalt-muted-foreground">

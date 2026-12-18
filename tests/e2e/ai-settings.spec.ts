@@ -35,6 +35,9 @@ test("AI Settings persist masked credentials, replace and clear without classify
 	expect(testResult.status()).toBe(400);
 	await page.reload();
 	await expect(page.getByText("Test failed", { exact: true })).toBeVisible();
+	await expect(
+		page.getByRole("alert").filter({ hasText: "Last connection test failed" }),
+	).toHaveCount(1);
 
 	await page.getByRole("radio", { name: "Magpie", exact: true }).click();
 	await expect(
@@ -82,6 +85,47 @@ test("AI Settings persist masked credentials, replace and clear without classify
 	await expect(
 		page.getByLabel("Custom Magpie group", { exact: true }),
 	).toHaveValue("group/gemini-decision");
+
+	await page.route("**/api/ai/test", (route) =>
+		route.fulfill({
+			status: 200,
+			contentType: "application/json",
+			body: JSON.stringify({ tested: true, model: "jev-1.14.0" }),
+		}),
+	);
+	await page.route("**/api/ai/settings", async (route) => {
+		const res = await route.fetch();
+		const json = (await res.json()) as Record<string, unknown>;
+		await route.fulfill({
+			response: res,
+			json: {
+				...json,
+				testState: "valid",
+				testError: null,
+				testedAt: "2026-12-18T00:00:00.000Z",
+			},
+		});
+	});
+	const testButton = page.getByRole("button", {
+		name: "Test connection",
+		exact: true,
+	});
+	await testButton.click();
+	const verifiedBanner = page
+		.getByRole("status")
+		.filter({ hasText: "Magpie Jev connection verified." });
+	await expect(verifiedBanner).toBeVisible();
+	await expect(verifiedBanner).toContainText("jev-1.14.0");
+	await expect(verifiedBanner).toHaveClass(/bg-basalt-success-tint/);
+	await expect(verifiedBanner.locator("svg")).toBeVisible();
+	expect((await verifiedBanner.boundingBox())!.y).toBeGreaterThan(
+		(await testButton.boundingBox())!.y,
+	);
+	await expect(
+		page.getByText("Connection verified", { exact: true }),
+	).toBeVisible();
+	await page.unroute("**/api/ai/test");
+	await page.unroute("**/api/ai/settings");
 
 	await page.getByRole("radio", { name: "API key", exact: true }).click();
 	await expect(page.getByLabel("API key", { exact: true })).toBeVisible();

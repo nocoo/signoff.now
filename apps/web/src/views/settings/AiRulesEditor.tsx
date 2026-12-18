@@ -1,9 +1,12 @@
 import { Button, Field, LayerCard } from "@nocoo/basalt";
 import { Textarea } from "@nocoo/basalt/components/textarea";
+import { AlertBanner } from "@/components/AlertBanner";
 import { SelectControl } from "@/components/SelectControl";
 import { useAiRulesViewModel } from "@/viewmodels/useAiRulesViewModel";
 export function AiRulesEditor() {
 	const vm = useAiRulesViewModel();
+	const error =
+		vm.rules.error || (vm.messageTone === "error" ? vm.message : null);
 	return (
 		<LayerCard className="space-y-3">
 			<div className="flex flex-wrap items-center justify-between gap-3">
@@ -44,15 +47,18 @@ export function AiRulesEditor() {
 			</Field>
 			<div className="flex flex-wrap items-center gap-3">
 				<Button
+					loading={vm.busy}
 					disabled={vm.busy || !vm.current}
 					onClick={() => void vm.save()}
 				>
 					{vm.busy ? "Saving…" : "Save rules"}
 				</Button>
-				<span role="status" className="text-sm">
-					{vm.message || vm.rules.error}
-				</span>
 			</div>
+			{error ? (
+				<AlertBanner variant="error">{error}</AlertBanner>
+			) : vm.messageTone === "success" && vm.message ? (
+				<AlertBanner variant="success">{vm.message}</AlertBanner>
+			) : null}
 		</LayerCard>
 	);
 }

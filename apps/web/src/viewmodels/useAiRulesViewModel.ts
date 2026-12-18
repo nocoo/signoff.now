@@ -7,6 +7,9 @@ export function useAiRulesViewModel() {
 	const [draft, setDraft] = useState<string | null>(null);
 	const [busy, setBusy] = useState(false);
 	const [message, setMessage] = useState("");
+	const [messageTone, setMessageTone] = useState<"success" | "error" | null>(
+		null,
+	);
 	const current =
 		scope === "common"
 			? rules.data?.common
@@ -18,16 +21,19 @@ export function useAiRulesViewModel() {
 		text: draft ?? current?.text ?? "",
 		busy,
 		message,
+		messageTone,
 		select: (value: string) => {
 			setScope(value);
 			setDraft(null);
 			setMessage("");
+			setMessageTone(null);
 		},
 		edit: setDraft,
 		save: async () => {
 			if (!current || busy) return;
 			setBusy(true);
 			setMessage("");
+			setMessageTone(null);
 			try {
 				await saveAiRule(scope, current.revision, draft ?? current.text);
 				await rules.reload();
@@ -35,8 +41,10 @@ export function useAiRulesViewModel() {
 				setMessage(
 					"Rules saved. Affected watched PRs will be evaluated when their cooldown allows.",
 				);
+				setMessageTone("success");
 			} catch (e) {
 				setMessage(e instanceof Error ? e.message : "Cannot save rules.");
+				setMessageTone("error");
 			} finally {
 				setBusy(false);
 			}

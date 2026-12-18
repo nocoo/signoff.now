@@ -130,13 +130,8 @@ function PolicyEditor({
 					Reload
 				</Button>
 			</div>
-			{Boolean(vm.error || vm.query.error) && (
-				<AlertBanner variant="error">{vm.error || vm.query.error}</AlertBanner>
-			)}
-			{Boolean(vm.notice) && (
-				<p role="status" className="text-sm">
-					{vm.notice}
-				</p>
+			{Boolean(vm.query.error) && (
+				<AlertBanner variant="error">{vm.query.error}</AlertBanner>
 			)}
 			<p className="text-sm text-basalt-muted-foreground">
 				Highest priority first. Describe what each policy means and when a
@@ -203,7 +198,11 @@ function PolicyEditor({
 					})}
 				</ol>
 				<div className="flex flex-wrap gap-2">
-					<Button disabled={!vm.dirty} onClick={() => void vm.save()}>
+					<Button
+						loading={vm.busy}
+						disabled={!vm.dirty}
+						onClick={() => void vm.save()}
+					>
 						{vm.busy ? "Saving…" : "Save policy instructions"}
 					</Button>
 					<Button variant="outline" disabled={!vm.dirty} onClick={vm.discard}>
@@ -215,6 +214,12 @@ function PolicyEditor({
 						</Button>
 					)}
 				</div>
+				{Boolean(vm.error) && (
+					<AlertBanner variant="error">{vm.error}</AlertBanner>
+				)}
+				{Boolean(vm.notice) && (
+					<AlertBanner variant="success">{vm.notice}</AlertBanner>
+				)}
 			</fieldset>
 		</div>
 	);

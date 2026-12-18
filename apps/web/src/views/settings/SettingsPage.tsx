@@ -112,6 +112,7 @@ export function SettingsPage() {
 				description="Timezone, identity matching, and activity weights."
 				actions={
 					<Button
+						loading={vm.saving}
 						disabled={!vm.dirty || !!vm.validationError || vm.saving}
 						onClick={() => void vm.save()}
 					>
@@ -129,7 +130,9 @@ export function SettingsPage() {
 			) : null}
 
 			{vm.error ? <AlertBanner variant="error">{vm.error}</AlertBanner> : null}
-			{vm.toast ? <AlertBanner variant="info">{vm.toast}</AlertBanner> : null}
+			{vm.toast ? (
+				<AlertBanner variant="success">{vm.toast}</AlertBanner>
+			) : null}
 			{vm.dirty && vm.validationError ? (
 				<AlertBanner variant="warning">{vm.validationError}</AlertBanner>
 			) : null}

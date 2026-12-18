@@ -148,6 +148,9 @@ it("supports Magpie preset and custom route groups, dirty gating, and switching 
 			};
 			return Response.json({ saved: true });
 		}
+		if (url.endsWith("/test") && method === "POST") {
+			return Response.json({ tested: true, model: "gemini-decision-1" });
+		}
 		return Response.json(current);
 	};
 
@@ -186,6 +189,11 @@ it("supports Magpie preset and custom route groups, dirty gating, and switching 
 
 	await awaitReactAct(() => result.current.act("test"));
 	expect(result.current.notice).toContain("Magpie Jev connection verified");
+	expect(result.current.feedback).toEqual({
+		tone: "success",
+		title: "Magpie Jev connection verified.",
+		detail: expect.stringContaining("gemini-decision-1"),
+	});
 
 	act(() => result.current.selectMode("api_key"));
 	expect(result.current.dirty).toBe(true);
@@ -207,7 +215,15 @@ it("reports connection errors without claiming verification", async () => {
 	await awaitReactAct(() => result.current.act("test"));
 	expect(result.current.error).toContain("Rejected key");
 	expect(result.current.notice).toBeNull();
+	expect(result.current.feedback).toEqual({
+		tone: "error",
+		title: "Jev connection test failed",
+		detail: "Rejected key",
+	});
 	expect(result.current.busy).toBeNull();
+
+	act(() => result.current.setKey("next-key"));
+	expect(result.current.feedback).toBeNull();
 });
 it("retains policy descriptions and priority under the original CAS revision", async () => {
 	reply = (_url, method, body) =>
