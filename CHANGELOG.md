@@ -1,5 +1,9 @@
 # Changelog
 
+## v0.4.4 — 2026-12-18
+
+- Bump `nocoo/base-ci` to `v2026.27` (`a8a318475855`) and pin Node.js `26.15.1` (CVE-2026-143945).
+
 ## v0.4.3 — 2026-11-20
 
 - Upgrade `@nocoo/basalt` from `3.3.6` to `^3.5.1` (retaining the `MultiSelect` `modal` scroll-lock patch).
