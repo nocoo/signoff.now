@@ -102,7 +102,7 @@ export function MachinePullPicker({
 									{pr.watched ? (
 										<Eye
 											size={13}
-											className="shrink-0 text-teal-500"
+											className="shrink-0 text-basalt-tag-teal-foreground"
 											aria-hidden
 										/>
 									) : (
@@ -143,7 +143,7 @@ export function MachinePullPicker({
 							) : vm.hasMore ? (
 								"Scroll for more PRs"
 							) : (
-								`${vm.items.length} PRs`
+								`${vm.items.length.toLocaleString()} PRs`
 							)}
 						</div>
 					</SelectContent>
@@ -158,7 +158,7 @@ export function MachinePullPicker({
 				>
 					<Eye
 						size={14}
-						className={watchedOnly ? "text-teal-500" : ""}
+						className={watchedOnly ? "text-basalt-tag-teal-foreground" : ""}
 						aria-hidden
 					/>
 					<span className="machine-watched-label">Watched</span>

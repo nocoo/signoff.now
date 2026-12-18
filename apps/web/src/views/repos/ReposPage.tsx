@@ -32,8 +32,9 @@ export function ReposPage() {
 				description="Manage Azure DevOps repositories used for contribution tracking."
 				actions={
 					<>
-						<p className="text-xs text-basalt-muted-foreground">
-							{vm.visible.length} of {vm.items.length}
+						<p className="text-xs tabular-nums text-basalt-muted-foreground">
+							{vm.visible.length.toLocaleString()} of{" "}
+							{vm.items.length.toLocaleString()}
 						</p>
 						<Button onClick={() => vm.setCreating(true)}>Bind repo</Button>
 					</>
@@ -145,16 +146,14 @@ export function ReposPage() {
 									<TableCell>
 										{r.org} / {r.project}
 									</TableCell>
-									<TableCell className="px-4 py-3 font-medium">
-										{r.name}
-									</TableCell>
-									<TableCell className="px-4 py-3 font-mono text-xs text-basalt-muted-foreground">
+									<TableCell className="font-medium">{r.name}</TableCell>
+									<TableCell className="font-mono text-xs text-basalt-muted-foreground">
 										{r.externalId ?? "—"}
 									</TableCell>
-									<TableCell className="px-4 py-3 font-mono text-xs text-basalt-muted-foreground">
+									<TableCell className="font-mono text-xs text-basalt-muted-foreground">
 										{r.projectExternalId ?? "—"}
 									</TableCell>
-									<TableCell className="px-4 py-3 text-xs">
+									<TableCell className="text-xs">
 										{r.enabled ? (
 											"Enabled"
 										) : (

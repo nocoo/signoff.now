@@ -41,7 +41,7 @@ const states = [
 		"all",
 		"All states",
 		Layers,
-		"text-slate-600 hover:text-slate-600 basalt-dark:text-slate-400 basalt-dark:hover:text-slate-400",
+		"text-basalt-muted-foreground hover:text-basalt-foreground",
 	],
 ] as const;
 const watches = [
@@ -49,13 +49,13 @@ const watches = [
 		"watching",
 		"Watched",
 		Eye,
-		"text-teal-600 hover:text-teal-600 basalt-dark:text-teal-400 basalt-dark:hover:text-teal-400",
+		"text-basalt-tag-teal-foreground hover:text-basalt-tag-teal-foreground",
 	],
 	[
 		"unwatched",
 		"Unwatched",
 		EyeOff,
-		"text-slate-600 hover:text-slate-600 basalt-dark:text-slate-400 basalt-dark:hover:text-slate-400",
+		"text-basalt-muted-foreground hover:text-basalt-foreground",
 	],
 ] as const;
 const readiness = [
@@ -234,9 +234,7 @@ export function PullQuickFilters({
 						aria-hidden
 						className={cn(
 							"ml-1 size-3.5 shrink-0",
-							detailed
-								? "text-amber-600 hover:text-amber-600 basalt-dark:text-amber-400 basalt-dark:hover:text-amber-400"
-								: "text-basalt-muted-foreground",
+							detailed ? "text-basalt-warning" : "text-basalt-muted-foreground",
 						)}
 					/>
 					<SelectControl
@@ -249,7 +247,7 @@ export function PullQuickFilters({
 						className={cn(
 							"h-8 w-auto min-w-20 shrink-0 border-transparent bg-transparent px-2 text-[11px] shadow-none",
 							detailed &&
-								"border-amber-500/30 bg-amber-500/10 text-amber-700 basalt-dark:text-amber-300",
+								"border-basalt-warning/30 bg-basalt-warning/10 text-basalt-warning",
 						)}
 						contentClassName="[&_[role=option]]:text-xs"
 					>

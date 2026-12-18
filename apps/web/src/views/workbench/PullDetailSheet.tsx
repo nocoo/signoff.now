@@ -437,9 +437,9 @@ function PullDetail({
 						<section aria-label="Build progress">
 							<div className="mb-3 flex items-center justify-between">
 								<h3 className="text-sm font-semibold">Build progress</h3>
-								<span className="text-xs text-basalt-muted-foreground">
+								<span className="text-xs tabular-nums text-basalt-muted-foreground">
 									{progress.stagesTotal
-										? `${progress.stagesPassed} / ${progress.stagesTotal} stages passed`
+										? `${progress.stagesPassed.toLocaleString()} / ${progress.stagesTotal.toLocaleString()} stages passed`
 										: "No stages reported"}
 								</span>
 							</div>
@@ -456,7 +456,7 @@ function PullDetail({
 												<CheckIcon state={build.state} />
 												{build.name}
 												{!build.required ? (
-													<Badge className="text-[10px]">Advisory</Badge>
+													<Badge className="text-[11px]">Advisory</Badge>
 												) : null}
 											</span>
 											<span className="shrink-0 text-[11px] text-basalt-muted-foreground">
@@ -495,17 +495,21 @@ function PullDetail({
 									<Badge key={label}>{label}</Badge>
 								))}
 							</div>
-							<div className="mt-4 flex flex-wrap items-center gap-4 text-xs text-basalt-muted-foreground">
+							<div className="mt-4 flex flex-wrap items-center gap-4 text-xs tabular-nums text-basalt-muted-foreground">
 								<span>
 									{pull.filesChanged === null
 										? "File count unavailable"
-										: `${pull.filesChanged} files changed`}
+										: `${pull.filesChanged.toLocaleString()} files changed`}
 								</span>
-								<span className="font-mono text-basalt-heatmap-green-4">
-									{pull.additions === null ? "" : `+${pull.additions}`}
+								<span className="font-mono text-basalt-success">
+									{pull.additions === null
+										? ""
+										: `+${pull.additions.toLocaleString()}`}
 								</span>
 								<span className="font-mono text-basalt-danger">
-									{pull.deletions === null ? "" : `−${pull.deletions}`}
+									{pull.deletions === null
+										? ""
+										: `−${pull.deletions.toLocaleString()}`}
 								</span>
 								{pull.additions === null && pull.deletions === null ? (
 									<span>Line changes unavailable</span>
@@ -514,7 +518,7 @@ function PullDetail({
 									<MessageSquare className="h-3.5 w-3.5" aria-hidden />
 									{pull.comments === null
 										? "Comments unavailable"
-										: `${pull.comments} comments`}
+										: `${pull.comments.toLocaleString()} comments`}
 								</span>
 							</div>
 						</section>
@@ -525,7 +529,7 @@ function PullDetail({
 								<ShieldCheck className="h-4 w-4" aria-hidden />
 								{checksAt === null
 									? "Checks not collected"
-									: `${progress.checksPassed} / ${progress.checksTotal} required checks passed`}
+									: `${progress.checksPassed.toLocaleString()} / ${progress.checksTotal.toLocaleString()} required checks passed`}
 							</h3>
 							<span className="text-xs text-basalt-muted-foreground">
 								{checksAt === null
@@ -555,8 +559,8 @@ function PullDetail({
 						<section aria-label="Policies">
 							<h3 className="mb-3 text-sm font-semibold">
 								Policies{" "}
-								<span className="ml-1 text-basalt-muted-foreground">
-									{pull.policies.length}
+								<span className="ml-1 tabular-nums text-basalt-muted-foreground">
+									{pull.policies.length.toLocaleString()}
 								</span>
 							</h3>
 							<LayerCard padding="none">
@@ -574,7 +578,7 @@ function PullDetail({
 													</span>
 													<Badge
 														variant={policy.required ? "outline" : "soft"}
-														className="text-[10px]"
+														className="text-[11px]"
 													>
 														{policy.required ? "Required" : "Advisory"}
 													</Badge>
@@ -739,7 +743,7 @@ function BuildPipeline({ build, href }: { build: Build; href?: string }) {
 						</span>
 						<Badge
 							variant={build.required ? "outline" : "soft"}
-							className="text-[10px]"
+							className="text-[11px]"
 						>
 							{build.required ? "Required" : "Advisory"}
 						</Badge>
@@ -773,7 +777,7 @@ function BuildPipeline({ build, href }: { build: Build; href?: string }) {
 					<ol className="divide-y divide-basalt-border border-t border-basalt-border">
 						{build.stages.map((stage, index) => (
 							<li key={stage.id} className="flex items-start gap-3 px-4 py-3">
-								<span className="w-3 pt-0.5 text-[10px] tabular-nums text-basalt-muted-foreground">
+								<span className="w-4 pt-0.5 text-[11px] tabular-nums text-basalt-muted-foreground">
 									{index + 1}
 								</span>
 								<CheckIcon state={stage.state} className="mt-0.5" />
@@ -784,7 +788,7 @@ function BuildPipeline({ build, href }: { build: Build; href?: string }) {
 											{CHECK_LABELS[stage.state]}
 										</span>
 										{!stage.required ? (
-											<Badge className="text-[10px]">Advisory</Badge>
+											<Badge className="text-[11px]">Advisory</Badge>
 										) : null}
 									</div>
 									<p className="mt-1 text-xs leading-5 text-basalt-muted-foreground">

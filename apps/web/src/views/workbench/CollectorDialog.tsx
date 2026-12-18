@@ -13,11 +13,7 @@ import { useId } from "react";
 import { AlertBanner } from "@/components/AlertBanner";
 import { SelectControl } from "@/components/SelectControl";
 import { cn } from "@/lib/utils";
-import {
-	collectorAge,
-	type collectorStatus,
-	statusColor,
-} from "@/models/collectorStatus";
+import { collectorAge, type collectorStatus } from "@/models/collectorStatus";
 import { REFRESH_INTERVALS, relativeTime } from "@/models/workbench";
 import type { WorkbenchViewModel } from "@/viewmodels/useWorkbenchViewModel";
 import { AiScheduleSettings } from "./AiScheduleSettings";
@@ -64,7 +60,10 @@ export function CollectorDialog({
 					<h3 className="text-sm font-semibold">Overview</h3>
 					<div className="space-y-2">
 						<div className="flex flex-wrap items-center gap-2">
-							<Badge variant="outline" className={statusColor(status.tone)}>
+							<Badge
+								variant="outline"
+								tone={status.tone === "error" ? "danger" : status.tone}
+							>
 								{status.label}
 							</Badge>
 							<span className="text-sm">{status.activity}</span>
@@ -98,15 +97,28 @@ export function CollectorDialog({
 					)}
 					<dl className="grid grid-cols-2 gap-x-4 gap-y-3 rounded-basalt-md border border-basalt-border p-3">
 						{[
-							["Watching", collector?.watching ?? "—"],
+							[
+								"Watching",
+								collector ? collector.watching.toLocaleString() : "—",
+							],
 							[
 								"Running / queued",
 								collector
-									? `${collector.queue.running} / ${collector.queue.queued}`
+									? `${collector.queue.running.toLocaleString()} / ${collector.queue.queued.toLocaleString()}`
 									: "—",
 							],
-							["Awaiting first result", collector?.pendingFirstResult ?? "—"],
-							["Overdue checks", collector?.scheduling?.overdueChecks ?? "—"],
+							[
+								"Awaiting first result",
+								collector?.pendingFirstResult !== undefined
+									? collector.pendingFirstResult.toLocaleString()
+									: "—",
+							],
+							[
+								"Overdue checks",
+								collector?.scheduling?.overdueChecks !== undefined
+									? collector.scheduling.overdueChecks.toLocaleString()
+									: "—",
+							],
 							[
 								"Oldest checks",
 								collector
@@ -127,7 +139,12 @@ export function CollectorDialog({
 										)
 									: "—",
 							],
-							["Missing checks", collector?.scheduling?.missingChecks ?? "—"],
+							[
+								"Missing checks",
+								collector?.scheduling?.missingChecks !== undefined
+									? collector.scheduling.missingChecks.toLocaleString()
+									: "—",
+							],
 						].map(([label, value]) => (
 							<div key={label}>
 								<dt className="text-[11px] text-basalt-muted-foreground">

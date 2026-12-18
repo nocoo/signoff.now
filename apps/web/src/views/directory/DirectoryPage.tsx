@@ -505,9 +505,9 @@ function TagsTable({
 								<EntityTag tag={tag} />
 							</TableCell>
 							<TableCell>
-								<span className="text-xs text-basalt-muted-foreground">
+								<Badge tone={tag.archivedAt === null ? "success" : "neutral"}>
 									{tag.archivedAt === null ? "Active" : "Archived"}
-								</span>
+								</Badge>
 							</TableCell>
 							<TableCell>
 								<div className="flex flex-wrap items-center justify-end gap-2">
@@ -683,7 +683,7 @@ function DirectoryPage({ kind }: { kind: DirectoryKind }) {
 	const vm = useDirectoryViewModel(source, kind);
 	const page = pages[kind];
 	return (
-		<div className="space-y-5">
+		<div className="space-y-4">
 			<PageHeader
 				title={page.title}
 				description={page.description}
@@ -705,7 +705,11 @@ function DirectoryPage({ kind }: { kind: DirectoryKind }) {
 							/>
 							Reload
 						</Button>
-						<Button disabled={vm.busy || !vm.data} onClick={() => vm.edit()}>
+						<Button
+							size="sm"
+							disabled={vm.busy || !vm.data}
+							onClick={() => vm.edit()}
+						>
 							<Plus className="h-4 w-4" aria-hidden />
 							Add {page.noun}
 						</Button>

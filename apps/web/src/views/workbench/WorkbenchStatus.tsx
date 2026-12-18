@@ -126,7 +126,7 @@ export function ReadinessSwatch({
 					"bg-basalt-tag-violet text-basalt-tag-violet-foreground",
 				color === "yellow" &&
 					"bg-[hsl(var(--basalt-chart-yellow))] text-basalt-foreground",
-				color === "gray" && "bg-basalt-muted-foreground text-white",
+				color === "gray" && "bg-basalt-muted-foreground text-basalt-background",
 			)}
 		>
 			{children}

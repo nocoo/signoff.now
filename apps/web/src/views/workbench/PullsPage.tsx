@@ -17,7 +17,6 @@ import { Link } from "react-router";
 import { AlertBanner } from "@/components/AlertBanner";
 import { EmptyState } from "@/components/EmptyState";
 import { SERVICE_UNAVAILABLE } from "@/lib/api";
-import { cn } from "@/lib/utils";
 import { DEFAULT_PULL_FILTER, nextPullSort } from "@/models/workbench";
 import { policyHref } from "@/models/workspaceLocation";
 import { useAiScheduleViewModel } from "@/viewmodels/useAiScheduleViewModel";
@@ -49,7 +48,7 @@ export function PullsPage() {
 			source={vm.filter.source}
 			ids={vm.rows.map((row) => row.pull.id)}
 		>
-			<div className="space-y-2">
+			<div className="space-y-3">
 				<PageHeader
 					title="Pull requests"
 					description="Track review progress, checks, and merge blockers."
@@ -59,7 +58,7 @@ export function PullsPage() {
 					title="Filters"
 					className="space-y-2"
 					actions={
-						<span className="max-w-full truncate text-xs text-basalt-muted-foreground">
+						<span className="max-w-full truncate text-xs tabular-nums text-basalt-muted-foreground">
 							{scopeProject ? (
 								<RepositoryScopeLinks
 									project={scopeProject}
@@ -76,7 +75,7 @@ export function PullsPage() {
 									organizationOnly={!scopedProject && !repository}
 								/>
 							) : (
-								`${vm.repositories.length} repositories`
+								`${vm.repositories.length.toLocaleString()} repositories`
 							)}
 						</span>
 					}
@@ -89,10 +88,10 @@ export function PullsPage() {
 					>
 						<RepositoryFilters vm={vm} />
 						{vm.catalogError && vm.catalogError !== SERVICE_UNAVAILABLE ? (
-							<p role="alert" className="text-xs text-basalt-warning">
+							<AlertBanner variant="warning">
 								Repository filters could not refresh. PR results remain
 								available.
-							</p>
+							</AlertBanner>
 						) : null}
 						<PullFilters vm={vm} />
 					</LayerCard>
@@ -101,7 +100,7 @@ export function PullsPage() {
 					title={
 						<span aria-live="polite" className="tabular-nums">
 							{vm.pullsLoaded
-								? `${vm.total} results`
+								? `${vm.total.toLocaleString()} results`
 								: vm.loading
 									? "Loading…"
 									: "Results unavailable"}
@@ -131,9 +130,8 @@ export function PullsPage() {
 				>
 					<PendingWatchList vm={vm} />
 					<LayerCard padding="none" role="region" aria-label="PR results">
-						{vm.selectedCount > 0 ||
-						(vm.feedbackKind === "watch" && (vm.mutationError || vm.notice)) ? (
-							<LayerCard.Header className="px-3 py-0.5">
+						{vm.selectedCount > 0 ? (
+							<LayerCard.Header className="flex-wrap justify-start gap-2 px-3 py-2">
 								<WatchToolbar vm={vm} />
 							</LayerCard.Header>
 						) : null}
@@ -230,68 +228,47 @@ function CollectionActions({ vm }: { vm: ReturnType<typeof useWorkbench> }) {
 
 function WatchToolbar({ vm }: { vm: ReturnType<typeof useWorkbench> }) {
 	return (
-		<div className="flex min-h-6 w-full flex-wrap items-center gap-2">
-			<div className="flex min-w-0 flex-1 flex-wrap items-center gap-2">
-				{vm.selectedCount > 0 ? (
-					<>
-						<span className="text-xs tabular-nums text-basalt-muted-foreground">
-							{vm.selectedCount} selected
-						</span>
-						<Button
-							size="sm"
-							className="h-6 px-2 text-[11px]"
-							disabled={
-								Boolean(vm.busy) ||
-								!vm.selectionItems.some(
-									(item) =>
-										!isWatched(item.observation) &&
-										!vm.watchPending(item.pullId),
-								)
-							}
-							onClick={() => void vm.watchSelected(true)}
-						>
-							<Eye aria-hidden className="h-3.5 w-3.5" />
-							Add to watch list
-						</Button>
-						<Button
-							size="sm"
-							variant="outline"
-							className="h-6 px-2 text-[11px]"
-							disabled={
-								Boolean(vm.busy) ||
-								!vm.selectionItems.some(
-									(item) =>
-										isWatched(item.observation) &&
-										!vm.watchPending(item.pullId),
-								)
-							}
-							onClick={() => void vm.watchSelected(false)}
-						>
-							<EyeOff aria-hidden className="h-3.5 w-3.5" />
-							Remove from watch list
-						</Button>
-					</>
-				) : null}
-				<span
-					role="status"
-					aria-label="Watch list updates"
-					className={cn(
-						"min-h-4 min-w-0 flex-1 truncate text-xs",
-						vm.mutationError
-							? "text-basalt-danger"
-							: "text-basalt-muted-foreground",
-					)}
-					title={
-						vm.feedbackKind === "watch"
-							? [vm.mutationError, vm.notice].filter(Boolean).join(" ")
-							: undefined
-					}
-				>
-					{vm.feedbackKind === "watch"
-						? [vm.mutationError, vm.notice].filter(Boolean).join(" ")
-						: null}
-				</span>
-			</div>
+		<div className="flex w-full flex-wrap items-center gap-2">
+			<span className="text-xs font-medium tabular-nums text-basalt-muted-foreground">
+				{vm.selectedCount.toLocaleString()} selected
+			</span>
+			<Button
+				size="sm"
+				disabled={
+					Boolean(vm.busy) ||
+					!vm.selectionItems.some(
+						(item) =>
+							!isWatched(item.observation) && !vm.watchPending(item.pullId),
+					)
+				}
+				onClick={() => void vm.watchSelected(true)}
+			>
+				<Eye aria-hidden className="h-3.5 w-3.5" />
+				Add to watch list
+			</Button>
+			<Button
+				size="sm"
+				variant="outline"
+				disabled={
+					Boolean(vm.busy) ||
+					!vm.selectionItems.some(
+						(item) =>
+							isWatched(item.observation) && !vm.watchPending(item.pullId),
+					)
+				}
+				onClick={() => void vm.watchSelected(false)}
+			>
+				<EyeOff aria-hidden className="h-3.5 w-3.5" />
+				Remove from watch list
+			</Button>
+			<Button
+				size="sm"
+				variant="ghost"
+				disabled={Boolean(vm.busy)}
+				onClick={() => vm.selectPage(false)}
+			>
+				Clear selection
+			</Button>
 		</div>
 	);
 }
@@ -307,9 +284,9 @@ function PendingWatchList({ vm }: { vm: ReturnType<typeof useWorkbench> }) {
 	return (
 		<LayerCard padding="none" role="region" aria-label="Pending watches">
 			<LayerCard.Header className="justify-between gap-3">
-				<span className="text-sm font-medium">
+				<span className="text-sm font-medium tabular-nums">
 					{vm.pendingTotal
-						? `${vm.pendingTotal} watched PRs awaiting their first result`
+						? `${vm.pendingTotal.toLocaleString()} watched PRs awaiting their first result`
 						: "Watched PRs awaiting their first result"}
 				</span>
 				<Button
@@ -361,9 +338,9 @@ function PendingWatchList({ vm }: { vm: ReturnType<typeof useWorkbench> }) {
 			</LayerCard.Body>
 			{vm.pendingPageCount > 1 || vm.pendingPage > 1 ? (
 				<LayerCard.Footer className="justify-between gap-3">
-					<p className="text-xs text-basalt-muted-foreground">
+					<p className="text-xs tabular-nums text-basalt-muted-foreground">
 						{vm.pendingLoaded
-							? `${vm.pendingTotal} pending watches`
+							? `${vm.pendingTotal.toLocaleString()} pending watches`
 							: vm.pendingLoading
 								? "Loading pending watches…"
 								: "Pending count unavailable"}
@@ -381,8 +358,8 @@ function PendingWatchList({ vm }: { vm: ReturnType<typeof useWorkbench> }) {
 						</Button>
 						<span className="text-xs tabular-nums">
 							{vm.pendingLoaded
-								? `${vm.pendingPage} / ${vm.pendingPageCount}`
-								: `Page ${vm.pendingPage}`}
+								? `${vm.pendingPage.toLocaleString()} / ${vm.pendingPageCount.toLocaleString()}`
+								: `Page ${vm.pendingPage.toLocaleString()}`}
 						</span>
 						<Button
 							size="icon"

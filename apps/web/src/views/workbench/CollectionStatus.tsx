@@ -80,9 +80,10 @@ export function CollectionStatus({
 						</p>
 						<span className="shrink-0 font-normal tabular-nums">
 							{vm.filter.source === "cli" ? "Live" : "Sample"} ·{" "}
-							{vm.collector?.watching ?? "—"} watching
+							{vm.collector ? vm.collector.watching.toLocaleString() : "—"}{" "}
+							watching
 							{!vm.collectionError && vm.collector?.queue.running
-								? ` · ${vm.collector.queue.running} running`
+								? ` · ${vm.collector.queue.running.toLocaleString()} running`
 								: ""}
 						</span>
 					</div>

@@ -28,8 +28,9 @@ export function TagsPage() {
 				description="Label developers to filter and compare their contributions."
 				actions={
 					<>
-						<p className="text-xs text-basalt-muted-foreground">
-							{vm.visible.length} of {vm.items.length}
+						<p className="text-xs tabular-nums text-basalt-muted-foreground">
+							{vm.visible.length.toLocaleString()} of{" "}
+							{vm.items.length.toLocaleString()}
 						</p>
 						<Button onClick={() => vm.setCreating(true)}>Add tag</Button>
 					</>

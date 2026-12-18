@@ -367,10 +367,13 @@ export function RepositoryOverview({
 						</Table>
 					</div>
 					<div className="flex flex-wrap items-center justify-between gap-3 text-xs text-basalt-muted-foreground">
-						<span>
-							{(page - 1) * 20 + 1}–
-							{Math.min(page * 20, snapshot.repositories.length)} of{" "}
-							{snapshot.repositories.length} repositories
+						<span className="tabular-nums">
+							{((page - 1) * 20 + 1).toLocaleString()}–
+							{Math.min(
+								page * 20,
+								snapshot.repositories.length,
+							).toLocaleString()}{" "}
+							of {snapshot.repositories.length.toLocaleString()} repositories
 						</span>
 						<div className="flex items-center gap-2">
 							<Button
@@ -384,7 +387,7 @@ export function RepositoryOverview({
 								<ChevronLeft className="h-4 w-4" aria-hidden />
 							</Button>
 							<span className="tabular-nums">
-								{page} / {pageCount}
+								{page.toLocaleString()} / {pageCount.toLocaleString()}
 							</span>
 							<Button
 								variant="outline"

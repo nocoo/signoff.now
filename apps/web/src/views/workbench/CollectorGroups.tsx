@@ -75,8 +75,9 @@ export function CollectorGroups({ source }: { source: PullFilter["source"] }) {
 				))}
 			</div>
 			<div className="flex shrink-0 items-center justify-between border-t border-basalt-border pt-3 text-xs text-basalt-muted-foreground">
-				<span>
-					Page {vm.page} · {vm.groups.data?.data.length ?? 0} groups
+				<span className="tabular-nums">
+					Page {vm.page.toLocaleString()} ·{" "}
+					{(vm.groups.data?.data.length ?? 0).toLocaleString()} groups
 				</span>
 				<div className="flex gap-2">
 					<Button
@@ -133,14 +134,14 @@ function GroupSummary({
 					</span>
 					<Badge
 						variant="outline"
-						className={
+						tone={
 							job?.state === "failed" || job?.state === "auth_required"
-								? "text-basalt-danger"
+								? "danger"
 								: job?.state === "partial"
-									? "text-basalt-warning"
+									? "warning"
 									: job?.state === "succeeded"
-										? "text-basalt-heatmap-green-4"
-										: ""
+										? "success"
+										: "neutral"
 						}
 					>
 						{job ? JOB_STATES[job.state] : "Not collected"}
@@ -168,11 +169,11 @@ function GroupSummary({
 					</span>
 				</div>
 				{job?.state === "running" && (
-					<p className="truncate text-xs font-normal">
-						{job.message} · {job.progress.completed}
+					<p className="truncate text-xs font-normal tabular-nums">
+						{job.message} · {job.progress.completed.toLocaleString()}
 						{job.progress.total === null
 							? " collected"
-							: ` / ${job.progress.total}`}
+							: ` / ${job.progress.total.toLocaleString()}`}
 					</p>
 				)}
 			</div>
@@ -246,7 +247,9 @@ function GroupHistory({
 				</div>
 			))}
 			<div className="flex items-center justify-between text-xs">
-				<span>History page {vm.page}</span>
+				<span className="tabular-nums">
+					History page {vm.page.toLocaleString()}
+				</span>
 				<div className="flex gap-2">
 					<Button
 						variant="outline"

@@ -84,11 +84,7 @@ export function ActivityPage() {
 				</AlertBanner>
 			) : null}
 
-			{vm.error ? (
-				<p className="text-sm text-basalt-danger" role="alert">
-					{vm.error}
-				</p>
-			) : null}
+			{vm.error ? <AlertBanner variant="error">{vm.error}</AlertBanner> : null}
 
 			{!scoresStale && vm.comparison.length > 1 ? (
 				<LayerCard padding="none">
@@ -110,7 +106,9 @@ export function ActivityPage() {
 											/>
 										}
 									>
-										{c.total}
+										<span className="tabular-nums">
+											{c.total.toLocaleString()}
+										</span>
 									</DescriptionList.Item>
 								);
 							})}
@@ -126,8 +124,8 @@ export function ActivityPage() {
 							<TableRow>
 								<TableHead>Developer</TableHead>
 								<TableHead>Day</TableHead>
-								<TableHead>Total</TableHead>
-								<TableHead>Count</TableHead>
+								<TableHead className="text-right">Total</TableHead>
+								<TableHead className="text-right">Count</TableHead>
 								<TableHead>Heat</TableHead>
 							</TableRow>
 						</TableHeader>
@@ -141,9 +139,13 @@ export function ActivityPage() {
 											size="sm"
 										/>
 									</TableCell>
-									<TableCell>{r.dayKey}</TableCell>
-									<TableCell>{r.total}</TableCell>
-									<TableCell>{r.activityCount}</TableCell>
+									<TableCell className="tabular-nums">{r.dayKey}</TableCell>
+									<TableCell className="text-right tabular-nums">
+										{r.total.toLocaleString()}
+									</TableCell>
+									<TableCell className="text-right tabular-nums">
+										{r.activityCount.toLocaleString()}
+									</TableCell>
 									<TableCell>
 										<Badge
 											className="h-4 w-4 rounded-basalt-sm p-0"
@@ -193,9 +195,7 @@ export function ActivityPage() {
 					</LayerCard>
 
 					{vm.timelineError ? (
-						<p className="text-sm text-basalt-danger" role="alert">
-							{vm.timelineError}
-						</p>
+						<AlertBanner variant="error">{vm.timelineError}</AlertBanner>
 					) : null}
 
 					{!scoresStale && vm.timelineItems.length > 0 ? (

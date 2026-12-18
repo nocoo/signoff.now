@@ -130,6 +130,7 @@ type MutationFeedback = {
 	kind: "watch" | "refresh-settings" | "other";
 	error: string | null;
 	notice: string | null;
+	seq: number;
 };
 function feedbackForSource(
 	feedback: MutationFeedback,
@@ -138,6 +139,49 @@ function feedbackForSource(
 	return feedback.kind === "refresh-settings" || feedback.source === source
 		? feedback
 		: null;
+}
+function presentFeedback(
+	feedback: MutationFeedback,
+	source: PullFilter["source"],
+) {
+	const visible = feedbackForSource(feedback, source);
+	return {
+		mutationError: visible?.error ?? null,
+		notice: visible?.notice ?? null,
+		feedbackKind: visible?.kind ?? ("other" as const),
+		feedbackSeq: visible?.seq ?? 0,
+	};
+}
+function withMutationError(
+	previous: MutationFeedback,
+	source: PullFilter["source"],
+	error: string | null,
+): MutationFeedback {
+	const seq = error ? previous.seq + 1 : previous.seq;
+	return feedbackForSource(previous, source)
+		? { ...previous, error, seq }
+		: { source, kind: "other", error, notice: null, seq };
+}
+function watchResultFeedback(
+	previous: MutationFeedback,
+	source: PullFilter["source"],
+	failures: string[],
+	succeededCount: number,
+	adding: boolean,
+): MutationFeedback {
+	if (previous.kind !== "watch" || previous.source !== source) return previous;
+	return {
+		source,
+		kind: "watch",
+		error:
+			[...(previous.error ? [previous.error] : []), ...failures].join(" ") ||
+			null,
+		notice:
+			succeededCount > 0
+				? `${succeededCount.toLocaleString()} PR${succeededCount === 1 ? "" : "s"} ${adding ? "added to" : "removed from"} the shared watch list.`
+				: null,
+		seq: previous.seq + 1,
+	};
 }
 const watchKey = (
 	source: PullFilter["source"],
@@ -707,15 +751,12 @@ export function useWorkbenchViewModel() {
 		kind: "other",
 		error: null,
 		notice: null,
+		seq: 0,
 	});
-	const visibleFeedback = feedbackForSource(feedback, filter.source);
-	const mutationError = visibleFeedback?.error ?? null;
-	const notice = visibleFeedback?.notice ?? null;
+	const presentedFeedback = presentFeedback(feedback, filter.source);
 	const setMutationError = (error: string | null) =>
 		setFeedback((previous) =>
-			feedbackForSource(previous, filter.source)
-				? { ...previous, error }
-				: { source: filter.source, kind: "other", error, notice: null },
+			withMutationError(previous, filter.source, error),
 		);
 	const sourceRef = useRef(filter.source);
 	sourceRef.current = filter.source;
@@ -733,14 +774,26 @@ export function useWorkbenchViewModel() {
 		const kind = label === "refresh-settings" ? "refresh-settings" : "other";
 		mutationLock.current = true;
 		setBusy(label);
-		setFeedback({ source, kind, error: null, notice: null });
+		setFeedback((previous) => ({
+			source,
+			kind,
+			error: null,
+			notice: null,
+			seq: previous.seq,
+		}));
 		try {
 			const result = await operation();
 			if (
 				mounted.current &&
 				(kind === "refresh-settings" || sourceRef.current === source)
 			) {
-				setFeedback({ source, kind, error: null, notice: result });
+				setFeedback((previous) => ({
+					source,
+					kind,
+					error: null,
+					notice: result,
+					seq: previous.seq + 1,
+				}));
 				await reload();
 			}
 			return true;
@@ -749,7 +802,13 @@ export function useWorkbenchViewModel() {
 				mounted.current &&
 				(kind === "refresh-settings" || sourceRef.current === source)
 			)
-				setFeedback({ source, kind, error: message(error), notice: null });
+				setFeedback((previous) => ({
+					source,
+					kind,
+					error: message(error),
+					notice: null,
+					seq: previous.seq + 1,
+				}));
 			return false;
 		} finally {
 			mutationLock.current = false;
@@ -811,7 +870,13 @@ export function useWorkbenchViewModel() {
 			return !items.some((item) => watchRequests.current.has(item.key));
 		for (const item of applicable) watchRequests.current.set(item.key, adding);
 		setOptimisticWatches(new Map(watchRequests.current));
-		setFeedback({ source, kind: "watch", error: null, notice: null });
+		setFeedback((previous) => ({
+			source,
+			kind: "watch",
+			error: null,
+			notice: null,
+			seq: previous.seq,
+		}));
 		try {
 			const result = adding
 				? await addWatches(
@@ -906,18 +971,13 @@ export function useWorkbenchViewModel() {
 						: previous,
 				);
 				setFeedback((previous) =>
-					previous.kind !== "watch" || previous.source !== source
-						? previous
-						: {
-								source,
-								kind: "watch",
-								error:
-									[
-										...(previous.error ? [previous.error] : []),
-										...failures,
-									].join(" ") || null,
-								notice: `${succeeded.size} PR${succeeded.size === 1 ? "" : "s"} ${adding ? "added to" : "removed from"} the shared watch list.`,
-							},
+					watchResultFeedback(
+						previous,
+						source,
+						failures,
+						succeeded.size,
+						adding,
+					),
 				);
 				// Reconcile only affected blocks in the background; never hold the
 				// row lock or replace the table while a cache read is in progress.
@@ -939,6 +999,7 @@ export function useWorkbenchViewModel() {
 								kind: "watch",
 								error: message(error),
 								notice: null,
+								seq: previous.seq + 1,
 							},
 				);
 			return false;
@@ -1004,9 +1065,7 @@ export function useWorkbenchViewModel() {
 		refreshing: pulls.refreshing || catalog.refreshing,
 		error:
 			(isPullsPage ? pulls.error : catalog.error) ?? repositoryResolution.error,
-		mutationError,
-		notice,
-		feedbackKind: visibleFeedback?.kind ?? "other",
+		...presentedFeedback,
 		busy,
 		collectionError: collector.error,
 		detailLoading: hasSelection && detail.loading,

@@ -59,14 +59,14 @@ export function ProjectsPage() {
 			: document.querySelector<HTMLElement>("main")
 		)?.focus();
 	return (
-		<div className="space-y-5">
+		<div className="space-y-4">
 			<PageHeader
 				title="Projects"
 				description="Configure organizations, projects, and repository scopes."
 				actions={
 					<>
-						<span className="text-xs text-basalt-muted-foreground">
-							{vm.projects.length} registered
+						<span className="text-xs tabular-nums text-basalt-muted-foreground">
+							{vm.projects.length.toLocaleString()} registered
 						</span>
 						<Button
 							size="sm"
@@ -236,7 +236,7 @@ export function ProjectsPage() {
 											? project.repositories.join(", ")
 											: "All repositories"}
 									</p>
-									<div className="grid grid-cols-4 gap-2">
+									<div className="grid grid-cols-3 gap-2 sm:grid-cols-5">
 										{[
 											{
 												label: "Open",
@@ -261,16 +261,16 @@ export function ProjectsPage() {
 											{
 												label: "Ready",
 												count: metrics.ready,
-												color: "text-basalt-heatmap-green-4",
+												color: "text-basalt-success",
 											},
 										].map((metric) => (
 											<div key={metric.label}>
 												<p
 													className={`font-display text-2xl font-semibold tabular-nums ${metric.color}`}
 												>
-													{metric.count}
+													{metric.count.toLocaleString()}
 												</p>
-												<p className="mt-1 text-[10px] text-basalt-muted-foreground">
+												<p className="mt-1 text-[11px] text-basalt-muted-foreground">
 													{metric.label}
 												</p>
 											</div>
@@ -305,7 +305,7 @@ export function ProjectsPage() {
 													>
 														{repository.name}
 														{project.lastScannedAt !== null
-															? ` · ${repository.metrics.open} open`
+															? ` · ${repository.metrics.open.toLocaleString()} open`
 															: ""}
 													</Link>
 												</Button>
@@ -319,8 +319,9 @@ export function ProjectsPage() {
 											<EntityAvatar name={project.owner} size="sm" />
 											{project.owner}
 										</span>
-										<span>
-											{total} PRs · {metrics.merged} merged
+										<span className="tabular-nums">
+											{total.toLocaleString()} PRs ·{" "}
+											{metrics.merged.toLocaleString()} merged
 										</span>
 									</div>
 									<DataOwnerField
@@ -404,7 +405,7 @@ export function ProjectsPage() {
 									<div className="flex min-w-0 items-start gap-3">
 										{scan.state === "complete" ? (
 											<Check
-												className="mt-0.5 h-4 w-4 shrink-0 text-basalt-heatmap-green-4"
+												className="mt-0.5 h-4 w-4 shrink-0 text-basalt-success"
 												aria-hidden
 											/>
 										) : (
@@ -418,8 +419,8 @@ export function ProjectsPage() {
 												{vm.data?.projects.find(
 													(project) => project.id === scan.projectId,
 												)?.name ?? "Removed project"}{" "}
-												<span className="ml-1 font-normal text-basalt-muted-foreground">
-													· {scan.pullRequestCount} PRs ·{" "}
+												<span className="ml-1 font-normal tabular-nums text-basalt-muted-foreground">
+													· {scan.pullRequestCount.toLocaleString()} PRs ·{" "}
 													{scan.source === "demo" ? "simulated" : "CLI"}
 												</span>
 											</p>
@@ -513,7 +514,7 @@ function ProjectScanStatus({
 	const jobLabels = {
 		canceled: "Task canceled",
 		queued: "Queued for collection",
-		running: `Collecting ${job?.completedPulls ?? 0}${!job || job.totalPulls === null ? "" : ` / ${job.totalPulls}`} PRs`,
+		running: `Collecting ${(job?.completedPulls ?? 0).toLocaleString()}${!job || job.totalPulls === null ? "" : ` / ${job.totalPulls.toLocaleString()}`} PRs`,
 		auth_required: "Azure login required",
 		failed: "Collection failed",
 		complete: "Collection complete",

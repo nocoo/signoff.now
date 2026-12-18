@@ -89,7 +89,7 @@ function CollectionWorkspace({
 					asChild
 					variant="link"
 					size="sm"
-					className="h-6 p-0 text-xs text-basalt-muted-foreground"
+					className="h-auto p-0 text-xs text-basalt-muted-foreground"
 				>
 					<Link
 						to={`/collections?source=${source === "cli" ? "live" : "sample"}`}
@@ -143,8 +143,8 @@ function CollectionWorkspace({
 			) : (
 				<>
 					<div className="flex flex-wrap items-center justify-between gap-3">
-						<p className="text-xs text-basalt-muted-foreground">
-							{catalog.data?.items.length ?? 0} collections{" "}
+						<p className="text-xs tabular-nums text-basalt-muted-foreground">
+							{(catalog.data?.items.length ?? 0).toLocaleString()} collections{" "}
 							<span className="mx-2">·</span> All PR states included
 						</p>
 						<div className="relative w-full sm:w-64">
@@ -209,8 +209,8 @@ function CollectionCard({ collection: c }: { collection: PrCollection }) {
 				<CollectionIcon collection={c} />
 				<div className="min-w-0 flex-1">
 					<h2 className="truncate text-sm font-semibold">{c.name}</h2>
-					<p className="mt-1 text-xs text-basalt-muted-foreground">
-						{c.counts.total} pull requests
+					<p className="mt-1 text-xs tabular-nums text-basalt-muted-foreground">
+						{c.counts.total.toLocaleString()} pull requests
 					</p>
 				</div>
 				<ArrowUpRight className="size-4 text-basalt-muted-foreground transition-transform group-hover:-translate-y-0.5 group-hover:translate-x-0.5" />
@@ -219,10 +219,14 @@ function CollectionCard({ collection: c }: { collection: PrCollection }) {
 				{c.description || "A shared view of work in progress."}
 			</p>
 			<CollectionProgress collection={c} />
-			<div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-[11px] text-basalt-muted-foreground">
-				<span className="text-basalt-warning">{c.counts.open} open</span>
-				<span>{c.counts.draft} draft</span>
-				<span className="text-basalt-danger">{c.counts.closed} closed</span>
+			<div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-[11px] tabular-nums text-basalt-muted-foreground">
+				<span className="text-basalt-warning">
+					{c.counts.open.toLocaleString()} open
+				</span>
+				<span>{c.counts.draft.toLocaleString()} draft</span>
+				<span className="text-basalt-danger">
+					{c.counts.closed.toLocaleString()} closed
+				</span>
 				<span className="ml-auto">
 					Updated {relativeTime(c.updatedAt, Math.floor(Date.now() / 1000))}
 				</span>
@@ -321,17 +325,16 @@ function CollectionDetail({
 				ids={rows.map((row) => row.pull.id)}
 			>
 				<LayerCard padding="none">
-					<LayerCard.Header className="flex-wrap gap-2 px-3 py-1">
-						<span className="text-xs text-basalt-muted-foreground tabular-nums">
+					<LayerCard.Header className="flex-wrap justify-start gap-2 px-3 py-2">
+						<span className="text-xs tabular-nums text-basalt-muted-foreground">
 							{list.selectedIds.size
-								? `${list.selectedIds.size} selected`
-								: `${count} PRs · Select PRs to watch or remove`}
+								? `${list.selectedIds.size.toLocaleString()} selected`
+								: `${count.toLocaleString()} PRs · Select PRs to watch or remove`}
 						</span>
 						{list.selectedIds.size > 0 ? (
 							<>
 								<Button
 									size="sm"
-									className="h-6 px-2 text-[11px]"
 									disabled={
 										busy ||
 										!list.selectedRows.some(
@@ -353,7 +356,7 @@ function CollectionDetail({
 								<Button
 									size="sm"
 									variant="outline"
-									className="h-6 px-2 text-[11px] text-basalt-danger"
+									className="text-basalt-danger"
 									disabled={busy}
 									onClick={() =>
 										void mutation.run(() =>
@@ -367,7 +370,6 @@ function CollectionDetail({
 								<Button
 									size="sm"
 									variant="ghost"
-									className="h-6 px-2 text-[11px]"
 									disabled={busy}
 									onClick={() => list.selectAll(false)}
 								>
@@ -376,15 +378,6 @@ function CollectionDetail({
 							</>
 						) : null}
 					</LayerCard.Header>
-					{workbench.feedbackKind === "watch" &&
-					(workbench.mutationError || workbench.notice) ? (
-						<p
-							role="status"
-							className={`px-3 py-2 text-xs ${workbench.mutationError ? "text-basalt-danger" : "text-basalt-muted-foreground"}`}
-						>
-							{workbench.mutationError || workbench.notice}
-						</p>
-					) : null}
 					<PullList
 						label="Collection pull requests"
 						rows={rows}

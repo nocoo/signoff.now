@@ -9,6 +9,7 @@ import {
 	Field,
 	Input,
 } from "@nocoo/basalt";
+import { AlertBanner } from "@/components/AlertBanner";
 import { EntityTag } from "@/components/EntityTag";
 import type { Tag } from "@/models/entities";
 import {
@@ -82,9 +83,7 @@ export function TagDialog({
 				</div>
 
 				{vm.error ? (
-					<p role="alert" className="text-sm text-basalt-danger">
-						{vm.error}
-					</p>
+					<AlertBanner variant="error">{vm.error}</AlertBanner>
 				) : null}
 
 				<DialogFooter>

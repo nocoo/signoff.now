@@ -275,11 +275,11 @@ export function DashboardPage() {
 														</Link>
 													</Button>
 												</TableCell>
-												<TableCell className="text-right">
-													{developer.score}
+												<TableCell className="text-right tabular-nums">
+													{developer.score.toLocaleString()}
 												</TableCell>
-												<TableCell className="text-right">
-													{developer.activityCount}
+												<TableCell className="text-right tabular-nums">
+													{developer.activityCount.toLocaleString()}
 												</TableCell>
 											</TableRow>
 										))}

@@ -56,9 +56,9 @@ function Step({
 					<span className="text-basalt-muted-foreground">{number}.</span>
 					{title}
 					{state === "done" ? (
-						<Badge>Done</Badge>
+						<Badge tone="success">Done</Badge>
 					) : state === "current" ? (
-						<Badge>Next</Badge>
+						<Badge tone="info">Next</Badge>
 					) : null}
 				</p>
 				<div className="space-y-2 text-sm text-basalt-muted-foreground">
@@ -90,16 +90,16 @@ function ConnectorRow({
 			<div className="min-w-0 flex-1">
 				<p className="flex flex-wrap items-center gap-2 text-sm font-medium">
 					{connector.name}
-					{connector.local ? <Badge>Local</Badge> : null}
+					{connector.local ? <Badge tone="info">Local</Badge> : null}
 					{connector.revoked ? (
-						<Badge>Revoked</Badge>
+						<Badge tone="danger">Revoked</Badge>
 					) : connector.online ? (
-						<Badge className={statusColor("success")}>Online</Badge>
+						<Badge tone="success">Online</Badge>
 					) : (
-						<Badge>Offline</Badge>
+						<Badge tone="neutral">Offline</Badge>
 					)}
 					{az && !connector.revoked ? (
-						<Badge tone={az.loggedIn ? "neutral" : "danger"}>
+						<Badge tone={az.loggedIn ? "success" : "danger"}>
 							{az.loggedIn
 								? "az signed in"
 								: az.installed

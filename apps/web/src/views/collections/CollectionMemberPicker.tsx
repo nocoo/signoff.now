@@ -170,8 +170,9 @@ export function CollectionMemberPicker({
 					) : null}
 				</section>
 				<div className="flex items-center justify-between gap-2 text-xs text-basalt-muted-foreground">
-					<span>
-						{selected.size} selected · {total} matching PRs
+					<span className="tabular-nums">
+						{selected.size.toLocaleString()} selected · {total.toLocaleString()}{" "}
+						matching PRs
 					</span>
 					<div className="flex items-center gap-2">
 						<Button
@@ -184,7 +185,8 @@ export function CollectionMemberPicker({
 							<ChevronLeft className="size-4" />
 						</Button>
 						<span className="tabular-nums">
-							{page} / {Math.max(1, Math.ceil(total / 20))}
+							{page.toLocaleString()} /{" "}
+							{Math.max(1, Math.ceil(total / 20)).toLocaleString()}
 						</span>
 						<Button
 							size="icon"
@@ -213,7 +215,7 @@ export function CollectionMemberPicker({
 					>
 						{mutation.busy
 							? "Adding…"
-							: `Add ${selected.size || ""} PR${selected.size === 1 ? "" : "s"}`}
+							: `Add ${selected.size ? selected.size.toLocaleString() : ""} PR${selected.size === 1 ? "" : "s"}`}
 					</Button>
 				</DialogFooter>
 			</DialogContent>

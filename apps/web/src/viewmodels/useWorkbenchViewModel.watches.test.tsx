@@ -626,12 +626,39 @@ describe("shared watch mutations", () => {
 	it("retains failed selections and clears errors explicitly", async () => {
 		const { result } = render();
 		await loaded(result);
+		expect(result.current.vm.feedbackSeq).toBe(0);
 		act(() => result.current.vm.selectPage(true));
 		vi.mocked(api.addWatches).mockRejectedValue("offline");
 		await awaitReactAct(() => result.current.vm.watchSelected(true));
 		expect(result.current.vm.mutationError).toBe("Request failed");
+		expect(result.current.vm.notice).toBeNull();
+		expect(result.current.vm.feedbackSeq).toBeGreaterThan(0);
 		expect(result.current.vm.selectedCount).toBe(1);
 		act(() => result.current.vm.clearMutationError());
 		expect(result.current.vm.mutationError).toBeNull();
+	});
+	it("increments feedbackSeq and omits zero-count notice on rejected watch mutations", async () => {
+		const { result } = render();
+		await loaded(result);
+		act(() => result.current.vm.selectPage(true));
+		vi.mocked(api.addWatches).mockResolvedValue({
+			results: [
+				{
+					status: "rejected",
+					error: {
+						code: "PR_TERMINAL",
+						message: "Already merged",
+						retryable: false,
+					},
+				},
+			],
+		});
+		await awaitReactAct(() => result.current.vm.watchSelected(true));
+		const firstSeq = result.current.vm.feedbackSeq;
+		expect(firstSeq).toBeGreaterThan(0);
+		expect(result.current.vm.mutationError).toContain("Already merged");
+		expect(result.current.vm.notice).toBeNull();
+		await awaitReactAct(() => result.current.vm.watchSelected(true));
+		expect(result.current.vm.feedbackSeq).toBeGreaterThan(firstSeq);
 	});
 });

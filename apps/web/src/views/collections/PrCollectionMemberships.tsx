@@ -85,7 +85,7 @@ export function PrCollectionMarker({
 					variant="ghost"
 					size="sm"
 					className={cn(
-						"h-5 gap-1 px-1 text-[11px]",
+						"h-5 gap-1 px-1 py-0 text-[11px]",
 						collections.length
 							? "text-basalt-tag-violet-foreground"
 							: "text-basalt-muted-foreground/60",
@@ -168,7 +168,7 @@ function MembershipDialog({ vm }: { vm: ReturnType<typeof useMemberships> }) {
 								{c.name}
 							</Link>
 							<span className="text-[11px] tabular-nums text-basalt-muted-foreground">
-								{c.counts.total} PRs
+								{c.counts.total.toLocaleString()} PRs
 							</span>
 						</div>
 					))}

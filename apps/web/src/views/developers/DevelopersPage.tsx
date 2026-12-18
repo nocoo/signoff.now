@@ -29,8 +29,9 @@ export function DevelopersPage() {
 				description="Manage the developer roster and match contribution identities."
 				actions={
 					<>
-						<p className="text-xs text-basalt-muted-foreground">
-							{vm.visible.length} of {vm.items.length}
+						<p className="text-xs tabular-nums text-basalt-muted-foreground">
+							{vm.visible.length.toLocaleString()} of{" "}
+							{vm.items.length.toLocaleString()}
 						</p>
 						<Button onClick={() => vm.setCreating(true)}>Add developer</Button>
 					</>

@@ -115,7 +115,7 @@ export function ContributorProfile({
 								<div key={label}>
 									<dt className="text-basalt-muted-foreground">{label}</dt>
 									<dd className="text-base font-semibold tabular-nums">
-										{value}
+										{value.toLocaleString()}
 									</dd>
 								</div>
 							))}

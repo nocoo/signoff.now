@@ -10,6 +10,7 @@ import {
 	Input,
 } from "@nocoo/basalt";
 import { MultiSelect } from "@nocoo/basalt/components/multi-select";
+import { AlertBanner } from "@/components/AlertBanner";
 import { EntityAvatar } from "@/components/EntityAvatar";
 import { EntityTag } from "@/components/EntityTag";
 import { SelectControl } from "@/components/SelectControl";
@@ -247,9 +248,7 @@ export function DirectoryDialog({ vm }: { vm: DirectoryViewModel }) {
 					) : null}
 
 					{vm.formError ? (
-						<p role="alert" className="text-sm text-basalt-danger">
-							{vm.formError}
-						</p>
+						<AlertBanner variant="error">{vm.formError}</AlertBanner>
 					) : null}
 					<DialogFooter>
 						<Button

@@ -246,7 +246,7 @@ export function AiSettingsPage() {
 	const testBadge = testBadgeProps(data);
 
 	return (
-		<div className="space-y-5">
+		<div className="space-y-4">
 			<PageHeader
 				title="AI Settings"
 				description="Jev classifies whether watched PRs need human intervention."

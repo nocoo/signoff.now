@@ -9,6 +9,7 @@ import {
 	Field,
 	Input,
 } from "@nocoo/basalt";
+import { AlertBanner } from "@/components/AlertBanner";
 import { SelectControl as Select } from "@/components/SelectControl";
 import type { Repo } from "@/models/entities";
 import {
@@ -123,9 +124,7 @@ export function RepoDialog({
 				</div>
 
 				{vm.error ? (
-					<p role="alert" className="text-sm text-basalt-danger">
-						{vm.error}
-					</p>
+					<AlertBanner variant="error">{vm.error}</AlertBanner>
 				) : null}
 
 				<DialogFooter>

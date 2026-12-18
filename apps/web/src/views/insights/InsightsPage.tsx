@@ -191,11 +191,11 @@ function CountCells({ counts }: { counts: PullCounts }) {
 	return (
 		<>
 			<TableCell className="text-right font-semibold tabular-nums">
-				{counts.total}
+				{counts.total.toLocaleString()}
 			</TableCell>
 			{STATES.map((state) => (
 				<TableCell key={state} className="text-right tabular-nums">
-					{counts[state]}
+					{counts[state].toLocaleString()}
 				</TableCell>
 			))}
 		</>
@@ -255,7 +255,8 @@ function ContributorReport({ report }: { report: ContributionReport }) {
 						{report.members.map((person) => (
 							<option key={person.key} value={person.key}>
 								{person.name}
-								{person.memberId ? " · Followed" : ""} · {person.total} PRs
+								{person.memberId ? " · Followed" : ""} ·{" "}
+								{person.total.toLocaleString()} PRs
 							</option>
 						))}
 					</SelectControl>
@@ -266,8 +267,9 @@ function ContributorReport({ report }: { report: ContributionReport }) {
 					<>
 						<div className="flex flex-wrap items-center justify-between gap-3 text-xs">
 							<Author row={member} />
-							<span className="text-basalt-muted-foreground">
-								{member.total} PRs · {contributions.length} repositories ·{" "}
+							<span className="tabular-nums text-basalt-muted-foreground">
+								{member.total.toLocaleString()} PRs ·{" "}
+								{contributions.length.toLocaleString()} repositories ·{" "}
 								{percent(member.merged, member.total)} merged
 							</span>
 						</div>
@@ -306,7 +308,8 @@ function ContributorReport({ report }: { report: ContributionReport }) {
 														{percent(row.total, repo?.total ?? 0)}
 													</TableCell>
 													<TableCell className="text-right tabular-nums">
-														{rank} / {peers.length}
+														{rank.toLocaleString()} /{" "}
+														{peers.length.toLocaleString()}
 													</TableCell>
 												</TableRow>
 											);
@@ -377,7 +380,7 @@ function RepositoryReport({ report }: { report: ContributionReport }) {
 					>
 						{report.repositories.map((repo) => (
 							<option key={repo.key} value={repo.key}>
-								{repo.name} · {repo.total} PRs
+								{repo.name} · {repo.total.toLocaleString()} PRs
 							</option>
 						))}
 					</SelectControl>
@@ -386,26 +389,29 @@ function RepositoryReport({ report }: { report: ContributionReport }) {
 			<LayerCard.Well className="space-y-3">
 				{repository ? (
 					<>
-						<div className="flex flex-wrap items-center gap-x-6 gap-y-2 text-xs">
+						<div className="flex flex-wrap items-center gap-x-6 gap-y-2 text-xs tabular-nums">
 							<span>
-								<strong>{repository.total}</strong> repository PRs
+								<strong>{repository.total.toLocaleString()}</strong> repository
+								PRs
 							</span>
 							<span>
-								<strong>{authors.length}</strong> authors
+								<strong>{authors.length.toLocaleString()}</strong> authors
 							</span>
 							<span>
-								<strong>{selectedTotal}</strong> selected PRs ·{" "}
+								<strong>{selectedTotal.toLocaleString()}</strong> selected PRs ·{" "}
 								{percent(selectedTotal, repository.total)} of repository
 							</span>
 						</div>
 						{selected.length ? (
 							<div className="flex flex-wrap items-center gap-2 text-xs">
 								{selected.slice(0, 10).map((row) => (
-									<Badge key={row.key}>
-										{row.name} · {row.total} PRs ·{" "}
+									<Badge key={row.key} className="tabular-nums">
+										{row.name} · {row.total.toLocaleString()} PRs ·{" "}
 										{percent(row.total, repository.total)} · #
-										{1 +
-											authors.filter((peer) => peer.total > row.total).length}
+										{(
+											1 +
+											authors.filter((peer) => peer.total > row.total).length
+										).toLocaleString()}
 									</Badge>
 								))}
 							</div>
@@ -430,9 +436,11 @@ function RepositoryReport({ report }: { report: ContributionReport }) {
 											data-state={row.selected ? "selected" : undefined}
 										>
 											<TableCell className="text-right tabular-nums">
-												{1 +
+												{(
+													1 +
 													authors.filter((peer) => peer.total > row.total)
-														.length}
+														.length
+												).toLocaleString()}
 											</TableCell>
 											<TableCell>
 												<Author row={row} />
@@ -452,9 +460,10 @@ function RepositoryReport({ report }: { report: ContributionReport }) {
 							</Table>
 						</div>
 						<div className="flex items-center justify-between gap-3 text-xs text-basalt-muted-foreground">
-							<span>
-								{(page - 1) * 20 + 1}–{Math.min(page * 20, authors.length)} of{" "}
-								{authors.length} contributors
+							<span className="tabular-nums">
+								{((page - 1) * 20 + 1).toLocaleString()}–
+								{Math.min(page * 20, authors.length).toLocaleString()} of{" "}
+								{authors.length.toLocaleString()} contributors
 							</span>
 							<div className="flex items-center gap-2">
 								<Button
@@ -467,8 +476,8 @@ function RepositoryReport({ report }: { report: ContributionReport }) {
 								>
 									<ChevronLeft className="h-4 w-4" aria-hidden />
 								</Button>
-								<span>
-									{page} / {pages}
+								<span className="tabular-nums">
+									{page.toLocaleString()} / {pages.toLocaleString()}
 								</span>
 								<Button
 									variant="outline"

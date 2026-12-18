@@ -378,7 +378,7 @@ export function StateMachineGraph({
 						<Button
 							size="icon"
 							variant="ghost"
-							className="machine-control text-sky-500"
+							className="machine-control text-basalt-info"
 							aria-label="Auto layout"
 							onClick={() => {
 								try {
@@ -396,7 +396,7 @@ export function StateMachineGraph({
 						<Button
 							size="icon"
 							variant="ghost"
-							className="machine-control text-teal-500"
+							className="machine-control text-basalt-tag-teal-foreground"
 							aria-label="Focus PR"
 							disabled={!focusId}
 							onClick={() => {
@@ -416,7 +416,7 @@ export function StateMachineGraph({
 						<Button
 							size="icon"
 							variant="ghost"
-							className="machine-control text-violet-500"
+							className="machine-control text-basalt-tag-violet-foreground"
 							aria-label="Toggle graph fullscreen"
 							onClick={() => {
 								const action = document.fullscreenElement

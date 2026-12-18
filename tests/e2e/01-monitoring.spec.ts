@@ -107,8 +107,8 @@ test("Web and CLI share persisted watches; discovery is explicit and terminal re
 				.locator("tbody tr")
 				.first()
 				.boundingBox())!.height;
-			expect(skeletonHeight).toBeGreaterThanOrEqual(60);
-			expect(skeletonHeight).toBeLessThanOrEqual(80);
+			expect(skeletonHeight).toBeGreaterThanOrEqual(44);
+			expect(skeletonHeight).toBeLessThanOrEqual(64);
 			await expect(
 				loadingTable.locator("tbody tr").first().locator("td"),
 			).toHaveCount(12);

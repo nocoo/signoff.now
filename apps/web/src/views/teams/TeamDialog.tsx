@@ -9,6 +9,7 @@ import {
 	Field,
 	Input,
 } from "@nocoo/basalt";
+import { AlertBanner } from "@/components/AlertBanner";
 import { EntityAvatar } from "@/components/EntityAvatar";
 import { TagPicker } from "@/components/TagPicker";
 import type { Tag, Team } from "@/models/entities";
@@ -107,9 +108,7 @@ export function TeamDialog({
 				</div>
 
 				{vm.error ? (
-					<p role="alert" className="text-sm text-basalt-danger">
-						{vm.error}
-					</p>
+					<AlertBanner variant="error">{vm.error}</AlertBanner>
 				) : null}
 
 				<DialogFooter>

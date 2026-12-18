@@ -4,6 +4,7 @@ import {
 	SidebarDrawer,
 	SidebarProvider,
 	ThemeToggle,
+	toast,
 } from "@nocoo/basalt";
 import {
 	AppHeader,
@@ -70,7 +71,34 @@ export function AppShell() {
 			</SelectControl>
 		) : undefined;
 
+	const lastWatchFeedbackSeq = useRef(0);
 	useEffect(() => setMobileOpen(false), [location.pathname]);
+	useEffect(() => {
+		toast.dismiss("watch-list-update");
+	}, [vm.filter.source]);
+	useEffect(() => {
+		if (
+			vm.feedbackKind !== "watch" ||
+			vm.feedbackSeq === 0 ||
+			vm.feedbackSeq === lastWatchFeedbackSeq.current
+		)
+			return;
+		const text = [vm.mutationError, vm.notice].filter(Boolean).join(" ");
+		if (!text) return;
+		lastWatchFeedbackSeq.current = vm.feedbackSeq;
+		const content = (
+			<span role="status" aria-label="Watch list updates">
+				{text}
+			</span>
+		);
+		if (vm.mutationError && vm.notice) {
+			toast.warning(content, { id: "watch-list-update" });
+		} else if (vm.mutationError) {
+			toast.danger(content, { id: "watch-list-update" });
+		} else {
+			toast.success(content, { id: "watch-list-update" });
+		}
+	}, [vm.feedbackKind, vm.feedbackSeq, vm.mutationError, vm.notice]);
 
 	const setDesktopCollapsed = (next: boolean) => {
 		setCollapsed(next);

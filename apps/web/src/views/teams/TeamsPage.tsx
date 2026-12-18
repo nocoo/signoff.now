@@ -29,8 +29,9 @@ export function TeamsPage() {
 				description="Organize developers into teams for filtering and comparison."
 				actions={
 					<>
-						<p className="text-xs text-basalt-muted-foreground">
-							{vm.visible.length} of {vm.items.length}
+						<p className="text-xs tabular-nums text-basalt-muted-foreground">
+							{vm.visible.length.toLocaleString()} of{" "}
+							{vm.items.length.toLocaleString()}
 						</p>
 						<Button onClick={() => vm.setCreating(true)}>Add team</Button>
 					</>

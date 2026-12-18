@@ -15,6 +15,7 @@ import type {
 	DirectoryTeam,
 } from "@signoff/domain/insights";
 import { useState } from "react";
+import { AlertBanner } from "@/components/AlertBanner";
 import { EntityAvatar } from "@/components/EntityAvatar";
 import { useTeamMembers } from "@/viewmodels/useTeamMembers";
 
@@ -102,9 +103,7 @@ function TeamMembersDialog({
 							}))}
 					/>
 					{vm.error ? (
-						<p role="alert" className="text-sm text-basalt-danger">
-							{vm.error}
-						</p>
+						<AlertBanner variant="error">{vm.error}</AlertBanner>
 					) : null}
 					<DialogFooter>
 						<Button

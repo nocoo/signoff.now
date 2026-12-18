@@ -63,7 +63,7 @@ export function CollectionProgress({
 			<div className="flex items-center justify-between gap-2 text-xs">
 				<span className="text-basalt-muted-foreground">Merged progress</span>
 				<span className="font-medium tabular-nums">
-					{merged} / {total}
+					{merged.toLocaleString()} / {total.toLocaleString()}
 					<span className="ml-2 text-basalt-muted-foreground">{percent}%</span>
 				</span>
 			</div>

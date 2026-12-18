@@ -327,22 +327,16 @@ function SortableHead({
 function PullSourceLink({ pull, project }: Pick<PullRow, "pull" | "project">) {
 	if (project.source !== "cli") return null;
 	return (
-		<Button
-			asChild
-			variant="ghost"
-			size="icon"
-			className="h-4 w-4 shrink-0 text-basalt-muted-foreground"
+		<a
+			href={pullUrl(project, pull)}
+			target="_blank"
+			rel="noopener noreferrer"
+			aria-label={`Open PR #${pull.number} in ${project.provider === "ado" ? "Azure DevOps" : "GitHub"} (new tab)`}
+			title="Open source PR in a new tab"
+			className="inline-flex h-4 w-4 shrink-0 items-center justify-center rounded-basalt-sm text-basalt-muted-foreground transition-colors hover:bg-basalt-hover hover:text-basalt-foreground focus-visible:outline-2 focus-visible:outline-basalt-ring"
 		>
-			<a
-				href={pullUrl(project, pull)}
-				target="_blank"
-				rel="noopener noreferrer"
-				aria-label={`Open PR #${pull.number} in ${project.provider === "ado" ? "Azure DevOps" : "GitHub"} (new tab)`}
-				title="Open source PR in a new tab"
-			>
-				<ExternalLink className="h-3 w-3" aria-hidden />
-			</a>
-		</Button>
+			<ExternalLink className="h-3 w-3" aria-hidden />
+		</a>
 	);
 }
 
@@ -652,9 +646,9 @@ export function PullListPagination({
 	if (total === 0 && page <= 1) return null;
 	return (
 		<LayerCard.Footer className="justify-between py-2">
-			<p className="text-xs text-basalt-muted-foreground">
+			<p className="text-xs tabular-nums text-basalt-muted-foreground">
 				{loaded
-					? `${(page - 1) * pageSize + 1}–${Math.min(page * pageSize, total)} of ${total} pull requests`
+					? `${((page - 1) * pageSize + 1).toLocaleString()}–${Math.min(page * pageSize, total).toLocaleString()} of ${total.toLocaleString()} pull requests`
 					: loading
 						? "Loading pull requests…"
 						: "Result count unavailable"}
@@ -671,7 +665,9 @@ export function PullListPagination({
 					<ChevronLeft aria-hidden className="h-4 w-4" />
 				</Button>
 				<span className="text-xs tabular-nums">
-					{loaded ? `${page} / ${pageCount}` : `Page ${page}`}
+					{loaded
+						? `${page.toLocaleString()} / ${pageCount.toLocaleString()}`
+						: `Page ${page.toLocaleString()}`}
 				</span>
 				<Button
 					variant="outline"

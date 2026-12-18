@@ -66,7 +66,7 @@ export function NetworkActivity() {
 					Network · 1h
 				</span>
 				<span className="tabular-nums text-basalt-muted-foreground">
-					{vm.data ? `${total} requests` : "—"}
+					{vm.data ? `${total.toLocaleString()} requests` : "—"}
 				</span>
 			</div>
 			<div

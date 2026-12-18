@@ -1,5 +1,6 @@
 import { Label } from "@nocoo/basalt";
 import { useId } from "react";
+import { AlertBanner } from "@/components/AlertBanner";
 import { SelectControl } from "@/components/SelectControl";
 import { useAiScheduleViewModel } from "@/viewmodels/useAiScheduleViewModel";
 export function AiScheduleSettings({
@@ -42,9 +43,9 @@ export function AiScheduleSettings({
 				completion.
 			</p>
 			{Boolean(vm.error || vm.mutationError) && (
-				<p role="alert" className="text-xs text-basalt-danger">
+				<AlertBanner variant="error">
 					{vm.mutationError || vm.error}
-				</p>
+				</AlertBanner>
 			)}
 			{vm.data?.projects.map((project) => (
 				<div key={project.id} className="space-y-1 text-xs">
@@ -62,8 +63,8 @@ export function AiScheduleSettings({
 							: `Last request ${Math.max(0, Math.floor((now - project.lastCompletedAt) / 60))}m ago`}
 					</p>
 					{project.requestCount > 0 && (
-						<p className="text-basalt-muted-foreground">
-							{project.requestCount} requests
+						<p className="tabular-nums text-basalt-muted-foreground">
+							{project.requestCount.toLocaleString()} requests
 							{project.inputTokens !== null
 								? ` · ${project.inputTokens.toLocaleString()} input tokens`
 								: ""}

@@ -82,7 +82,7 @@ export function collectorStatus(
 				? "Partial data"
 				: "Online",
 	}[state];
-	const tone =
+	const tone: "error" | "warning" | "success" | "neutral" =
 		blocked || failed
 			? "error"
 			: issues.length
@@ -147,5 +147,5 @@ export const statusColor = (tone: string) =>
 		: tone === "warning"
 			? "text-basalt-warning"
 			: tone === "success"
-				? "text-basalt-heatmap-green-4"
+				? "text-basalt-success"
 				: "text-basalt-muted-foreground";
