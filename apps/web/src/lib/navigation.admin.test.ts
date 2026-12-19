@@ -1,4 +1,4 @@
-import { expect, test } from "vitest";
+import { expect, test } from "bun:test";
 import { visibleNavGroups } from "./navigation";
 
 test("administrator pages are hidden from members", () => {

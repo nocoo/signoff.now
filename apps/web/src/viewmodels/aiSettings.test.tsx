@@ -1,4 +1,3 @@
-// @vitest-environment happy-dom
 import {
 	DEFAULT_MAGPIE_GROUP,
 	DEFAULT_MAGPIE_URL,
@@ -8,7 +7,7 @@ import {
 } from "@signoff/domain/ai-readiness";
 import { cleanup, renderHook, waitFor } from "@testing-library/react";
 import { act } from "react";
-import { afterEach, beforeEach, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, expect, it, vi } from "bun:test";
 import { fixtureProject } from "@/test/monitoring-fixture";
 import { awaitReactAct } from "@/test/reactAct";
 import {

@@ -243,8 +243,8 @@ describe("independent, manually calculated PR statistics", () => {
 	test("a superseded first calculation cannot publish while a newer generation is pending", async () => {
 		seedPull(sqlite);
 		const batch = sqlite.db.batch.bind(sqlite.db);
-		const releases: Array<() => void> = [];
-		const started: Array<() => void> = [];
+		const releases: (() => void)[] = [];
+		const started: (() => void)[] = [];
 		const waiting = [0, 1].map(
 			() => new Promise<void>((resolve) => started.push(resolve)),
 		);

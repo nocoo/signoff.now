@@ -300,9 +300,11 @@ async function readSnapshot(
 			.prepare("SELECT * FROM projects WHERE source=? ORDER BY id")
 			.bind(source),
 		db
-			.prepare(`SELECT pr.id,pr.project_id,pr.repository_id,pr.external_id,pr.version,pr.published_at,
+			.prepare(
+				`SELECT pr.id,pr.project_id,pr.repository_id,pr.external_id,pr.version,pr.published_at,
       CASE WHEN ? IS NULL THEN json_set(pr.snapshot,'$.description','','$.activity',json('[]')) ELSE pr.snapshot END AS snapshot
-      FROM pull_requests pr JOIN projects p ON p.id=pr.project_id WHERE ${where.join(" AND ")} ORDER BY pr.id`)
+      FROM pull_requests pr JOIN projects p ON p.id=pr.project_id WHERE ${where.join(" AND ")} ORDER BY pr.id`,
+			)
 			.bind(detailId ?? null, ...values),
 		db
 			.prepare(
@@ -321,33 +323,39 @@ async function readSnapshot(
 		...(options.catalog
 			? [
 					db
-						.prepare(`SELECT pr.project_id,pr.repository_id,
+						.prepare(
+							`SELECT pr.project_id,pr.repository_id,
       SUM(pr.state='open' AND json_extract(pr.snapshot,'$.draft')=0) AS open,
       SUM(pr.state='open' AND json_extract(pr.snapshot,'$.draft')=1) AS draft,
       SUM(pr.state='merged') AS merged,SUM(pr.state='closed') AS closed
-      FROM pull_requests pr JOIN projects p ON p.id=pr.project_id WHERE p.source=? GROUP BY pr.project_id,pr.repository_id`)
+      FROM pull_requests pr JOIN projects p ON p.id=pr.project_id WHERE p.source=? GROUP BY pr.project_id,pr.repository_id`,
+						)
 						.bind(source),
 				]
 			: []),
 		...(searching
 			? [
 					db
-						.prepare(`SELECT pr.id,
+						.prepare(
+							`SELECT pr.id,
       pr.search_text||' '||lower(p.name||' '||p.organization||' '||p.project_key||' '||
       CASE pr.state WHEN 'merged' THEN p.owner||' Merged into '||COALESCE(json_extract(pr.snapshot,'$.targetBranch'),'')
       WHEN 'closed' THEN COALESCE(json_extract(pr.snapshot,'$.author.name'),'')||' Closed without merging' ELSE '' END) AS text
-      FROM pull_requests pr JOIN projects p ON p.id=pr.project_id WHERE ${searchScope.where.join(" AND ")}`)
+      FROM pull_requests pr JOIN projects p ON p.id=pr.project_id WHERE ${searchScope.where.join(" AND ")}`,
+						)
 						.bind(...searchScope.values),
 				]
 			: []),
 		...(requirementsScope
 			? [
 					db
-						.prepare(`SELECT pr.project_id,
+						.prepare(
+							`SELECT pr.project_id,
         json_extract(pr.snapshot,'$.policies') policies,json_extract(pr.snapshot,'$.builds') builds,
         json_extract(pr.snapshot,'$.reviewers') reviewers,json_extract(pr.snapshot,'$.requiredApprovals') required_approvals
         FROM pull_requests pr JOIN projects p ON p.id=pr.project_id
-        WHERE ${requirementsScope.where.join(" AND ")} AND pr.state='open' ORDER BY pr.id`)
+        WHERE ${requirementsScope.where.join(" AND ")} AND pr.state='open' ORDER BY pr.id`,
+						)
 						.bind(...requirementsScope.values),
 				]
 			: []),
@@ -797,12 +805,15 @@ async function readPullPage(
 			: `draft=${Number(filters.draft === "only")}`;
 	const results = await db.batch([
 		db
-			.prepare(`${cte} SELECT id,project_id,repository_id,external_id,version,published_at,
-      json_set(snapshot,'$.description','','$.activity',json('[]')) snapshot FROM matched ORDER BY ${sort} ${filters.direction},id ASC LIMIT ? OFFSET ?`)
+			.prepare(
+				`${cte} SELECT id,project_id,repository_id,external_id,version,published_at,
+      json_set(snapshot,'$.description','','$.activity',json('[]')) snapshot FROM matched ORDER BY ${sort} ${filters.direction},id ASC LIMIT ? OFFSET ?`,
+			)
 			.bind(...binds, filters.limit, position.offset),
 		db.prepare(`${cte} SELECT COUNT(*) total FROM matched`).bind(...binds),
 		db
-			.prepare(`${cte} SELECT COUNT(CASE WHEN state='open' THEN 1 END) open,
+			.prepare(
+				`${cte} SELECT COUNT(CASE WHEN state='open' THEN 1 END) open,
       ${[
 				"attention",
 				"review_needed",
@@ -822,7 +833,8 @@ async function readPullPage(
 				)
 				.join(",")},
       COUNT(CASE WHEN state='open' AND draft=1 THEN 1 END) draft,
-      COUNT(CASE WHEN state='merged' THEN 1 END) merged,COUNT(CASE WHEN state='closed' THEN 1 END) closed FROM authored`)
+      COUNT(CASE WHEN state='merged' THEN 1 END) merged,COUNT(CASE WHEN state='closed' THEN 1 END) closed FROM authored`,
+			)
 			.bind(...binds),
 		db
 			.prepare(
@@ -938,10 +950,12 @@ async function readPullLookup(
 	const ref = parseRepositoryReference(url);
 	const results = await db.batch([
 		db
-			.prepare(`SELECT pr.id,p.organization,p.project_key,pr.repository_id,
+			.prepare(
+				`SELECT pr.id,p.organization,p.project_key,pr.repository_id,
     (SELECT revision FROM workbench_revisions WHERE source=p.source) data_revision
     FROM pull_requests pr JOIN projects p ON p.id=pr.project_id
-    WHERE p.source=? AND p.provider=? AND pr.external_id=?`)
+    WHERE p.source=? AND p.provider=? AND pr.external_id=?`,
+			)
 			.bind(source, ref.provider, String(number)),
 		db.prepare(REPOSITORY_IDENTITIES).bind(source, source),
 	]);
@@ -1045,7 +1059,7 @@ async function readRepositoryPage(
 						stored?.discovery_state === "complete"
 							? "complete"
 							: stored?.discovery_state === "legacy" ||
-									stored?.discovery_state === "failed"
+								  stored?.discovery_state === "failed"
 								? "partial"
 								: "not_collected",
 					missing:
@@ -1132,8 +1146,7 @@ async function readRepositoryPage(
 	};
 }
 type ObservationLookup =
-	| { pullId: string }
-	| { repositoryUrl: string; number: number };
+	{ pullId: string } | { repositoryUrl: string; number: number };
 export async function queryObservations(
 	db: QueryDatabase,
 	source: DataSource,
@@ -1201,8 +1214,10 @@ async function readObservationPage(
 	) {
 		// Resolve only distinct repository identities, including stopped watches whose projects were removed.
 		const identities = await db
-			.prepare(`SELECT DISTINCT json_array(o.project_id,json_remove(o.identity,'$[5]')) scope_key,
-      json_remove(o.ref_json,'$.number','$.url') ref_json FROM pr_observations o WHERE ${where.join(" AND ")}`)
+			.prepare(
+				`SELECT DISTINCT json_array(o.project_id,json_remove(o.identity,'$[5]')) scope_key,
+      json_remove(o.ref_json,'$.number','$.url') ref_json FROM pr_observations o WHERE ${where.join(" AND ")}`,
+			)
 			.bind(...values)
 			.all<{ scope_key: string; ref_json: string }>();
 		const matching = identities.results
@@ -1236,12 +1251,14 @@ async function readObservationPage(
 	// Page observations in SQL before joining snapshot JSON; pending reads transfer no PR facts.
 	const results = await db.batch([
 		db
-			.prepare(`WITH selected_observations AS MATERIALIZED (
+			.prepare(
+				`WITH selected_observations AS MATERIALIZED (
       SELECT o.* FROM pr_observations o WHERE ${where.join(" AND ")} ORDER BY o.identity LIMIT ? OFFSET ?
     ) SELECT o.*,pr.id cached_id,pr.project_id cached_project_id,pr.repository_id cached_repository_id,pr.external_id cached_external_id,pr.version,pr.published_at,
       CASE WHEN pr.id IS NOT NULL THEN json_set(pr.snapshot,'$.description','','$.activity',json('[]')) END AS snapshot
     FROM selected_observations o LEFT JOIN pull_requests pr ON pr.id=o.pull_id
-      AND EXISTS (SELECT 1 FROM projects p WHERE p.id=pr.project_id AND p.source=?) ORDER BY o.identity`)
+      AND EXISTS (SELECT 1 FROM projects p WHERE p.id=pr.project_id AND p.source=?) ORDER BY o.identity`,
+			)
 			.bind(...values, lookup ? 1 : filters.limit, position.offset, source),
 		db
 			.prepare(
@@ -1499,10 +1516,12 @@ export async function queryJobHistory(
 	}
 	const rows = (
 		await db
-			.prepare(`SELECT j.*,COALESCE(p.name,json_extract(j.project_json,'$.name'),j.project_id) AS project_name,o.ref_json
+			.prepare(
+				`SELECT j.*,COALESCE(p.name,json_extract(j.project_json,'$.name'),j.project_id) AS project_name,o.ref_json
 		FROM collection_jobs j LEFT JOIN projects p ON p.id=j.project_id
 		LEFT JOIN pr_observations o ON o.id=j.observation_id
-		WHERE ${where.join(" AND ")} ORDER BY j.requested_at DESC,j.id DESC LIMIT 51`)
+		WHERE ${where.join(" AND ")} ORDER BY j.requested_at DESC,j.id DESC LIMIT 51`,
+			)
 			.bind(...values)
 			.all<JobRow & { project_name: string; ref_json: string | null }>()
 	).results;
@@ -1651,8 +1670,7 @@ export async function queryCollector(
 		listCooldownSeconds:
 			(
 				results[4]?.results?.[0] as
-					| { list_cooldown_seconds: number }
-					| undefined
+					{ list_cooldown_seconds: number } | undefined
 			)?.list_cooldown_seconds ?? 0,
 		discovery: "scheduled" as const,
 		jobs: jobs.map((j) => publicJob(j, [])),

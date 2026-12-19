@@ -3,7 +3,7 @@ import { version } from "../../../../package.json";
 import type { AppEnv } from "../types.js";
 
 export async function liveRoute(c: Context<AppEnv>) {
-	let connected = false;
+	let connected: boolean;
 	try {
 		const row = await c.env.DB.prepare("SELECT 1 AS healthy").first<{
 			healthy: number;

@@ -1,11 +1,10 @@
-// @vitest-environment happy-dom
 import {
 	type ContributionSnapshot,
 	contributionFiltersSchema,
 } from "@signoff/domain/insights";
 import { renderHook, waitFor } from "@testing-library/react";
 import { act } from "react";
-import { beforeEach, describe, expect, it, vi } from "vitest";
+import { beforeEach, describe, expect, it, vi } from "bun:test";
 import {
 	calculateContribution,
 	fetchContribution,

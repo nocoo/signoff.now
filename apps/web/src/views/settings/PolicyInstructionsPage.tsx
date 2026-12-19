@@ -208,7 +208,7 @@ function PolicyEditor({
 					<Button variant="outline" disabled={!vm.dirty} onClick={vm.discard}>
 						Discard
 					</Button>
-					{scope.repositoryId && !page?.inherited && (
+					{Boolean(scope.repositoryId) && !page?.inherited && (
 						<Button variant="ghost" onClick={() => void vm.save(true)}>
 							Use project instructions
 						</Button>

@@ -131,8 +131,7 @@ function print(value: unknown, command: Command) {
 		const row = item as Record<string, unknown>;
 		const ref = (row.pr ?? row) as Record<string, unknown>;
 		const watch = row.watch as
-			| { id: string; active: boolean; stopReason: string | null }
-			| undefined;
+			{ id: string; active: boolean; stopReason: string | null } | undefined;
 		const readiness = row.readiness as { state?: string | null } | undefined;
 		const repo = ref.repository as { name?: string } | undefined;
 		return [

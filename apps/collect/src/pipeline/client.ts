@@ -10,8 +10,8 @@ export type BootstrapSnapshot = {
 		scoresStale: boolean;
 		scoresStaleReason: string | null;
 	};
-	developers: Array<{ id: string; name: string; alias: string }>;
-	repos: Array<{
+	developers: { id: string; name: string; alias: string }[];
+	repos: {
 		id: string;
 		provider: string;
 		org: string;
@@ -20,7 +20,7 @@ export type BootstrapSnapshot = {
 		externalId: string | null;
 		projectExternalId: string | null;
 		enabled: boolean;
-	}>;
+	}[];
 };
 
 export type PipelineClientError = {

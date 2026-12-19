@@ -1,8 +1,7 @@
-// @vitest-environment happy-dom
 import type { ProjectWrite } from "@signoff/domain/workbench";
 import { cleanup, renderHook, waitFor } from "@testing-library/react";
 import { act } from "react";
-import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "bun:test";
 import { ApiError } from "@/lib/api";
 import * as api from "@/models/monitoringApi";
 import { PULL_FILTER_STORAGE_KEY } from "@/models/workbench";
@@ -484,9 +483,9 @@ describe("project settings and explicit discovery", () => {
 		});
 		const { result } = render(`/?repo=${correct.repository.id}`);
 		await loaded(result);
-		expect(result.current.vm.selectedRepository?.id).toBe(
-			correct.repository.id,
-		);
+		expect<string | null | undefined>(
+			result.current.vm.selectedRepository?.id,
+		).toBe(correct.repository.id);
 		await awaitReactAct(() => result.current.vm.discoverRepo());
 		expect(api.discover).toHaveBeenCalledWith("cli", {
 			repositoryUrl: `https://dev.azure.com/${project.organization}/${project.projectKey}/_git/${correct.repository.id}`,

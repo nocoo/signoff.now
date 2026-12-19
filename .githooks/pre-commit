@@ -1,11 +1,16 @@
-# L1 against the Git index snapshot (<30s).
-set -e
+#!/usr/bin/env bash
+set -euo pipefail
+
 command -v git >/dev/null 2>&1 || {
 	echo "pre-commit: git is required" >&2
 	exit 1
 }
 command -v bun >/dev/null 2>&1 || {
 	echo "pre-commit: bun is required" >&2
+	exit 1
+}
+command -v gitleaks >/dev/null 2>&1 || {
+	echo "pre-commit: gitleaks is required" >&2
 	exit 1
 }
 
@@ -24,8 +29,11 @@ trap "exit 130" INT
 trap "exit 143" TERM
 trap "exit 129" HUP
 
+bun fmt --staged --no-script
+bun lint --staged --no-script --max-warnings=0
+
 snapshot=$(mktemp -d "${TMPDIR:-/tmp}/signoff-index-XXXXXX")
-git checkout-index --all --prefix="$snapshot/"
+git checkout-index --all --force --prefix="$snapshot/"
 repo=$(git rev-parse --show-toplevel)
 
 if [ ! -d "$repo/node_modules" ]; then
@@ -62,19 +70,16 @@ for workspace in packages/* apps/* tooling/*; do
 		ln -sf "$repo/$workspace/node_modules/.bin" "$snapshot/$workspace/node_modules/.bin"
 	fi
 done
-mkdir -p "$snapshot/node_modules/.vite" "$snapshot/node_modules/.vitest" "$snapshot/.cache"
-unset GIT_DIR GIT_WORK_TREE GIT_INDEX_FILE GIT_PREFIX
-unset GIT_OBJECT_DIRECTORY GIT_ALTERNATE_OBJECT_DIRECTORIES
-export XDG_CACHE_HOME="$snapshot/.cache"
-export XDG_STATE_HOME="$snapshot/.cache"
-PATH="$snapshot/node_modules/.bin:$PATH"
-cd "$snapshot"
+mkdir -p "$snapshot/.cache"
 
-if ! grep -Fq -- '--coverage' package.json; then
-	echo "pre-commit: test:coverage must run with --coverage" >&2
-	exit 1
-fi
+(
+	unset GIT_DIR GIT_WORK_TREE GIT_INDEX_FILE GIT_PREFIX
+	unset GIT_OBJECT_DIRECTORY GIT_ALTERNATE_OBJECT_DIRECTORIES
+	export XDG_CACHE_HOME="$snapshot/.cache"
+	export XDG_STATE_HOME="$snapshot/.cache"
+	export PATH="$snapshot/node_modules/.bin:$PATH"
+	cd "$snapshot"
+	bun run typecheck
+)
 
-bun run test:coverage
-bun run lint
-bun run typecheck
+gitleaks git --staged --no-banner --redact

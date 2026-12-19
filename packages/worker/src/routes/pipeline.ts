@@ -27,8 +27,7 @@ export async function pipelineBootstrapRoute(c: Context<AppEnv>) {
 	const devs =
 		(
 			results[1] as
-				| D1Result<Pick<DeveloperRow, "id" | "name" | "alias">>
-				| undefined
+				D1Result<Pick<DeveloperRow, "id" | "name" | "alias">> | undefined
 		)?.results ?? [];
 	const repos =
 		(

@@ -5,9 +5,11 @@ Docs: [README](README.md) · [Index](docs/README.md) · [Collector](docs/14-coll
 
 ## Commands & Pitfalls
 
+- Bun 1.5.0 native toolchain (configured in `bunfig.toml`): `bun run check` (`bun fmt --check --no-script && bun lint --no-script --max-warnings=0 && bun run typecheck`), `bun run test`, `bun run test:coverage` (merges workspace LCOV into `coverage/lcov.info` via `scripts/test-coverage.ts`).
 - `bun run dev:all` / `start:all`: stop one first; `.env` (`0600`) holds secrets; live ADO needs `az` login.
-- Cloudflare CLI (`cf@1.0.0`, config in `packages/worker/cloudflare.config.ts`): `bun run cf:typegen` (`cf workers types`), `bun run build:worker` (`build:web` + `cf build` → `packages/worker/.cloudflare/output`), `bun run deploy:check` (`cf deploy --prebuilt --dry-run`), `bun run dev:worker` (`cf dev` on `127.0.0.1:37042`).
+- Cloudflare CLI (`cf@1.1.0`, config in `packages/worker/cloudflare.config.ts`): `bun run cf:typegen` (`cf workers types`), `bun run build:worker` (`build:web` + `cf build` → `packages/worker/.cloudflare/output`), `bun run deploy:check` (`cf deploy --prebuilt --dry-run`), `bun run dev:worker` (`cf dev` on `127.0.0.1:37042`).
 - D1 (`a94a2bfd-e1e9-4795-a282-eaf2beb9352b`): `bun run db:migrate:local` / `db:migrate:remote` (`cf d1 migrations apply <UUID> --dir ../db/migrations`), `bun run db:seed:local --directory-only` (Sample directory only). CLIs: `signoff`, `gitinfo`, `pulse`.
+- Local Git hooks live in `.githooks/` (`git config core.hooksPath .githooks`): `pre-commit` runs `bun fmt --staged --no-script`, `bun lint --staged --no-script --max-warnings=0`, index-snapshot `bun run typecheck`, and `gitleaks git --staged --no-banner --redact`; `pre-push` runs `bun run security`.
 
 ## Invariants
 
@@ -28,10 +30,12 @@ Docs: [README](README.md) · [Index](docs/README.md) · [Collector](docs/14-coll
 
 ## Quality Exceptions
 
-Follows `system1-quality` ([quality-slots.yml](.github/workflows/quality-slots.yml)); hooks via `bun run prepare`.
+Follows `system1-quality` ([quality-slots.yml](.github/workflows/quality-slots.yml)) with `nocoo/base-ci` `v2026.28` (`bun-check`, `bun-lint-fmt`, `bun-test`).
 
 - `L2`, `L3`: `N/A` (`L1`/`L4` cover Worker); `P1`: `cf deploy --prebuilt --dry-run` reusing `B1` (`packages/worker/.cloudflare/output`).
-- `L1` 80% x4 repo-wide and local `G1`/`S3` pre-commit / `B1`/`L4` pre-push are `planned` ([Ops](docs/24-local-dev-and-runtime-ops.md)).
+- `bun lint` / `bun fmt` gaps vs former Biome config (S2 runs with `install-deps: "false"`, no `--type-aware`): no `css/*` or `html/*` rules, no `noSecrets` (covered by G1 `gitleaks` + pre-commit), no `performance/noDelete`, no cognitive-complexity equivalent (`eslint/complexity` counts cyclomatic), no type-aware lint rules (`no-floating-promises`, `await-thenable`, `require-array-sort-compare`, `prefer-regexp-exec`), and `sortImports` is off in `[fmt]` to match existing import grouping.
+- `bun test --coverage` emits no `BRF/BRH` branch records in `lcov.info` and ignores `/* v8 ignore */`; `L1` enforces aggregate `>=90%` lines and functions plus `source-globs` unimported-file checks via `lcov_gate.ts`.
+- `apps/web` tests preload `happy-dom` (`apps/web/src/test/happy-dom-setup.ts`) and run with `--isolate` for `vi.mock` module isolation.
 
 ## Skills
 
@@ -43,14 +47,3 @@ Follows `system1-quality` ([quality-slots.yml](.github/workflows/quality-slots.y
 | --- | --- | --- |
 | Dev | `https://signoff.dev.hexly.ai` (`7042`→`37042`), local D1 (`packages/worker/.cloudflare/state`) | Reuse stack; stop before switching |
 | Tests | `cf dev --mode test` + `SIGNOFF_CF_PERSIST_PATH`, temp SQLite (`test-e2e.ts`) | Isolated; run E2E sequentially |
-
-<!-- BEGIN:turborepo-agent-rules -->
-
-# This is NOT the Turborepo you know
-
-Turborepo configuration, task behavior, and CLI commands can vary between installed versions and may differ from your training data. Resolve the `turbo` package from this file's directory or relevant workspace; in monorepos, it may not be visible from the repository root. For example, run `node -p "require.resolve('turbo/package.json')"` from a workspace that depends on `turbo`.
-
-Read `docs/README.md` inside that installed package first, then read the relevant pages from its `docs/` directory before changing Turborepo configuration or commands. Heed deprecation notices. These bundled docs match the installed package version and are available without network access.
-
-This block is written and re-added by `turbo` before repository-scoped commands when an AI agent is detected. In the Turborepo source repository, its template is defined in `crates/turborepo-cli/src/cli/agent_guidance.rs`. Removing the managed block while updates are enabled means a later qualifying invocation will add it again. Set `"agentGuidance": false` in the root `turbo.json` or `turbo.jsonc` to opt out; this does not remove an existing block. Keep the block committed with your work to avoid an uncommitted change on the next agent invocation.
-<!-- END:turborepo-agent-rules -->

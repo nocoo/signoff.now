@@ -1,4 +1,4 @@
-import { afterEach, describe, expect, test, vi } from "vitest";
+import { afterEach, describe, expect, test, vi } from "bun:test";
 import { GitHubClient } from "./github-client.ts";
 import type {
 	GraphQLPullRequestDetailNode,

@@ -1,7 +1,6 @@
-// @vitest-environment happy-dom
 import { cleanup, renderHook, waitFor } from "@testing-library/react";
 import { act } from "react";
-import { afterEach, expect, it, vi } from "vitest";
+import { afterEach, expect, it, vi } from "bun:test";
 import { awaitReactAct } from "@/test/reactAct";
 import { useAiRulesViewModel } from "./useAiRulesViewModel";
 

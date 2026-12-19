@@ -1,7 +1,6 @@
-// @vitest-environment happy-dom
 import { renderHook } from "@testing-library/react";
 import { act } from "react";
-import { beforeEach, describe, expect, it, vi } from "vitest";
+import { beforeEach, describe, expect, it, vi } from "bun:test";
 import { fetchHeatmap, fetchTimeline } from "@/models/activityApi";
 import { listDevelopers } from "@/models/entitiesApi";
 import { awaitReactAct } from "@/test/reactAct";

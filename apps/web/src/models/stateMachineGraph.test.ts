@@ -1,6 +1,6 @@
 import { presentReadiness } from "@signoff/domain/ai-readiness";
 import { type MachineHistory, machinePageSchema } from "@signoff/domain/query";
-import { expect, test } from "vitest";
+import { expect, test } from "bun:test";
 import {
 	fixtureObservation,
 	fixtureProject,

@@ -76,6 +76,7 @@ export function useContributionModule(
 				});
 		}
 		return () => {
+			// eslint-disable-next-line react-hooks/exhaustive-deps -- monotonically incremented counter ref
 			++sequence.current;
 		};
 	}, [module, scope, key]);

@@ -34,10 +34,7 @@ export async function listGhUsers(
 
 	try {
 		const data = JSON.parse(result.stdout) as {
-			hosts: Record<
-				string,
-				Array<{ login: string; active: boolean; host: string }>
-			>;
+			hosts: Record<string, { login: string; active: boolean; host: string }[]>;
 		};
 		const entries: GhAuthEntry[] = [];
 		for (const [host, users] of Object.entries(data.hosts)) {

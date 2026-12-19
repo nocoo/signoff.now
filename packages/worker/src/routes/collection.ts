@@ -74,8 +74,10 @@ export const collectorHeartbeatRoute = local(async (c) => {
 			message: input.message,
 		});
 	}
-	await c.env.DB.prepare(`INSERT INTO collector_heartbeat(id,last_seen_at,state,message) VALUES(1,?,?,?)
-		ON CONFLICT(id) DO UPDATE SET last_seen_at=excluded.last_seen_at,state=excluded.state,message=excluded.message`)
+	await c.env.DB.prepare(
+		`INSERT INTO collector_heartbeat(id,last_seen_at,state,message) VALUES(1,?,?,?)
+		ON CONFLICT(id) DO UPDATE SET last_seen_at=excluded.last_seen_at,state=excluded.state,message=excluded.message`,
+	)
 		.bind(timestamp, input.state, input.message)
 		.run();
 	return c.json({

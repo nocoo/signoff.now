@@ -32,18 +32,15 @@
 	"scripts": {
 		"dev": "bun run src/main.ts",
 		"start": "bun run src/main.ts",
-		"typecheck": "tsc --noEmit --emitDeclarationOnly false",
-		"lint": "biome check --error-on-warnings .",
-		"test": "vitest run",
-		"test:coverage": "vitest run --coverage",
+		"typecheck": "bun check --no-script",
+		"lint": "bun lint --no-script --max-warnings=0",
+		"test": "bun test src/ --path-ignore-patterns '**/__integration__/**'",
+		"test:coverage": "bun test --coverage src/ --path-ignore-patterns '**/__integration__/**'",
 		"test:integration": "bun test src/__integration__/",
-		"clean": "git clean -xdf .cache .turbo dist coverage node_modules"
+		"clean": "git clean -xdf .cache dist coverage node_modules"
 	},
 	"devDependencies": {
 		"@signoff/typescript": "workspace:*",
-		"@vitest/coverage-v8": "5.1.2",
-		"bun-types": "1.4.5",
-		"typescript": "7.0.2",
-		"vitest": "5.1.2"
+		"@types/bun": "1.5.0"
 	}
 }

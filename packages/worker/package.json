@@ -12,7 +12,7 @@
 		"db:migrate:local": "cf d1 migrations apply a94a2bfd-e1e9-4795-a282-eaf2beb9352b --dir ../db/migrations --local",
 		"db:migrate:remote": "cf d1 migrations apply a94a2bfd-e1e9-4795-a282-eaf2beb9352b --dir ../db/migrations",
 		"db:list:remote": "cf d1 migrations list a94a2bfd-e1e9-4795-a282-eaf2beb9352b --dir ../db/migrations",
-		"typecheck": "cf workers types && tsc --noEmit --emitDeclarationOnly false",
+		"typecheck": "cf workers types && bun check --no-script && bun check --no-script -p tsconfig.test.json",
 		"test": "bun test src/",
 		"test:coverage": "bun test --coverage src/"
 	},
@@ -27,9 +27,8 @@
 		"@cloudflare/vite-plugin": "2.0.3",
 		"@cloudflare/workers-types": "5.20261129.1",
 		"@signoff/typescript": "workspace:*",
-		"bun-types": "1.4.5",
+		"@types/bun": "1.5.0",
 		"cf": "1.1.0",
-		"typescript": "7.0.2",
 		"vite": "8.4.2"
 	}
 }

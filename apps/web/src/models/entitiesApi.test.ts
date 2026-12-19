@@ -7,7 +7,7 @@
  * it. These assert the wire contract itself: what URL, what method, what JSON.
  */
 
-import { beforeEach, describe, expect, it, vi } from "vitest";
+import { beforeEach, describe, expect, it, vi } from "bun:test";
 import { apiFetch } from "@/lib/api";
 import {
 	archiveDeveloper,

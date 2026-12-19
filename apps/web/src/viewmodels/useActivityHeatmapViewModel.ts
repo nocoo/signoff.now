@@ -127,8 +127,8 @@ export function useActivityHeatmapViewModel() {
 				// A cursor from another configuration cannot extend this snapshot.
 				const restart = Boolean(
 					opts?.more &&
-						timeline &&
-						timeline.pipelineConfigVersion !== res.pipelineConfigVersion,
+					timeline &&
+					timeline.pipelineConfigVersion !== res.pipelineConfigVersion,
 				);
 				if (restart && !res.scoresStale) {
 					res = await fetchTimeline({ dev, from, to, cursor: null });

@@ -2,7 +2,7 @@ import {
 	type AiReadiness,
 	presentReadiness,
 } from "@signoff/domain/ai-readiness";
-import { expect, it } from "vitest";
+import { expect, it } from "bun:test";
 import { type AiSchedule, readinessDisplay } from "./readinessDisplay";
 
 const now = 1_800_000_000;

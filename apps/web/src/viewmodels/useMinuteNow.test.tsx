@@ -1,7 +1,6 @@
-// @vitest-environment happy-dom
 import { cleanup, renderHook } from "@testing-library/react";
 import { act } from "react";
-import { afterEach, beforeEach, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, expect, it, vi } from "bun:test";
 import { useMinuteNow } from "./useMinuteNow";
 
 const NOW = 1_800_000_000;

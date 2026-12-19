@@ -1,6 +1,6 @@
 import { demoWorkspace } from "@signoff/domain/demo";
 import type { ProjectWrite } from "@signoff/domain/workbench";
-import { beforeEach, describe, expect, it, vi } from "vitest";
+import { beforeEach, describe, expect, it, vi } from "bun:test";
 import { apiFetch } from "@/lib/api";
 import {
 	createProject,
@@ -29,8 +29,8 @@ describe("workbench HTTP contract", () => {
 	it("writes the watched-PR cooldown and validates saved settings", async () => {
 		const queues = [
 			{
-				kind: "list",
-				cooldownSeconds: 120,
+				kind: "list" as const,
+				cooldownSeconds: 120 as const,
 				lastCompletedAt: null,
 				roundId: null,
 				requested: false,

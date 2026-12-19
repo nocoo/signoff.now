@@ -1,5 +1,5 @@
 import type { CollectorGroup } from "@signoff/domain/query";
-import { expect, test } from "vitest";
+import { expect, test } from "bun:test";
 import {
 	fixtureJob as baseJob,
 	fixtureNow,

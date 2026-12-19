@@ -46,27 +46,29 @@ export function measuredJevFetch(
 	db: D1Database,
 	fetcher: typeof fetch = fetch,
 ): typeof fetch {
-	return Object.assign(
-		async (
-			input: Parameters<typeof fetch>[0],
-			init?: Parameters<typeof fetch>[1],
-		) => {
-			const event: NetworkEvent = {
-				id: crypto.randomUUID(),
-				kind: "jev",
-				at: Math.floor(Date.now() / 1000),
-			};
+	const wrapped = async (
+		input: Parameters<typeof fetch>[0],
+		init?: Parameters<typeof fetch>[1],
+	) => {
+		const event: NetworkEvent = {
+			id: crypto.randomUUID(),
+			kind: "jev",
+			at: Math.floor(Date.now() / 1000),
+		};
+		try {
+			return await fetcher(input, init);
+		} finally {
 			try {
-				return await fetcher(input, init);
-			} finally {
-				try {
-					await recordNetwork(db, event);
-				} catch {
-					// biome-ignore lint/suspicious/noConsole: Operational telemetry failure without provider data
-					console.warn("Could not record Jev request activity");
-				}
+				await recordNetwork(db, event);
+			} catch {
+				// eslint-disable-next-line no-console -- Operational telemetry failure without provider data
+				console.warn("Could not record Jev request activity");
 			}
-		},
-		{ preconnect: fetcher.preconnect },
-	);
+		}
+	};
+	return (
+		"preconnect" in fetcher
+			? Object.assign(wrapped, { preconnect: fetcher.preconnect })
+			: wrapped
+	) as typeof fetch;
 }

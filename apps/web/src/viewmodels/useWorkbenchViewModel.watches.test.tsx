@@ -1,8 +1,7 @@
-// @vitest-environment happy-dom
 import { makeWatchRef } from "@signoff/domain/monitoring";
 import { cleanup, waitFor } from "@testing-library/react";
 import { act } from "react";
-import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "bun:test";
 import { ApiError } from "@/lib/api";
 import * as api from "@/models/monitoringApi";
 import { patchProject } from "@/models/workbenchApi";

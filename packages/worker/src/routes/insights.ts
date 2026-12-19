@@ -125,12 +125,14 @@ function mapMember(row: MemberRow): MemberContribution {
 
 function followedMembers(db: D1Database, filters: ContributionFilters) {
 	return db
-		.prepare(`WITH members AS (
+		.prepare(
+			`WITH members AS (
 		SELECT id AS memberId, 'member:' || id AS key, name, avatar_url AS avatarUrl FROM developers
 		WHERE source = ?1 AND archived_at IS NULL
 		AND NOT EXISTS (SELECT 1 FROM contributor_blocks b WHERE b.source = ?1 AND b.contributor_key = 'member:' || developers.id)
 	) SELECT *, ${TEAM_IDS_SQL} FROM members
-	WHERE (?2 = '[]' OR key IN (SELECT value FROM json_each(?2))) AND ${membershipScope("memberId", "?3", "?4")}`)
+	WHERE (?2 = '[]' OR key IN (SELECT value FROM json_each(?2))) AND ${membershipScope("memberId", "?3", "?4")}`,
+		)
 		.bind(
 			filters.source,
 			JSON.stringify(filters.contributorKeys),
@@ -294,13 +296,10 @@ export async function insightsRoute(c: Context<AppEnv>) {
 	// Reserve an increasing generation without changing the last good snapshot.
 	// Timestamp ties and clock skew cannot give two refreshes the same generation.
 	const reservation = await c.env.DB.batch([
-		c.env.DB.prepare(`INSERT INTO pr_stat_snapshots (source, module, filter_key, requested_at, snapshot) VALUES (?, ?, ?, ?, 'null')
-			ON CONFLICT (source, module, filter_key) DO UPDATE SET requested_at = MAX(pr_stat_snapshots.requested_at + 1, excluded.requested_at)`).bind(
-			filters.source,
-			module.data,
-			key,
-			requestedAt,
-		),
+		c.env.DB.prepare(
+			`INSERT INTO pr_stat_snapshots (source, module, filter_key, requested_at, snapshot) VALUES (?, ?, ?, ?, 'null')
+			ON CONFLICT (source, module, filter_key) DO UPDATE SET requested_at = MAX(pr_stat_snapshots.requested_at + 1, excluded.requested_at)`,
+		).bind(filters.source, module.data, key, requestedAt),
 		c.env.DB.prepare(
 			"SELECT requested_at FROM pr_stat_snapshots WHERE source = ? AND module = ? AND filter_key = ?",
 		).bind(filters.source, module.data, key),

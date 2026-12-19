@@ -128,7 +128,7 @@ export interface GraphQLPullRequestNode {
 	headRefName: string;
 	baseRefName: string;
 	url: string;
-	labels: { nodes: Array<{ name: string }> };
+	labels: { nodes: { name: string }[] };
 	reviewDecision: string | null;
 	additions: number;
 	deletions: number;
@@ -146,7 +146,7 @@ export interface GraphQLPrsResponse {
 			};
 		};
 	};
-	errors?: Array<{ message: string }>;
+	errors?: { message: string }[];
 }
 
 // ---------------------------------------------------------------------------
@@ -183,10 +183,10 @@ export interface GraphQLSearchResponse {
 		search: {
 			issueCount: number;
 			pageInfo: { hasNextPage: boolean; endCursor: string | null };
-			nodes: Array<GraphQLPullRequestNode & { __typename: string }>;
+			nodes: (GraphQLPullRequestNode & { __typename: string })[];
 		};
 	};
-	errors?: Array<{ message: string }>;
+	errors?: { message: string }[];
 }
 
 export interface FetchPullRequestFilesResult {
@@ -200,7 +200,7 @@ export interface GraphQLPullRequestDetailResponse {
 			pullRequest: GraphQLPullRequestDetailNode;
 		};
 	};
-	errors?: Array<{ message: string }>;
+	errors?: { message: string }[];
 }
 
 /** Shared page info shape for nested connections. */
@@ -210,8 +210,10 @@ export interface GraphQLPageInfo {
 }
 
 /** Extended GraphQL PR node with detail fields. */
-export interface GraphQLPullRequestDetailNode
-	extends Omit<GraphQLPullRequestNode, "commits"> {
+export interface GraphQLPullRequestDetailNode extends Omit<
+	GraphQLPullRequestNode,
+	"commits"
+> {
 	body: string;
 	mergeable: "MERGEABLE" | "CONFLICTING" | "UNKNOWN";
 	mergeStateStatus:
@@ -230,22 +232,22 @@ export interface GraphQLPullRequestDetailNode
 	isCrossRepository: boolean;
 	participants: {
 		pageInfo: GraphQLPageInfo;
-		nodes: Array<{ login: string }>;
+		nodes: { login: string }[];
 	};
 	assignees: {
 		pageInfo: GraphQLPageInfo;
-		nodes: Array<{ login: string }>;
+		nodes: { login: string }[];
 	};
 	reviewRequests: {
 		pageInfo: GraphQLPageInfo;
-		nodes: Array<{
+		nodes: {
 			requestedReviewer: { login?: string; slug?: string } | null;
-		}>;
+		}[];
 	};
 	milestone: { title: string } | null;
 	reviews: {
 		pageInfo: GraphQLPageInfo;
-		nodes: Array<{
+		nodes: {
 			id: string;
 			author: { login: string } | null;
 			state: string;
@@ -253,7 +255,7 @@ export interface GraphQLPullRequestDetailNode
 			submittedAt: string | null;
 			comments: {
 				pageInfo: GraphQLPageInfo;
-				nodes: Array<{
+				nodes: {
 					author: { login: string } | null;
 					path: string;
 					line: number | null;
@@ -262,23 +264,23 @@ export interface GraphQLPullRequestDetailNode
 					body: string;
 					createdAt: string;
 					updatedAt: string;
-				}>;
+				}[];
 			};
-		}>;
+		}[];
 	};
 	comments: {
 		pageInfo: GraphQLPageInfo;
-		nodes: Array<{
+		nodes: {
 			author: { login: string } | null;
 			body: string;
 			createdAt: string;
 			updatedAt: string;
-		}>;
+		}[];
 	};
 	commits: {
 		totalCount: number;
 		pageInfo: GraphQLPageInfo;
-		nodes: Array<{
+		nodes: {
 			commit: {
 				abbreviatedOid: string;
 				oid: string;
@@ -288,26 +290,26 @@ export interface GraphQLPullRequestDetailNode
 				statusCheckRollup: {
 					state: string;
 					contexts: {
-						nodes: Array<{
+						nodes: {
 							__typename: string;
 							name?: string;
 							status?: string;
 							conclusion?: string | null;
 							detailsUrl?: string | null;
-						}>;
+						}[];
 					};
 				} | null;
 			};
-		}>;
+		}[];
 	};
 	files: {
 		pageInfo: GraphQLPageInfo;
-		nodes: Array<{
+		nodes: {
 			path: string;
 			additions: number;
 			deletions: number;
 			changeType: string;
-		}>;
+		}[];
 	} | null;
 }
 
@@ -323,7 +325,7 @@ export interface GraphQLNestedConnectionResponse<T> {
 			};
 		};
 	};
-	errors?: Array<{ message: string }>;
+	errors?: { message: string }[];
 }
 
 // ---------------------------------------------------------------------------
@@ -339,7 +341,7 @@ export interface GraphQLRepositoryResponse {
 	data: {
 		repository: GraphQLRepositoryNode;
 	};
-	errors?: Array<{ message: string }>;
+	errors?: { message: string }[];
 }
 
 export interface GraphQLRepositoryNode {
@@ -353,12 +355,12 @@ export interface GraphQLRepositoryNode {
 	isPrivate: boolean;
 	primaryLanguage: { name: string; color: string } | null;
 	languages: {
-		nodes: Array<{ name: string; color: string }>;
+		nodes: { name: string; color: string }[];
 	};
 	defaultBranchRef: { name: string } | null;
 	licenseInfo: { spdxId: string } | null;
 	repositoryTopics: {
-		nodes: Array<{ topic: { name: string } }>;
+		nodes: { topic: { name: string } }[];
 	};
 	pushedAt: string;
 	createdAt: string;

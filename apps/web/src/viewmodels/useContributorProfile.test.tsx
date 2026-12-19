@@ -1,8 +1,7 @@
-// @vitest-environment happy-dom
 import type { DataSource } from "@signoff/domain/insights";
 import { cleanup, renderHook, waitFor } from "@testing-library/react";
 import { act } from "react";
-import { afterEach, beforeEach, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, expect, it, vi } from "bun:test";
 import { apiFetch } from "@/lib/api";
 import { fetchDirectory } from "@/models/directoryApi";
 import { awaitReactAct } from "@/test/reactAct";

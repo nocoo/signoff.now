@@ -2,7 +2,7 @@ import type { ProjectWrite } from "@signoff/domain/workbench";
 import { renderHook, waitFor } from "@testing-library/react";
 import type { ReactNode } from "react";
 import { MemoryRouter, useLocation, useNavigate } from "react-router";
-import { expect, vi } from "vitest";
+import { expect, vi } from "bun:test";
 import type * as monitoringApi from "@/models/monitoringApi";
 import { queryFixture } from "@/test/monitoring-fixture";
 import { useWorkbenchViewModel } from "@/viewmodels/useWorkbenchViewModel";

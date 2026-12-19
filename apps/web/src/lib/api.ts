@@ -87,12 +87,12 @@ export async function apiFetch<T>(
 			typeof (data as { error: unknown }).error === "string"
 				? (data as { error: string }).error
 				: data &&
-						typeof data === "object" &&
-						"error" in data &&
-						data.error &&
-						typeof data.error === "object" &&
-						"message" in data.error &&
-						typeof data.error.message === "string"
+					  typeof data === "object" &&
+					  "error" in data &&
+					  data.error &&
+					  typeof data.error === "object" &&
+					  "message" in data.error &&
+					  typeof data.error.message === "string"
 					? data.error.message
 					: `HTTP ${res.status}`;
 		throw new ApiError(msg, res.status, data);

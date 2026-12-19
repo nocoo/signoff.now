@@ -111,6 +111,7 @@ export function useInsightsViewModel(
 		window.addEventListener(CONTRIBUTOR_CHANGED, changed);
 		return () => {
 			window.removeEventListener(CONTRIBUTOR_CHANGED, changed);
+			// eslint-disable-next-line react-hooks/exhaustive-deps -- monotonically incremented counter ref
 			++sequence.current;
 		};
 	}, [reloadDirectory, source]);

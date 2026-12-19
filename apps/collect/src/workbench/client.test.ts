@@ -288,12 +288,12 @@ describe("local collection API client", () => {
 		).toHaveLength(2);
 	});
 	test("sends only normalized snapshot data and lease to the loopback Worker", async () => {
-		const calls: Array<{
+		const calls: {
 			path: string;
 			method: string;
 			body: unknown;
 			headers: Headers;
-		}> = [];
+		}[] = [];
 		const api = createCollectionClient({
 			fetchImpl: async (url, init) => {
 				calls.push({
@@ -368,11 +368,11 @@ describe("local collection API client", () => {
 			{},
 			job,
 		];
-		const calls: Array<{
+		const calls: {
 			path: string;
 			method: string;
 			body: Record<string, unknown> | null;
-		}> = [];
+		}[] = [];
 		const api = createCollectionClient({
 			fetchImpl: async (url, init) => {
 				calls.push({

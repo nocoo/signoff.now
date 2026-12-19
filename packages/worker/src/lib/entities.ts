@@ -220,9 +220,7 @@ export { newId };
  * viewer of the page.
  */
 export type AvatarUrlResult =
-	| { absent: true }
-	| { value: string | null }
-	| { error: string };
+	{ absent: true } | { value: string | null } | { error: string };
 
 export const AVATAR_URL_MAX = 2048;
 
@@ -273,9 +271,7 @@ export function normalizeAvatarUrl(v: unknown): AvatarUrlResult {
  * both, so they are not folded together.
  */
 export type IdListResult =
-	| { absent: true }
-	| { value: string[] }
-	| { error: string };
+	{ absent: true } | { value: string[] } | { error: string };
 
 export const ID_LIST_MAX = 64;
 /** @deprecated use ID_LIST_MAX */

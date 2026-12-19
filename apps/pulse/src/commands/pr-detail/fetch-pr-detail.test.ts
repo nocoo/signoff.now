@@ -1,4 +1,4 @@
-import { describe, expect, test } from "vitest";
+import { describe, expect, test } from "bun:test";
 import { MockGitHubClient } from "../../api/mock-client.ts";
 import type { PullRequestDetail } from "../types.ts";
 import { fetchPrDetail } from "./fetch-pr-detail.ts";

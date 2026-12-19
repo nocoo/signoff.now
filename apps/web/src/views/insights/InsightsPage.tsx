@@ -205,8 +205,7 @@ function Author({
 	row,
 }: {
 	row:
-		| ContributorRepositoryContribution
-		| ContributionReport["members"][number];
+		ContributorRepositoryContribution | ContributionReport["members"][number];
 }) {
 	const source = useWorkbench().filter.source;
 	return (

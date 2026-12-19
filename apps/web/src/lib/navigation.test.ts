@@ -1,4 +1,4 @@
-import { describe, expect, test } from "vitest";
+import { describe, expect, test } from "bun:test";
 import { breadcrumbsFromPathname, NAV_GROUPS } from "./navigation";
 
 describe("navigation", () => {

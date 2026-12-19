@@ -11,7 +11,8 @@ export async function queryCollectorGroups(
 ) {
 	const rows = (
 		await db
-			.prepare(`WITH discovery_scopes AS (
+			.prepare(
+				`WITH discovery_scopes AS (
 		 SELECT p.id project_id,p.name project_name,p.source,p.revision,p.enabled,p.created_at,r.repository_id,r.name repository_name,
 		 CASE WHEN r.repository_id IS NULL THEN '[]' ELSE json_array(lower(r.repository_id)) END scope_key
 		 FROM projects p LEFT JOIN workbench_repositories r ON r.project_id=p.id WHERE p.source=? AND p.provider='ado'
@@ -39,7 +40,8 @@ export async function queryCollectorGroups(
    FROM discovery_groups g
  ) SELECT j.*,g.project_name,g.ref_json,g.active,g.created_at,g.cooldown,g.last_completed,g.job_id,g.id group_id,g.kind group_kind,g.project_id group_project_id,
  g.repository_id,g.repository_name,g.depth group_depth
- FROM groups g LEFT JOIN collection_jobs j ON j.id=g.job_id WHERE g.id>? ORDER BY g.id LIMIT 51`)
+ FROM groups g LEFT JOIN collection_jobs j ON j.id=g.job_id WHERE g.id>? ORDER BY g.id LIMIT 51`,
+			)
 			.bind(source, source, source, cursor ?? "")
 			.all<
 				JobRow & {

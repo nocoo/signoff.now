@@ -32,6 +32,7 @@ export function useMachinePullPicker(
 		let items: MachinePullOption[] = [];
 		let cursor: string | null = null;
 		let controller: AbortController | null = null;
+		// eslint-disable-next-line prefer-const -- referenced by run closure before assignment
 		let timer: ReturnType<typeof setTimeout>;
 		const run = async (reset: boolean) => {
 			if (
@@ -93,6 +94,7 @@ export function useMachinePullPicker(
 			clearTimeout(timer);
 			controller?.abort();
 		};
+		// eslint-disable-next-line react-hooks/exhaustive-deps -- serialized into key
 	}, [key]);
 	const current = state?.key === key ? state : null;
 	return {

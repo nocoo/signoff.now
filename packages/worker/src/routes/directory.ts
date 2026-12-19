@@ -236,9 +236,11 @@ function replaceLinks(
 			)
 			.bind(ownerId, source),
 		db
-			.prepare(`INSERT INTO ${link.table} (${link.ownerColumn}, ${link.targetColumn})
+			.prepare(
+				`INSERT INTO ${link.table} (${link.ownerColumn}, ${link.targetColumn})
 			SELECT ?1, t.id FROM json_each(?3) j JOIN ${link.targetTable} t ON t.id = j.value
-			WHERE t.source = ?2 AND t.archived_at IS NULL AND ${guard}`)
+			WHERE t.source = ?2 AND t.archived_at IS NULL AND ${guard}`,
+			)
 			.bind(ownerId, source, JSON.stringify(targetIds)),
 	];
 }
@@ -291,8 +293,10 @@ function assertRevision(db: D1Database, source: DataSource, revision: number) {
 	// A zero-row UPDATE would not roll back the rest of a D1 batch. A stale
 	// revision deliberately violates NOT NULL, aborting every write atomically.
 	return db
-		.prepare(`UPDATE directory_revisions
-		SET revision = CASE WHEN revision = ? THEN revision ELSE NULL END WHERE source = ?`)
+		.prepare(
+			`UPDATE directory_revisions
+		SET revision = CASE WHEN revision = ? THEN revision ELSE NULL END WHERE source = ?`,
+		)
 		.bind(revision, source);
 }
 
@@ -463,10 +467,12 @@ export async function directorySaveRoute(c: Context<AppEnv>) {
 		);
 		statements.push(
 			db
-				.prepare(`INSERT INTO developer_identities (source, identity_key, provider, organization, actor_id, developer_id, name, handle, avatar_url, last_seen_at)
+				.prepare(
+					`INSERT INTO developer_identities (source, identity_key, provider, organization, actor_id, developer_id, name, handle, avatar_url, last_seen_at)
 			SELECT ?2, json_extract(value, '$.key'), json_extract(value, '$.provider'), json_extract(value, '$.organization'), json_extract(value, '$.actorId'), ?1,
 			json_extract(value, '$.name'), json_extract(value, '$.handle'), json_extract(value, '$.avatarUrl'), json_extract(value, '$.lastSeenAt')
-			FROM json_each(?3) WHERE ${guard}`)
+			FROM json_each(?3) WHERE ${guard}`,
+				)
 				.bind(id, source.data, JSON.stringify(accounts)),
 		);
 	} else if ("memberIds" in draft) {
@@ -523,11 +529,10 @@ export async function directoryArchiveRoute(c: Context<AppEnv>) {
 	try {
 		const statements = [
 			assertRevision(c.env.DB, source.data, revision),
-			c.env.DB.prepare(`UPDATE ${table} SET archived_at = ${archived ? "unixepoch()" : "NULL"}, updated_at = unixepoch()
-			WHERE id = ? AND source = ? AND archived_at IS ${archived ? "NULL" : "NOT NULL"}`).bind(
-				c.req.param("id") ?? "",
-				source.data,
-			),
+			c.env.DB.prepare(
+				`UPDATE ${table} SET archived_at = ${archived ? "unixepoch()" : "NULL"}, updated_at = unixepoch()
+			WHERE id = ? AND source = ? AND archived_at IS ${archived ? "NULL" : "NOT NULL"}`,
+			).bind(c.req.param("id") ?? "", source.data),
 		];
 		if (source.data === "cli" && table !== "tags")
 			statements.push(

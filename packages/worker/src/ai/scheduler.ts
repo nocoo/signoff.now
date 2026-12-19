@@ -302,8 +302,7 @@ async function evaluateClaim(
 	let result: ReturnType<typeof jevResultSchema.parse> | null = null;
 	let failure: JevError | null = null;
 	let usage:
-		| { input_tokens: number | null; output_tokens: number | null }
-		| undefined;
+		{ input_tokens: number | null; output_tokens: number | null } | undefined;
 	let sent = false;
 	try {
 		const target = await resolveJevTarget(

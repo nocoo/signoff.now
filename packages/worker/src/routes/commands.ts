@@ -115,13 +115,11 @@ commandRoutes.post("/observations", async (c) => {
 				observation: publicObservation(result.observation),
 			});
 		} catch (error) {
-			if (
-				!(
-					error instanceof MonitoringError ||
-					error instanceof TypeError ||
-					error instanceof z.ZodError
-				)
-			)
+			if (!(
+				error instanceof MonitoringError ||
+				error instanceof TypeError ||
+				error instanceof z.ZodError
+			))
 				throw error;
 			results.push({
 				status: "rejected",

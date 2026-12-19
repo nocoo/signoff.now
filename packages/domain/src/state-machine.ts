@@ -51,7 +51,7 @@ export function interpretPull(pr: PullRequest): PullRequest {
 		const state = expired
 			? "failed"
 			: policy.id.startsWith("status-") &&
-					evidence.status?.toLowerCase() === "pending"
+				  evidence.status?.toLowerCase() === "pending"
 				? "running"
 				: providerCheckState(evidence.status);
 		return {

@@ -1,4 +1,4 @@
-import { describe, expect, test } from "vitest";
+import { describe, expect, test } from "bun:test";
 import type { PullRequestDetail, PullRequestDetailReport } from "../types.ts";
 import { formatPrDetailReport } from "./format-pr-detail.ts";
 

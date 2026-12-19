@@ -146,8 +146,10 @@ describe("v1 cache queries", () => {
 			kind = "details",
 		) =>
 			sqlite.raw
-				.query(`INSERT INTO collection_jobs(id,project_id,revision,source,state,requested_at,updated_at,completed_at,kind,summary_only,observation_id,observation_generation,message)
-			VALUES(?,?,1,?,?,?,?,?,?,?,?,1,?)`)
+				.query(
+					`INSERT INTO collection_jobs(id,project_id,revision,source,state,requested_at,updated_at,completed_at,kind,summary_only,observation_id,observation_generation,message)
+			VALUES(?,?,1,?,?,?,?,?,?,?,?,1,?)`,
+				)
 				.run(
 					id,
 					project.id,

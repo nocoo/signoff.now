@@ -104,7 +104,6 @@ export function digestsDiffer(stored: string, incoming: string): boolean {
 }
 
 /** Multi-phase ingest: intentionally branched; covered by unit + E2E tests. */
-// biome-ignore lint/complexity/noExcessiveCognitiveComplexity: 06 multi-phase state machine
 export async function processIngestChunk(
 	db: D1Database,
 	body: IngestBody,
@@ -210,13 +209,13 @@ export async function processIngestChunk(
 	}
 
 	// --- Phase 0: validate + compute external refs / day keys (batched reads) ---
-	const prepared: Array<{
+	const prepared: {
 		activity: Activity;
 		externalRef: string;
 		dayKey: string;
 		metaJson: string | null;
 		sourceIdsJson: string;
-	}> = [];
+	}[] = [];
 
 	for (const a of body.activities) {
 		let externalRef: string;

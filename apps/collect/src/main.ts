@@ -161,9 +161,8 @@ async function main(): Promise<void> {
 		.action(async (file: string, o: { manifest: string }) => {
 			const env = loadEnv();
 			const fs = createBunFs();
-			const { ingestNormalized } = await import(
-				"./commands/ingest-normalized.ts"
-			);
+			const { ingestNormalized } =
+				await import("./commands/ingest-normalized.ts");
 			const { createRawWriter } = await import("./ado/storage.ts");
 			const writer = createRawWriter(fs, env.dataDir);
 			const bootstrap = await createPipelineClient({

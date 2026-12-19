@@ -737,6 +737,7 @@ export function useWorkbenchViewModel() {
 			detail.reload(),
 			pending.reload(),
 		]);
+		// eslint-disable-next-line react-hooks/exhaustive-deps -- depends on stable .reload callbacks
 	}, [
 		catalog.reload,
 		repositoryResolution.reload,

@@ -1,6 +1,5 @@
-// @vitest-environment happy-dom
 import { cleanup, render, screen, waitFor } from "@testing-library/react";
-import { afterEach, expect, it, vi } from "vitest";
+import { afterEach, expect, it, vi } from "bun:test";
 import { usePullTableLayout } from "./usePullTableLayout";
 
 afterEach(() => {

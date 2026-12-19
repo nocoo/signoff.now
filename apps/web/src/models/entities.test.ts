@@ -1,4 +1,4 @@
-import { describe, expect, test } from "vitest";
+import { describe, expect, test } from "bun:test";
 import {
 	type Developer,
 	EMPTY_DEVELOPER_FILTER,

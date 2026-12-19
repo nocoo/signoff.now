@@ -10,7 +10,11 @@
 
 	body {
 		@apply bg-basalt-background text-basalt-foreground antialiased;
-		font-family: "Inter", system-ui, -apple-system, sans-serif;
+		font-family:
+			"Inter",
+			system-ui,
+			-apple-system,
+			sans-serif;
 	}
 }
 

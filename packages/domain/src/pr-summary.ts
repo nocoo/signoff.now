@@ -226,20 +226,18 @@ export function summarizePull(item: PullQueryItem): PrSummary {
 }
 
 export function summarizeInspection(item: Inspection): PrSummary {
-	const policies = item.checks.items.map(
-		(p): PolicyFact => ({
-			name: p.name,
-			kind: p.kind,
-			code: p.code ?? POLICY_CODES[p.name] ?? null,
-			state: p.state,
-			required: p.required,
-			enabled: p.enabled,
-			applicable: p.applicable,
-			expired: p.isExpired,
-			minimumApprovals: p.reviewRule?.minimumApproverCount ?? null,
-			authorVoteCounts: p.reviewRule?.creatorVoteCounts ?? null,
-		}),
-	);
+	const policies = item.checks.items.map((p): PolicyFact => ({
+		name: p.name,
+		kind: p.kind,
+		code: p.code ?? POLICY_CODES[p.name] ?? null,
+		state: p.state,
+		required: p.required,
+		enabled: p.enabled,
+		applicable: p.applicable,
+		expired: p.isExpired,
+		minimumApprovals: p.reviewRule?.minimumApproverCount ?? null,
+		authorVoteCounts: p.reviewRule?.creatorVoteCounts ?? null,
+	}));
 	const thresholds = policies
 		.filter(
 			(p) => isApplicable(p) && isReview(p) && p.minimumApprovals !== null,

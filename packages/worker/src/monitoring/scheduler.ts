@@ -29,15 +29,19 @@ export async function pruneCollectionHistory(
 	const cutoff = timestamp - 12 * 60 * 60;
 	await db.batch([
 		db
-			.prepare(`DELETE FROM collection_jobs WHERE id IN (
+			.prepare(
+				`DELETE FROM collection_jobs WHERE id IN (
       SELECT id FROM collection_jobs WHERE state IN ('complete','partial','failed','canceled')
       AND COALESCE(completed_at,updated_at)<? ORDER BY COALESCE(completed_at,updated_at) LIMIT 100
-    )`)
+    )`,
+			)
 			.bind(cutoff),
 		db
-			.prepare(`DELETE FROM scan_runs WHERE id IN (
+			.prepare(
+				`DELETE FROM scan_runs WHERE id IN (
       SELECT id FROM scan_runs WHERE completed_at<? ORDER BY completed_at LIMIT 100
-    )`)
+    )`,
+			)
 			.bind(cutoff),
 	]);
 }
@@ -81,12 +85,15 @@ export async function scheduleObservations(
 ) {
 	await db.batch([
 		db
-			.prepare(`UPDATE collection_jobs SET state='canceled',cancel_reason='scope_changed',updated_at=?,completed_at=?,lease_token=NULL,lease_expires_at=NULL
+			.prepare(
+				`UPDATE collection_jobs SET state='canceled',cancel_reason='scope_changed',updated_at=?,completed_at=?,lease_token=NULL,lease_expires_at=NULL
       WHERE state IN (${ACTIVE_JOBS}) AND (kind='full' OR NOT EXISTS (SELECT 1 FROM projects p WHERE p.id=collection_jobs.project_id AND p.revision=collection_jobs.revision AND p.source=collection_jobs.source)
-      OR (kind='details' AND NOT EXISTS (SELECT 1 FROM pr_observations o WHERE o.id=collection_jobs.observation_id AND o.generation=collection_jobs.observation_generation AND o.active=1)))`)
+      OR (kind='details' AND NOT EXISTS (SELECT 1 FROM pr_observations o WHERE o.id=collection_jobs.observation_id AND o.generation=collection_jobs.observation_generation AND o.active=1)))`,
+			)
 			.bind(timestamp, timestamp),
 		db
-			.prepare(`INSERT INTO collection_jobs(id,project_id,revision,source,project_json,state,requested_at,updated_at,not_before,kind,pull_ids_json,scope_json,observation_id,observation_generation,message)
+			.prepare(
+				`INSERT INTO collection_jobs(id,project_id,revision,source,project_json,state,requested_at,updated_at,not_before,kind,pull_ids_json,scope_json,observation_id,observation_generation,message)
       SELECT lower(hex(randomblob(16))),p.id,p.revision,p.source,json_object('id',p.id,'provider',p.provider,'organization',p.organization,'projectKey',p.project_key,'name',p.name),
       'queued',?,?,?,'details',json_array(COALESCE(o.pull_id,p.provider||':'||p.id||':'||json_extract(o.ref_json,'$.repository.id')||':'||json_extract(o.ref_json,'$.number'))),
       json_array(json_extract(o.ref_json,'$.repository.id')),o.id,o.generation,'Waiting to refresh watched PR'
@@ -95,7 +102,8 @@ export async function scheduleObservations(
       WHERE o.active=1 AND (? IS NULL OR o.source=?) AND (? IS NULL OR p.data_owner=?)
       AND NOT EXISTS (SELECT 1 FROM collection_jobs j WHERE j.observation_id=o.id AND j.observation_generation=o.generation AND j.summary_only=0
         AND (j.state IN (${ACTIVE_JOBS}) OR j.completed_at> ?-settings.cooldown_seconds))
-      ORDER BY o.added_at,o.id`)
+      ORDER BY o.added_at,o.id`,
+			)
 			.bind(
 				timestamp,
 				timestamp,
@@ -129,7 +137,8 @@ export async function claimJob(
 			)
 			.bind(timestamp),
 		db
-			.prepare(`UPDATE collection_jobs SET state='running',lease_token=?,lease_expires_at=?,started_at=COALESCE(started_at,?),updated_at=?,attempts=attempts+1,
+			.prepare(
+				`UPDATE collection_jobs SET state='running',lease_token=?,lease_expires_at=?,started_at=COALESCE(started_at,?),updated_at=?,attempts=attempts+1,
       completed_pulls=0,total_pulls=NULL,message='Starting collection',phase='starting',lease_connector_id=? WHERE id=(
       SELECT j.id FROM collection_jobs j JOIN projects p ON p.id=j.project_id AND p.revision=j.revision AND p.source=j.source
       WHERE j.state IN ('queued','auth_required') AND j.not_before<=? AND j.kind<>'full'
@@ -142,7 +151,8 @@ export async function claimJob(
         AND (j.kind='list' OR EXISTS (SELECT 1 FROM pr_observations o WHERE o.id=j.observation_id AND o.generation=j.observation_generation AND o.active=1))
         AND (SELECT COUNT(*) FROM collection_jobs busy WHERE busy.project_id=j.project_id AND busy.kind=j.kind AND busy.state='running')<CASE WHEN j.kind='list' THEN 1 ELSE ${LANE_CONCURRENCY} END
         AND NOT EXISTS (SELECT 1 FROM collection_jobs auth WHERE auth.project_id=j.project_id AND auth.state='auth_required' AND auth.not_before>?)
-      ORDER BY j.requested_at,j.rowid LIMIT 1)`)
+      ORDER BY j.requested_at,j.rowid LIMIT 1)`,
+			)
 			.bind(
 				token,
 				timestamp + LEASE_SECONDS,
@@ -174,21 +184,25 @@ export async function claimJob(
 			)
 			.bind(token),
 		db
-			.prepare(`INSERT INTO collection_claim_bindings(job_id,pull_id,snapshot_version,observation_id,generation,observation_active)
+			.prepare(
+				`INSERT INTO collection_claim_bindings(job_id,pull_id,snapshot_version,observation_id,generation,observation_active)
       SELECT j.id,pr.id,pr.version,o.id,o.generation,COALESCE(o.active,1) FROM collection_jobs j JOIN pull_requests pr ON pr.project_id=j.project_id
       LEFT JOIN pr_observations o ON j.import_number IS NULL AND o.project_id=j.project_id AND (o.active=1 OR (j.kind='list' AND o.stop_reason IN ('completed','abandoned'))) AND lower(json_extract(o.ref_json,'$.repository.id'))=lower(pr.repository_id) AND json_extract(o.ref_json,'$.number')=CAST(pr.external_id AS INTEGER)
       WHERE j.lease_token=? AND (j.kind='list' OR pr.id IN (SELECT value FROM json_each(j.pull_ids_json)))
       AND (j.kind<>'list' OR (j.catalogue_only=0 AND (j.import_number IS NOT NULL OR json_extract(pr.snapshot,'$.createdAt')>=?-${DISCOVERY_HISTORY_DAYS * 86400})))
       AND (j.import_number IS NULL OR pr.external_id=CAST(j.import_number AS TEXT))
-      AND (json_array_length(j.scope_json)=0 OR EXISTS (SELECT 1 FROM json_each(j.scope_json) s WHERE lower(s.value) IN (lower(pr.repository_id),lower(json_extract(pr.snapshot,'$.repository.name')))))`)
+      AND (json_array_length(j.scope_json)=0 OR EXISTS (SELECT 1 FROM json_each(j.scope_json) s WHERE lower(s.value) IN (lower(pr.repository_id),lower(json_extract(pr.snapshot,'$.repository.name')))))`,
+			)
 			.bind(token, timestamp),
 		db
-			.prepare(`INSERT INTO collection_claim_bindings(job_id,pull_id,snapshot_version,observation_id,generation)
+			.prepare(
+				`INSERT INTO collection_claim_bindings(job_id,pull_id,snapshot_version,observation_id,generation)
       SELECT j.id,COALESCE(o.pull_id,json_extract(o.ref_json,'$.provider')||':'||o.project_id||':'||json_extract(o.ref_json,'$.repository.id')||':'||json_extract(o.ref_json,'$.number')),0,o.id,o.generation
       FROM collection_jobs j JOIN pr_observations o ON o.project_id=j.project_id AND o.active=1
       WHERE j.lease_token=? AND j.import_number IS NULL AND j.catalogue_only=0 AND (j.kind='list' OR (o.id=j.observation_id AND o.generation=j.observation_generation))
       AND (json_array_length(j.scope_json)=0 OR EXISTS (SELECT 1 FROM json_each(j.scope_json) s WHERE lower(s.value) IN (lower(json_extract(o.ref_json,'$.repository.id')),lower(json_extract(o.ref_json,'$.repository.name')))))
-      ON CONFLICT(job_id,pull_id) DO NOTHING`)
+      ON CONFLICT(job_id,pull_id) DO NOTHING`,
+			)
 			.bind(token),
 		db.prepare("SELECT * FROM collection_jobs WHERE lease_token=?").bind(token),
 		db
@@ -268,8 +282,10 @@ export async function renewJob(
 	},
 ) {
 	const result = await db
-		.prepare(`UPDATE collection_jobs SET lease_expires_at=?,updated_at=?,completed_pulls=COALESCE(?,completed_pulls),
-    total_pulls=CASE WHEN ?=1 THEN ? ELSE total_pulls END,message=COALESCE(?,message),phase=COALESCE(?,phase) WHERE id=? AND ${RUNNING_JOB}`)
+		.prepare(
+			`UPDATE collection_jobs SET lease_expires_at=?,updated_at=?,completed_pulls=COALESCE(?,completed_pulls),
+    total_pulls=CASE WHEN ?=1 THEN ? ELSE total_pulls END,message=COALESCE(?,message),phase=COALESCE(?,phase) WHERE id=? AND ${RUNNING_JOB}`,
+		)
 		.bind(
 			timestamp + LEASE_SECONDS,
 			timestamp,

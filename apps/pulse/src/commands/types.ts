@@ -10,17 +10,11 @@ export type PullRequestStateFilter = "open" | "closed" | "merged" | "all";
 
 /** Review decision, matching GraphQL `PullRequestReviewDecision` enum. */
 export type PullRequestReviewDecision =
-	| "APPROVED"
-	| "CHANGES_REQUESTED"
-	| "REVIEW_REQUIRED";
+	"APPROVED" | "CHANGES_REQUESTED" | "REVIEW_REQUIRED";
 
 /** Review state, matching GraphQL `PullRequestReviewState` enum. */
 export type PullRequestReviewState =
-	| "APPROVED"
-	| "CHANGES_REQUESTED"
-	| "COMMENTED"
-	| "DISMISSED"
-	| "PENDING";
+	"APPROVED" | "CHANGES_REQUESTED" | "COMMENTED" | "DISMISSED" | "PENDING";
 
 /** Mergeable state, matching GraphQL `MergeableState` enum. */
 export type MergeableState = "MERGEABLE" | "CONFLICTING" | "UNKNOWN";
@@ -38,20 +32,11 @@ export type MergeStateStatus =
 
 /** Combined status state, matching GraphQL `StatusState` enum. */
 export type StatusState =
-	| "SUCCESS"
-	| "FAILURE"
-	| "PENDING"
-	| "ERROR"
-	| "EXPECTED";
+	"SUCCESS" | "FAILURE" | "PENDING" | "ERROR" | "EXPECTED";
 
 /** Check execution status, matching GraphQL `CheckStatusState` enum. */
 export type CheckStatusState =
-	| "QUEUED"
-	| "IN_PROGRESS"
-	| "COMPLETED"
-	| "WAITING"
-	| "PENDING"
-	| "REQUESTED";
+	"QUEUED" | "IN_PROGRESS" | "COMPLETED" | "WAITING" | "PENDING" | "REQUESTED";
 
 /** Check conclusion, matching GraphQL `CheckConclusionState` enum. */
 export type CheckConclusionState =
@@ -67,12 +52,7 @@ export type CheckConclusionState =
 
 /** File change type, matching GraphQL `PatchStatus` enum. */
 export type PatchStatus =
-	| "ADDED"
-	| "MODIFIED"
-	| "DELETED"
-	| "RENAMED"
-	| "COPIED"
-	| "CHANGED";
+	"ADDED" | "MODIFIED" | "DELETED" | "RENAMED" | "COPIED" | "CHANGED";
 
 // ---------------------------------------------------------------------------
 // Shared sub-structures
@@ -284,8 +264,7 @@ export interface PullRequestChangedFile {
 // ---------------------------------------------------------------------------
 
 /** A changed file with optional patch content (REST-only field). */
-export interface PullRequestChangedFileWithPatch
-	extends PullRequestChangedFile {
+export interface PullRequestChangedFileWithPatch extends PullRequestChangedFile {
 	/** Unified diff patch for this file (null for binary or too-large files). */
 	patch: string | null;
 }
@@ -335,7 +314,7 @@ export interface RepositoryInfo {
 	isArchived: boolean;
 	isPrivate: boolean;
 	primaryLanguage: { name: string; color: string } | null;
-	languages: Array<{ name: string; color: string }>;
+	languages: { name: string; color: string }[];
 	defaultBranchRef: string | null;
 	licenseInfo: string | null;
 	topics: string[];

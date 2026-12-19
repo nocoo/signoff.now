@@ -135,8 +135,7 @@ export async function workbenchRoute(c: Context<AppEnv>) {
 	const scans = (results[2]?.results ?? []) as ScanRow[];
 	const heartbeat = (
 		results[3]?.results as
-			| { last_seen_at: number; state: string; message: string }[]
-			| undefined
+			{ last_seen_at: number; state: string; message: string }[] | undefined
 	)?.[0];
 	const jobs = (results[4]?.results ?? []) as JobRow[];
 	return c.json({
@@ -203,8 +202,10 @@ export async function projectsCreateRoute(c: Context<AppEnv>) {
 		repositories: parsed.data.repositories ?? [],
 	};
 	try {
-		await c.env.DB.prepare(`INSERT INTO projects (id, provider, name, organization, project_key, repositories_json, description, owner, enabled, source, revision, created_at, updated_at)
-			VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 1, ?, ?)`)
+		await c.env.DB.prepare(
+			`INSERT INTO projects (id, provider, name, organization, project_key, repositories_json, description, owner, enabled, source, revision, created_at, updated_at)
+			VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 1, ?, ?)`,
+		)
 			.bind(
 				project.id,
 				project.provider,

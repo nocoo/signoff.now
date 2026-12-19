@@ -266,8 +266,7 @@ export async function removeWatches(
 export async function discover(
 	source: PullFilter["source"],
 	target: (
-		| { projectId: string; repositoryIds?: string[] }
-		| { repositoryUrl: string }
+		{ projectId: string; repositoryIds?: string[] } | { repositoryUrl: string }
 	) & { depth?: "smart" | "deep" },
 ) {
 	return commandReceiptSchema.parse(

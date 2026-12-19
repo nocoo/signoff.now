@@ -1,4 +1,4 @@
-import { beforeEach, expect, test, vi } from "vitest";
+import { beforeEach, expect, test, vi } from "bun:test";
 import { ApiError, apiFetch } from "@/lib/api";
 import {
 	changeMembers,
@@ -109,9 +109,10 @@ test("loads every cursor in a coherent collection snapshot and bounds snapshot r
 		...first,
 		page: { limit: 200, total: 2, nextCursor: "next/1" },
 	};
-	vi.mocked(apiFetch).mockImplementation(async (url) =>
-		structuredClone(url.includes("cursor=") ? first : page),
-	);
+	vi.mocked(apiFetch).mockImplementation((async (url: string) =>
+		structuredClone(
+			url.includes("cursor=") ? first : page,
+		)) as typeof apiFetch);
 	expect(
 		(await loadCollectionPulls("collectionId=c1&page=1&limit=20", signal)).data,
 	).toHaveLength(2);
@@ -137,7 +138,7 @@ test("loads every cursor in a coherent collection snapshot and bounds snapshot r
 	expect(apiFetch).toHaveBeenCalledTimes(3);
 	vi.mocked(apiFetch)
 		.mockReset()
-		.mockImplementation(async () => structuredClone(page));
+		.mockImplementation((async () => structuredClone(page)) as typeof apiFetch);
 	await expect(loadCollectionPulls("collectionId=c1", signal)).rejects.toThrow(
 		"repeated cursor",
 	);

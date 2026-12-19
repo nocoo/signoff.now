@@ -1,10 +1,6 @@
 /** @signoff/domain — DTO / constants / zod / path helpers / domain functions. */
 
-export {
-	type Activity,
-	activitySchema,
-	META_MAX_BYTES,
-} from "./activity.js";
+export { type Activity, activitySchema, META_MAX_BYTES } from "./activity.js";
 export {
 	ACTIVITY_TYPES,
 	type ActivityType,
@@ -54,12 +50,7 @@ export {
 	type Scope,
 	scopeSchema,
 } from "./manifest.js";
-export {
-	cachePath,
-	DATA_ROOTS,
-	normalizedPath,
-	rawPath,
-} from "./paths.js";
+export { cachePath, DATA_ROOTS, normalizedPath, rawPath } from "./paths.js";
 export {
 	type PrSummary,
 	summarizeInspection,
@@ -84,10 +75,7 @@ export {
 	rawWiUpdateSchema,
 	rawWorkItemSchema,
 } from "./raw.js";
-export {
-	type ActivityWithDayKey,
-	aggregateScores,
-} from "./score.js";
+export { type ActivityWithDayKey, aggregateScores } from "./score.js";
 export {
 	type PrTransformInput,
 	resolveIdentity,

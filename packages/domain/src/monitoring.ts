@@ -91,8 +91,8 @@ export function isWatched(
 ): boolean {
 	return Boolean(
 		observation?.active ||
-			observation?.stopReason === "completed" ||
-			observation?.stopReason === "abandoned",
+		observation?.stopReason === "completed" ||
+		observation?.stopReason === "abandoned",
 	);
 }
 
@@ -311,10 +311,10 @@ export function mergeCollectedPull(
 	const compatible = (a: PullRequest, b: PullRequest) =>
 		Boolean(
 			a.headSha &&
-				a.headSha === b.headSha &&
-				a.targetSha &&
-				a.targetSha === b.targetSha &&
-				a.targetBranch === b.targetBranch,
+			a.headSha === b.headSha &&
+			a.targetSha &&
+			a.targetSha === b.targetSha &&
+			a.targetBranch === b.targetBranch,
 		);
 	const newerSummary =
 		summaryTime(incoming) > summaryTime(cached) ||

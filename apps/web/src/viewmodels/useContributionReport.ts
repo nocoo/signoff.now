@@ -76,6 +76,7 @@ export function useContributionReport(
 		directoryVersion.current = { source, revision: directory?.revision };
 		if (previous.source === source && previous.revision !== directory?.revision)
 			void report.reload();
+		// eslint-disable-next-line react-hooks/exhaustive-deps -- depends on stable report.reload callback
 	}, [source, directory?.revision, report.reload]);
 	const jobs = useQueryBlock(
 		ids.length ? `insights-jobs:${source}:${JSON.stringify(ids)}` : null,
@@ -126,6 +127,7 @@ export function useContributionReport(
 				: previous.error,
 		}));
 		void report.reload();
+		// eslint-disable-next-line react-hooks/exhaustive-deps -- depends on stable report.reload callback
 	}, [jobs.data, ids, source, report.reload]);
 	const calculate = async () => {
 		if (

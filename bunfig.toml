@@ -1,2 +1,81 @@
 [install]
 linker = "isolated" # Prevent hoisting from resolving transitive deps that break native rebuilds.
+
+[fmt]
+useTabs = true
+printWidth = 80
+singleQuote = false
+semi = true
+sortImports = false
+ignorePatterns = [
+  "**/*.md",
+  "**/*.toml",
+  "**/*.yml",
+  "**/*.yaml",
+  "bun.lock",
+  ".github/workflows/**",
+  "**/*.template.js",
+  "**/*.template.sh",
+  "apps/web/public/learn/*.html",
+]
+
+[lint]
+maxWarnings = 0
+ignorePatterns = [
+  "**/*.md",
+  "**/*.toml",
+  "**/*.yml",
+  "**/*.yaml",
+  "bun.lock",
+  ".github/workflows/**",
+  "**/*.template.js",
+  "**/*.template.sh",
+  "apps/web/public/learn/*.html",
+  "coverage/**",
+  "dist/**",
+  ".cloudflare/**",
+  "test-results/**",
+]
+
+[lint.rules]
+"bun:test/no-focused-tests" = "error"
+"bun:test/no-disabled-tests" = "error"
+"bun:test/no-conditional-expect" = "error"
+"eslint/no-console" = "error"
+"eslint/no-empty" = "error"
+"eslint/no-empty-function" = "error"
+"eslint/no-eq-null" = "error"
+"eslint/no-shadow" = "error"
+"eslint/no-div-regex" = "error"
+"eslint/max-classes-per-file" = "error"
+"import/no-commonjs" = "error"
+"import/no-namespace" = "off"
+"react/no-array-index-key" = "error"
+"react/jsx-no-leaked-render" = "error"
+"typescript/no-explicit-any" = "error"
+"typescript/no-non-null-assertion" = "error"
+"typescript/array-type" = "error"
+"typescript/prefer-for-of" = "error"
+"typescript/no-inferrable-types" = "error"
+"typescript/no-namespace" = "error"
+
+[[lint.overrides]]
+files = ["**/*.test.ts", "**/*.test.tsx", "**/*.spec.ts", "**/*.spec.tsx", "**/test-setup.ts"]
+rules = { "typescript/no-non-null-assertion" = "off", "eslint/no-empty-function" = "off", "bun:test/no-conditional-expect" = "off" }
+
+[[lint.overrides]]
+files = ["apps/gitinfo/**", "apps/pulse/**", "scripts/**"]
+rules = { "eslint/no-console" = "off" }
+
+[test]
+coverageSkipTestFiles = true
+coverageReporter = ["text", "lcov"]
+coverageDir = "./coverage"
+coveragePathIgnorePatterns = [
+  "**/node_modules/**",
+  "**/*.d.ts",
+  "**/*.test.ts",
+  "**/*.test.tsx",
+  "**/*.spec.ts",
+  "**/*.spec.tsx",
+]

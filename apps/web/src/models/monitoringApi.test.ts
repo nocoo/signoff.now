@@ -1,4 +1,4 @@
-import { afterEach, expect, test, vi } from "vitest";
+import { afterEach, expect, test, vi } from "bun:test";
 import { ApiError, apiFetch } from "@/lib/api";
 import {
 	fixtureJob,
@@ -236,10 +236,10 @@ test("catalog reads every page, retries from the start on revision changes and r
 	expect((await loadCatalog("cli", signal)).data).toHaveLength(1);
 	expect(vi.mocked(apiFetch).mock.calls[2]?.[0]).not.toContain("cursor");
 	let calls = 0;
-	vi.mocked(apiFetch).mockImplementation(async () => {
+	vi.mocked(apiFetch).mockImplementation((async () => {
 		if (++calls > 5) throw new Error("Pagination never stopped");
 		return first;
-	});
+	}) as typeof apiFetch);
 	await expect(loadCatalog("cli", signal)).rejects.toThrow(/cursor/i);
 });
 

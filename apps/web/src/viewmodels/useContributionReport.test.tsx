@@ -1,4 +1,3 @@
-// @vitest-environment happy-dom
 import {
 	type ContributionFilters,
 	type ContributionReport,
@@ -9,7 +8,7 @@ import {
 } from "@signoff/domain/insights";
 import { cleanup, renderHook } from "@testing-library/react";
 import { act } from "react";
-import { afterEach, beforeEach, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, expect, it, vi } from "bun:test";
 import { ApiError } from "@/lib/api";
 import { fetchContributionReport } from "@/models/contributionsApi";
 import { discover, loadCollectionJob } from "@/models/monitoringApi";
@@ -357,7 +356,7 @@ it.each([
 		expect(fetchContributionReport).not.toHaveBeenCalled();
 });
 
-it.each([
+it.each<{ scope: Record<string, string[]>; error: string }>([
 	{
 		scope: { repositoryKeys: ["removed"] },
 		error: "A selected repository is unavailable",

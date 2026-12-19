@@ -5,11 +5,11 @@
 import type { Context, Next } from "hono";
 import type { AppEnv } from "../types.js";
 
-const MACHINE_ROUTES: Array<{
+const MACHINE_ROUTES: {
 	method: string;
 	path: string;
 	prefix?: boolean;
-}> = [
+}[] = [
 	{ method: "GET", path: "/api/pipeline/bootstrap" },
 	{ method: "POST", path: "/api/pipeline/ingest" },
 	{ method: "POST", path: "/api/pipeline/recompute/complete" },

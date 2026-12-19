@@ -17,8 +17,7 @@ export async function readAiSchedule(db: D1Database, source: string) {
 			.bind(source),
 	]);
 	const settings = settingsResult?.results?.[0] as
-		| { cooldown_seconds: number; schedule_revision: number }
-		| undefined;
+		{ cooldown_seconds: number; schedule_revision: number } | undefined;
 	if (!settings) throw new Error("AI schedule is unavailable");
 	return aiScheduleSchema.parse({
 		revision: settings.schedule_revision,

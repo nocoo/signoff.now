@@ -176,7 +176,7 @@ export function DashboardPage() {
 					{stats.loading ? (
 						<Skeleton className="h-24 w-full" />
 					) : stats.stale || !stats.summary ? null : stats.empty !==
-						"has-data" ? (
+					  "has-data" ? (
 						<p className="text-sm text-basalt-muted-foreground">
 							{EMPTY_COPY[stats.empty]}
 							{stats.empty === "never-collected" ? (

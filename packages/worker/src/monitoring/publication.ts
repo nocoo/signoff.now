@@ -133,9 +133,11 @@ export async function registerJobRepositories(
 				timestamp,
 			),
 		db
-			.prepare(`INSERT INTO collection_job_repositories(job_id,repository_id,name,project_external_id,state)
+			.prepare(
+				`INSERT INTO collection_job_repositories(job_id,repository_id,name,project_external_id,state)
       SELECT ?,json_extract(value,'$.id'),json_extract(value,'$.name'),json_extract(value,'$.projectExternalId'),CASE WHEN (SELECT catalogue_only FROM collection_jobs WHERE id=?)=1 THEN 'succeeded' ELSE 'queued' END
-      FROM json_each(?) WHERE ${RUNNING_JOB} AND (SELECT scope_json FROM collection_jobs WHERE id=?)=? ON CONFLICT(job_id,repository_id) DO NOTHING`)
+      FROM json_each(?) WHERE ${RUNNING_JOB} AND (SELECT scope_json FROM collection_jobs WHERE id=?)=? ON CONFLICT(job_id,repository_id) DO NOTHING`,
+			)
 			.bind(
 				id,
 				id,
@@ -149,12 +151,14 @@ export async function registerJobRepositories(
 				),
 			),
 		db
-			.prepare(`INSERT INTO workbench_repositories(project_id,repository_id,name,project_external_id,aliases_json,name_observed_at)
+			.prepare(
+				`INSERT INTO workbench_repositories(project_id,repository_id,name,project_external_id,aliases_json,name_observed_at)
       SELECT ?,json_extract(value,'$.id'),json_extract(value,'$.name'),json_extract(value,'$.projectExternalId'),json_array(json_extract(value,'$.id'),json_extract(value,'$.name')),COALESCE(json_extract(value,'$.observedAt'),?)
       FROM json_each(?) WHERE ${RUNNING_JOB} AND (SELECT scope_json FROM collection_jobs WHERE id=?)=? AND ?='list' AND (SELECT import_number FROM collection_jobs WHERE id=?) IS NULL
       ON CONFLICT(project_id,repository_id) DO UPDATE SET name=CASE WHEN excluded.name_observed_at>=workbench_repositories.name_observed_at THEN excluded.name ELSE workbench_repositories.name END,
       name_observed_at=MAX(excluded.name_observed_at,workbench_repositories.name_observed_at),project_external_id=COALESCE(excluded.project_external_id,workbench_repositories.project_external_id),
-      aliases_json=(SELECT json_group_array(value) FROM (SELECT value FROM json_each(workbench_repositories.aliases_json) UNION SELECT excluded.name UNION SELECT excluded.repository_id))`)
+      aliases_json=(SELECT json_group_array(value) FROM (SELECT value FROM json_each(workbench_repositories.aliases_json) UNION SELECT excluded.name UNION SELECT excluded.repository_id))`,
+			)
 			.bind(
 				project.id,
 				timestamp,
@@ -170,22 +174,26 @@ export async function registerJobRepositories(
 				id,
 			),
 		db
-			.prepare(`INSERT INTO collection_jobs(id,project_id,revision,source,project_json,state,requested_at,updated_at,not_before,kind,pull_ids_json,scope_json,scope_key,discovery_depth,message)
+			.prepare(
+				`INSERT INTO collection_jobs(id,project_id,revision,source,project_json,state,requested_at,updated_at,not_before,kind,pull_ids_json,scope_json,scope_key,discovery_depth,message)
 		 SELECT lower(hex(randomblob(16))),parent.project_id,parent.revision,parent.source,parent.project_json,'queued',?,?,?,'list','[]',
 		 json_array(lower(r.repository_id)),json_array(lower(r.repository_id)),parent.discovery_depth,'Waiting to discover repository PRs'
 		 FROM collection_jobs parent JOIN collection_job_repositories r ON r.job_id=parent.id
 		 WHERE parent.id=? AND parent.catalogue_only=1 AND ${RUNNING_JOB}
 		 AND NOT EXISTS (SELECT 1 FROM collection_jobs child WHERE child.project_id=parent.project_id AND child.revision=parent.revision
 		 AND child.kind='list' AND child.scope_key=json_array(lower(r.repository_id)) AND child.discovery_depth=parent.discovery_depth
-		 AND (child.state IN ('queued','running','auth_required') OR child.requested_at>=parent.requested_at))`)
+		 AND (child.state IN ('queued','running','auth_required') OR child.requested_at>=parent.requested_at))`,
+			)
 			.bind(timestamp, timestamp, timestamp, id, id, token, timestamp),
 		db
-			.prepare(`INSERT INTO collection_job_children(job_id,child_id)
+			.prepare(
+				`INSERT INTO collection_job_children(job_id,child_id)
 		 SELECT parent.id,child.id FROM collection_jobs parent JOIN collection_job_repositories r ON r.job_id=parent.id
 		 JOIN collection_jobs child ON child.project_id=parent.project_id AND child.revision=parent.revision AND child.kind='list'
 		 AND child.scope_key=json_array(lower(r.repository_id)) AND child.discovery_depth=parent.discovery_depth
 		 AND (child.state IN ('queued','running','auth_required') OR child.requested_at>=parent.requested_at)
-		 WHERE parent.id=? AND parent.catalogue_only=1 AND ${RUNNING_JOB} ON CONFLICT DO NOTHING`)
+		 WHERE parent.id=? AND parent.catalogue_only=1 AND ${RUNNING_JOB} ON CONFLICT DO NOTHING`,
+			)
 			.bind(id, id, token, timestamp),
 	]);
 	if ((results[0]?.meta.changes ?? 0) < 1)
@@ -279,12 +287,14 @@ export async function stagePulls(
 					? mergeDiscoveredPull(raw, previous?.pull)
 					: raw;
 			return db
-				.prepare(`INSERT INTO collection_staging(job_id,pull_id,project_id,repository_id,external_id,state,updated_at,snapshot,raw_snapshot,base_version)
+				.prepare(
+					`INSERT INTO collection_staging(job_id,pull_id,project_id,repository_id,external_id,state,updated_at,snapshot,raw_snapshot,base_version)
       SELECT ?,?,?,?,?,?,?,?,?,? WHERE ${RUNNING_JOB}
       AND (?=1 OR COALESCE((SELECT version FROM pull_requests WHERE id=?),0)=COALESCE((SELECT snapshot_version FROM collection_claim_bindings WHERE job_id=? AND pull_id=?),0))
       AND NOT EXISTS (SELECT 1 FROM collection_claim_bindings b WHERE b.job_id=? AND b.pull_id=? AND b.observation_id IS NOT NULL
         AND NOT EXISTS (SELECT 1 FROM pr_observations o WHERE o.id=b.observation_id AND o.active=b.observation_active AND o.generation=b.generation AND (o.active=1 OR o.stop_reason IN ('completed','abandoned'))))
-      ON CONFLICT(job_id,pull_id) DO UPDATE SET state=excluded.state,updated_at=excluded.updated_at,snapshot=excluded.snapshot,raw_snapshot=excluded.raw_snapshot,base_version=excluded.base_version`)
+      ON CONFLICT(job_id,pull_id) DO UPDATE SET state=excluded.state,updated_at=excluded.updated_at,snapshot=excluded.snapshot,raw_snapshot=excluded.raw_snapshot,base_version=excluded.base_version`,
+				)
 				.bind(
 					id,
 					pull.id,
@@ -329,10 +339,12 @@ async function reconcileStaging(
 	for (let batch = 0; batch < 10; batch++) {
 		const rows = (
 			await db
-				.prepare(`SELECT s.pull_id,s.raw_snapshot,pr.snapshot,COALESCE(pr.version,0) AS version
+				.prepare(
+					`SELECT s.pull_id,s.raw_snapshot,pr.snapshot,COALESCE(pr.version,0) AS version
       FROM collection_staging s LEFT JOIN pull_requests pr ON pr.id=s.pull_id
       WHERE s.job_id=? AND s.repository_id=? AND s.raw_snapshot IS NOT NULL
-      AND s.base_version<>COALESCE(pr.version,0) ORDER BY s.pull_id LIMIT 20`)
+      AND s.base_version<>COALESCE(pr.version,0) ORDER BY s.pull_id LIMIT 20`,
+				)
 				.bind(job.id, repositoryId)
 				.all<{
 					pull_id: string;
@@ -352,9 +364,11 @@ async function reconcileStaging(
 					job.kind === "list",
 				);
 				return db
-					.prepare(`UPDATE collection_staging SET snapshot=?,state=?,updated_at=?,base_version=?
+					.prepare(
+						`UPDATE collection_staging SET snapshot=?,state=?,updated_at=?,base_version=?
         WHERE job_id=? AND pull_id=? AND raw_snapshot=? AND ${RUNNING_JOB}
-        AND COALESCE((SELECT version FROM pull_requests WHERE id=?),0)=?`)
+        AND COALESCE((SELECT version FROM pull_requests WHERE id=?),0)=?`,
+					)
 					.bind(
 						JSON.stringify(merged),
 						merged.state,
@@ -442,13 +456,15 @@ export async function publishRepository(
 	const receiptBinds = [id, repositoryId, publication];
 	const results = await db.batch([
 		db
-			.prepare(`UPDATE collection_job_repositories SET state='succeeded',pull_count=?,message=?,publication_token=?
+			.prepare(
+				`UPDATE collection_job_repositories SET state='succeeded',pull_count=?,message=?,publication_token=?
       WHERE job_id=? AND repository_id=? AND state IN ('queued','running') AND ${RUNNING_JOB}
       AND (SELECT COUNT(*) FROM collection_staging WHERE job_id=? AND repository_id=?)=?
       AND NOT EXISTS (SELECT 1 FROM collection_staging s LEFT JOIN pull_requests pr ON pr.id=s.pull_id
         LEFT JOIN collection_claim_bindings b ON b.job_id=s.job_id AND b.pull_id=s.pull_id
 		WHERE s.job_id=? AND s.repository_id=? AND (COALESCE(pr.version,0)<>COALESCE(s.base_version,b.snapshot_version,0)
-          OR (b.observation_id IS NOT NULL AND NOT EXISTS (SELECT 1 FROM pr_observations o WHERE o.id=b.observation_id AND o.active=b.observation_active AND o.generation=b.generation AND (o.active=1 OR o.stop_reason IN ('completed','abandoned'))))))`)
+          OR (b.observation_id IS NOT NULL AND NOT EXISTS (SELECT 1 FROM pr_observations o WHERE o.id=b.observation_id AND o.active=b.observation_active AND o.generation=b.generation AND (o.active=1 OR o.stop_reason IN ('completed','abandoned'))))))`,
+			)
 			.bind(
 				pullCount,
 				message,
@@ -465,9 +481,11 @@ export async function publishRepository(
 				repositoryId,
 			),
 		db
-			.prepare(`INSERT INTO pull_requests(id,project_id,repository_id,external_id,state,updated_at,snapshot,published_at)
+			.prepare(
+				`INSERT INTO pull_requests(id,project_id,repository_id,external_id,state,updated_at,snapshot,published_at)
       SELECT s.pull_id,s.project_id,s.repository_id,s.external_id,s.state,s.updated_at,s.snapshot,? FROM collection_staging s WHERE s.job_id=? AND s.repository_id=? AND ${receipt}
-      ON CONFLICT(id) DO UPDATE SET state=excluded.state,updated_at=excluded.updated_at,snapshot=excluded.snapshot,published_at=excluded.published_at`)
+      ON CONFLICT(id) DO UPDATE SET state=excluded.state,updated_at=excluded.updated_at,snapshot=excluded.snapshot,published_at=excluded.published_at`,
+			)
 			.bind(timestamp, id, repositoryId, ...receiptBinds),
 		db
 			.prepare(
@@ -478,10 +496,12 @@ export async function publishRepository(
 		// A saved watch ref is a target, not a new provider observation. Publish
 		// refreshed metadata only alongside the validated PR snapshot and receipt.
 		db
-			.prepare(`UPDATE workbench_repositories SET name=CASE WHEN ?>=name_observed_at THEN ? ELSE name END,
+			.prepare(
+				`UPDATE workbench_repositories SET name=CASE WHEN ?>=name_observed_at THEN ? ELSE name END,
       name_observed_at=MAX(name_observed_at,?),
       aliases_json=(SELECT json_group_array(value) FROM (SELECT value FROM json_each(workbench_repositories.aliases_json) UNION SELECT workbench_repositories.name UNION SELECT ?))
-      WHERE project_id=? AND repository_id=? AND (?='details' OR (SELECT import_number FROM collection_jobs WHERE id=?) IS NOT NULL) AND ${receipt}`)
+      WHERE project_id=? AND repository_id=? AND (?='details' OR (SELECT import_number FROM collection_jobs WHERE id=?) IS NOT NULL) AND ${receipt}`,
+			)
 			.bind(
 				staged[0]?.summaryObservedAt ?? staged[0]?.observedAt ?? 0,
 				staged[0]?.repository.name ?? "",
@@ -517,8 +537,10 @@ export async function publishRepository(
 			),
 		// Finish the current refresh before retiring it: the observation trigger cancels only outstanding work.
 		db
-			.prepare(`UPDATE collection_jobs SET state=?,updated_at=?,completed_at=?,completed_pulls=?,total_pulls=?,message=?,phase='finished',result_json=(SELECT raw_snapshot FROM collection_staging WHERE job_id=collection_jobs.id LIMIT 1),lease_token=NULL,lease_expires_at=NULL
-      WHERE id=? AND kind='details' AND ${receipt}`)
+			.prepare(
+				`UPDATE collection_jobs SET state=?,updated_at=?,completed_at=?,completed_pulls=?,total_pulls=?,message=?,phase='finished',result_json=(SELECT raw_snapshot FROM collection_staging WHERE job_id=collection_jobs.id LIMIT 1),lease_token=NULL,lease_expires_at=NULL
+      WHERE id=? AND kind='details' AND ${receipt}`,
+			)
 			.bind(
 				counts.partial > 0 ? "partial" : state,
 				timestamp,
@@ -530,7 +552,8 @@ export async function publishRepository(
 				...receiptBinds,
 			),
 		db
-			.prepare(`UPDATE pr_observations SET pull_id=(SELECT s.pull_id FROM collection_staging s JOIN collection_claim_bindings b ON b.job_id=s.job_id AND b.pull_id=s.pull_id
+			.prepare(
+				`UPDATE pr_observations SET pull_id=(SELECT s.pull_id FROM collection_staging s JOIN collection_claim_bindings b ON b.job_id=s.job_id AND b.pull_id=s.pull_id
         WHERE s.job_id=? AND s.repository_id=? AND b.observation_id=pr_observations.id AND b.generation=pr_observations.generation),
       active=CASE WHEN EXISTS (SELECT 1 FROM collection_staging s JOIN collection_claim_bindings b ON b.job_id=s.job_id AND b.pull_id=s.pull_id
         WHERE s.job_id=? AND s.repository_id=? AND b.observation_id=pr_observations.id AND b.generation=pr_observations.generation AND s.state IN ('merged','closed')) THEN 0 ELSE active END,
@@ -540,7 +563,8 @@ export async function publishRepository(
         FROM collection_staging s JOIN collection_claim_bindings b ON b.job_id=s.job_id AND b.pull_id=s.pull_id
         WHERE s.job_id=? AND s.repository_id=? AND b.observation_id=pr_observations.id AND b.generation=pr_observations.generation)
       WHERE active=1 AND (SELECT import_number FROM collection_jobs WHERE id=?) IS NULL AND EXISTS (SELECT 1 FROM collection_claim_bindings b JOIN collection_staging s ON s.job_id=b.job_id AND s.pull_id=b.pull_id
-        WHERE s.job_id=? AND s.repository_id=? AND b.observation_id=pr_observations.id AND b.generation=pr_observations.generation) AND ${receipt}`)
+        WHERE s.job_id=? AND s.repository_id=? AND b.observation_id=pr_observations.id AND b.generation=pr_observations.generation) AND ${receipt}`,
+			)
 			.bind(
 				id,
 				repositoryId,
@@ -557,11 +581,13 @@ export async function publishRepository(
 				...receiptBinds,
 			),
 		db
-			.prepare(`UPDATE pr_observations SET active=1,generation=generation+1,activation_token=?,stopped_at=NULL,stop_reason=NULL
+			.prepare(
+				`UPDATE pr_observations SET active=1,generation=generation+1,activation_token=?,stopped_at=NULL,stop_reason=NULL
       WHERE active=0 AND stop_reason IN ('completed','abandoned') AND source=? AND project_id=? AND ?='list' AND (SELECT import_number FROM collection_jobs WHERE id=?) IS NULL
       AND EXISTS (SELECT 1 FROM collection_claim_bindings b JOIN collection_staging s ON s.job_id=b.job_id AND s.pull_id=b.pull_id
         WHERE b.job_id=? AND b.observation_id=pr_observations.id AND b.generation=pr_observations.generation AND b.observation_active=0
-        AND s.repository_id=? AND s.state='open') AND ${receipt}`)
+        AND s.repository_id=? AND s.state='open') AND ${receipt}`,
+			)
 			.bind(
 				publication,
 				project.source,
@@ -573,8 +599,10 @@ export async function publishRepository(
 				...receiptBinds,
 			),
 		db
-			.prepare(`UPDATE collection_jobs SET result_json=(SELECT raw_snapshot FROM collection_staging WHERE job_id=? AND repository_id=? LIMIT 1)
-		 WHERE id=? AND import_number IS NOT NULL AND ${receipt}`)
+			.prepare(
+				`UPDATE collection_jobs SET result_json=(SELECT raw_snapshot FROM collection_staging WHERE job_id=? AND repository_id=? LIMIT 1)
+		 WHERE id=? AND import_number IS NOT NULL AND ${receipt}`,
+			)
 			.bind(id, repositoryId, id, ...receiptBinds),
 		db
 			.prepare(
@@ -671,14 +699,16 @@ export async function completeJob(
 			409,
 		);
 	const result = await db
-		.prepare(`UPDATE collection_jobs SET state=CASE
+		.prepare(
+			`UPDATE collection_jobs SET state=CASE
       WHEN NOT EXISTS (SELECT 1 FROM collection_job_repositories r WHERE r.job_id=collection_jobs.id AND r.state='failed') THEN 'complete'
       WHEN EXISTS (SELECT 1 FROM collection_job_repositories r WHERE r.job_id=collection_jobs.id AND r.state='succeeded') THEN 'partial' ELSE 'failed' END,
       updated_at=?,completed_at=?,completed_pulls=COALESCE((SELECT SUM(pull_count) FROM collection_job_repositories WHERE job_id=collection_jobs.id),0),
       total_pulls=(SELECT SUM(pull_count) FROM collection_job_repositories WHERE job_id=collection_jobs.id),
       message=CASE WHEN import_number IS NOT NULL THEN 'Exact PR summary imported' WHEN catalogue_only=1 THEN 'Repository discovery tasks queued' ELSE 'Repository PR list refreshed' END,phase='finished',lease_token=NULL,lease_expires_at=NULL
       WHERE id=? AND repositories_resolved=1 AND ${RUNNING_JOB}
-      AND NOT EXISTS (SELECT 1 FROM collection_job_repositories r WHERE r.job_id=collection_jobs.id AND r.state IN ('queued','running','canceled'))`)
+      AND NOT EXISTS (SELECT 1 FROM collection_job_repositories r WHERE r.job_id=collection_jobs.id AND r.state IN ('queued','running','canceled'))`,
+		)
 		.bind(timestamp, timestamp, id, id, token, timestamp)
 		.run();
 	if (result.meta.changes < 1)

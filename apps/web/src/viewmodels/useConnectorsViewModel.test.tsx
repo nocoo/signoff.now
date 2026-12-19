@@ -1,7 +1,6 @@
-// @vitest-environment happy-dom
 import type { Connector } from "@signoff/domain/connector";
 import { act, cleanup, renderHook, waitFor } from "@testing-library/react";
-import { afterEach, beforeEach, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, expect, it, vi } from "bun:test";
 import { awaitReactAct } from "@/test/reactAct";
 import {
 	guideProgress,

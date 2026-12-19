@@ -1,4 +1,4 @@
-import { beforeEach, describe, expect, it, vi } from "vitest";
+import { beforeEach, describe, expect, it, vi } from "bun:test";
 import { apiFetch } from "@/lib/api";
 import { fetchHeatmap, fetchTimeline } from "./activityApi";
 import { DEFAULT_ACTIVITY_WEIGHTS } from "./settings";

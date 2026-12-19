@@ -6,7 +6,7 @@
  * hand-rolling a control. These checks fail the build when that starts again.
  */
 
-import { describe, expect, it } from "vitest";
+import { describe, expect, it } from "bun:test";
 
 /**
  * Every view source, read through Vite rather than `node:fs` — this package

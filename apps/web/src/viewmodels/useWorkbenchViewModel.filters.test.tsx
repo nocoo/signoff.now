@@ -1,7 +1,6 @@
-// @vitest-environment happy-dom
 import { cleanup, waitFor } from "@testing-library/react";
 import { act } from "react";
-import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "bun:test";
 import { ApiError } from "@/lib/api";
 import * as api from "@/models/monitoringApi";
 import {
@@ -403,8 +402,12 @@ describe("filters, server pages and temporary selection", () => {
 		expect(result.current.vm.filter.repository).toBe(repo.repository.url);
 		await awaitReactAct(() => result.current.vm.discoverRepo());
 		await waitFor(() => expect(result.current.vm.total).toBe(1));
-		expect(result.current.vm.selectedRepository?.id).toBe(repo.repository.id);
-		expect(result.current.vm.filter.repository).toBe(repo.repository.id);
+		expect<string | null | undefined>(
+			result.current.vm.selectedRepository?.id,
+		).toBe(repo.repository.id);
+		expect<string | null>(result.current.vm.filter.repository).toBe(
+			repo.repository.id,
+		);
 		expect(
 			new URLSearchParams(localStorage.getItem(PULL_FILTER_STORAGE_KEY)!).get(
 				"repo",
@@ -463,7 +466,9 @@ describe("filters, server pages and temporary selection", () => {
 		const { result } = render(`/?repo=${encodeURIComponent(url)}`);
 		await loaded(result);
 		await waitFor(() =>
-			expect(result.current.vm.filter.repository).toBe(repo.repository.id),
+			expect<string | null>(result.current.vm.filter.repository).toBe(
+				repo.repository.id,
+			),
 		);
 		expect(api.loadCatalog).toHaveBeenCalledWith(
 			"cli",
@@ -474,7 +479,9 @@ describe("filters, server pages and temporary selection", () => {
 			organization: project.organization.toLowerCase(),
 			projectId: project.id,
 		});
-		expect(result.current.vm.selectedRepository?.id).toBe(repo.repository.id);
+		expect<string | null | undefined>(
+			result.current.vm.selectedRepository?.id,
+		).toBe(repo.repository.id);
 	});
 	it.each([
 		{ projectKey: "ReplacementProject" },

@@ -1,5 +1,4 @@
-// @vitest-environment happy-dom
-import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "bun:test";
 import { displayName, loadSession } from "./sessionApi";
 
 const session = {
@@ -22,8 +21,7 @@ beforeEach(() => {
 		"fetch",
 		vi.fn(async (_url: string, init?: RequestInit) => {
 			const requestHeaders = init?.headers as
-				| Record<string, string>
-				| undefined;
+				Record<string, string> | undefined;
 			headers.push(requestHeaders?.["x-signoff-tenant"] ?? null);
 			return Response.json(replies.shift());
 		}),

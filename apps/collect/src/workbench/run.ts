@@ -207,12 +207,7 @@ function validateImportScope(claim: CollectorClaim) {
 export async function runCollectionOnce(opts: RunOptions): Promise<{
 	processed: boolean;
 	state:
-		| "idle"
-		| "complete"
-		| "partial"
-		| "failed"
-		| "auth_required"
-		| "canceled";
+		"idle" | "complete" | "partial" | "failed" | "auth_required" | "canceled";
 }> {
 	const { api, log } = opts;
 	const claim = await api.claim(undefined, opts.jobId, opts.lane);

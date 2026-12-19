@@ -1,4 +1,4 @@
-import { describe, expect, it } from "vitest";
+import { describe, expect, it } from "bun:test";
 import { calculationFreshness, relativeAge } from "./freshness";
 
 const NOW = 1_800_000_000;
@@ -27,7 +27,7 @@ describe("calculation freshness", () => {
 		expect(calculationFreshness(0, NOW)).toBe("stale");
 	});
 
-	it.each([
+	it.each<[number, "fresh" | "warning" | "stale"]>([
 		[-60, "fresh"],
 		[0, "fresh"],
 		[24 * 3600, "fresh"],

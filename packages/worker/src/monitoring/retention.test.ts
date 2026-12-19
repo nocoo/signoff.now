@@ -19,8 +19,10 @@ function job(
 	completed: number | null = at,
 ) {
 	sqlite.raw
-		.query(`INSERT INTO collection_jobs(id,project_id,revision,state,requested_at,updated_at,completed_at,kind)
-      VALUES(?,'live-project',1,?,?,?,?, 'details')`)
+		.query(
+			`INSERT INTO collection_jobs(id,project_id,revision,state,requested_at,updated_at,completed_at,kind)
+      VALUES(?,'live-project',1,?,?,?,?, 'details')`,
+		)
 		.run(id, state, 1, at, completed);
 }
 

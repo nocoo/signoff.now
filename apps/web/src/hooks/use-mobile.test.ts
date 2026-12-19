@@ -1,6 +1,5 @@
-// @vitest-environment happy-dom
 import { renderHook } from "@testing-library/react";
-import { afterEach, describe, expect, it } from "vitest";
+import { afterEach, describe, expect, it } from "bun:test";
 import { useIsMobile } from "./use-mobile";
 
 const originalWidth = window.innerWidth;

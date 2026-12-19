@@ -1,5 +1,4 @@
-// @vitest-environment happy-dom
-import { afterEach, expect, test, vi } from "vitest";
+import { afterEach, expect, test, vi } from "bun:test";
 import {
 	readCollectionFilters,
 	saveCollectionFilters,

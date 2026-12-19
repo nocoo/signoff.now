@@ -1,5 +1,5 @@
 import { contributionFiltersSchema } from "@signoff/domain/insights";
-import { beforeEach, describe, expect, it, vi } from "vitest";
+import { beforeEach, describe, expect, it, vi } from "bun:test";
 import { apiFetch } from "@/lib/api";
 import {
 	calculateContribution,
@@ -21,11 +21,15 @@ describe("manual statistics transport", () => {
 			`/api/insights/overview?filters=${encodeURIComponent(JSON.stringify(filters))}`,
 		);
 		api.mockResolvedValue({ snapshot });
-		expect(await fetchContribution("overview", filters)).toEqual(snapshot);
+		expect<unknown>(await fetchContribution("overview", filters)).toEqual(
+			snapshot,
+		);
 	});
 	it("only a manual POST calculates, preserving the exact filter scope", async () => {
 		api.mockResolvedValue({ snapshot });
-		expect(await calculateContribution("overview", filters)).toEqual(snapshot);
+		expect<unknown>(await calculateContribution("overview", filters)).toEqual(
+			snapshot,
+		);
 		expect(api).toHaveBeenCalledWith("/api/insights/overview", {
 			method: "POST",
 			body: JSON.stringify(filters),
@@ -60,7 +64,9 @@ describe("cached contribution report transport", () => {
 		const signal = new AbortController().signal;
 		const report = { filters, calculatedAt: 123, contributions: [] };
 		api.mockResolvedValue({ report });
-		expect(await fetchContributionReport(filters, signal)).toBe(report);
+		expect<unknown>(await fetchContributionReport(filters, signal)).toBe(
+			report,
+		);
 		expect(api).toHaveBeenCalledExactlyOnceWith(
 			`/api/insights/report?filters=${encodeURIComponent(JSON.stringify(filters))}`,
 			{ signal },

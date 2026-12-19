@@ -1,7 +1,6 @@
-// @vitest-environment happy-dom
 import { renderHook, waitFor } from "@testing-library/react";
 import { act } from "react";
-import { beforeEach, describe, expect, it, vi } from "vitest";
+import { beforeEach, describe, expect, it, vi } from "bun:test";
 import { avatarColorHex } from "@/lib/avatar";
 import type { Tag, Team } from "@/models/entities";
 import {

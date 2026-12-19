@@ -327,7 +327,7 @@ describe("D1 migrations", () => {
 				 WHERE developer_id = 'd1' AND day_key >= '2026-01-01' AND day_key <= '2026-12-31'
 				 ORDER BY day_key`,
 			)
-			.all() as Array<{ detail: string }>;
+			.all() as { detail: string }[];
 
 		const details = plan.map((p) => p.detail).join(" | ");
 		expect(details.toLowerCase()).toMatch(

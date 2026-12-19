@@ -5,13 +5,13 @@
 	"type": "module",
 	"scripts": {
 		"dev": "vite",
-		"build": "tsc -p tsconfig.app.json --noEmit && vite build",
+		"build": "bun check --no-script -p tsconfig.app.json && vite build",
 		"preview": "vite preview",
-		"lint": "biome check --error-on-warnings .",
-		"typecheck": "tsc -p tsconfig.app.json --noEmit && tsc -p tsconfig.node.json --noEmit",
-		"test": "vitest run",
-		"test:coverage": "vitest run --coverage",
-		"test:watch": "vitest"
+		"lint": "bun lint --no-script --max-warnings=0",
+		"typecheck": "bun check --no-script -p tsconfig.app.json && bun check --no-script -p tsconfig.node.json && bun check --no-script -p tsconfig.test.json",
+		"test": "bun test --isolate src/",
+		"test:coverage": "bun test --isolate --coverage src/",
+		"test:watch": "bun test --watch --isolate src/"
 	},
 	"dependencies": {
 		"@nocoo/basalt": "^3.6.3",
@@ -31,15 +31,13 @@
 		"@tailwindcss/vite": "4.3.5",
 		"@testing-library/dom": "10.4.2",
 		"@testing-library/react": "16.3.3",
+		"@types/bun": "1.5.0",
 		"@types/node": "26.6.12",
 		"@types/react": "19.3.3",
 		"@types/react-dom": "19.3.0",
 		"@vitejs/plugin-react-swc": "^4.3.3",
-		"@vitest/coverage-v8": "5.1.2",
 		"happy-dom": "21.0.4",
 		"tailwindcss": "4.3.5",
-		"typescript": "7.0.2",
-		"vite": "8.4.2",
-		"vitest": "5.1.2"
+		"vite": "8.4.2"
 	}
 }

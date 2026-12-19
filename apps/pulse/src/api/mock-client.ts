@@ -37,7 +37,7 @@ export class MockGitHubClient implements GitHubApiClient {
 	readonly filesCalls: MockDetailCall[] = [];
 	readonly diffCalls: MockDetailCall[] = [];
 	readonly searchCalls: MockSearchCall[] = [];
-	readonly repoCalls: Array<{ owner: string; repo: string }> = [];
+	readonly repoCalls: { owner: string; repo: string }[] = [];
 	private response: FetchPrsResult;
 	private detailResponse: FetchPullRequestDetailResult | null;
 	private filesResponse: FetchPullRequestFilesResult | null;

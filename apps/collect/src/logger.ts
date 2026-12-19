@@ -14,9 +14,9 @@ export type LoggerSinks = {
 export function defaultSinks(): LoggerSinks {
 	return {
 		// CLI stdout/stderr is intentional
-		// biome-ignore lint/suspicious/noConsole: CLI sink
+		// eslint-disable-next-line no-console -- CLI sink
 		log: (s) => console.log(s),
-		// biome-ignore lint/suspicious/noConsole: CLI sink
+		// eslint-disable-next-line no-console -- CLI sink
 		error: (s) => console.error(s),
 	};
 }

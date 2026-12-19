@@ -96,11 +96,12 @@ prCollectionRoutes.get("/memberships", async (c) => {
 		.array(z.string().min(1).max(512))
 		.max(200)
 		.parse(c.req.queries("pullId") ?? []);
-	const rows =
-		await c.env.DB.prepare(`SELECT m.pull_id pullId,m.collection_id collectionId FROM pr_collection_members m
-    JOIN pr_collections c ON c.id=m.collection_id WHERE c.source=? AND m.pull_id IN (SELECT value FROM json_each(?)) ORDER BY c.name COLLATE NOCASE,c.id`)
-			.bind(sourceOf(c.req.query("source")), JSON.stringify(ids))
-			.all();
+	const rows = await c.env.DB.prepare(
+		`SELECT m.pull_id pullId,m.collection_id collectionId FROM pr_collection_members m
+    JOIN pr_collections c ON c.id=m.collection_id WHERE c.source=? AND m.pull_id IN (SELECT value FROM json_each(?)) ORDER BY c.name COLLATE NOCASE,c.id`,
+	)
+		.bind(sourceOf(c.req.query("source")), JSON.stringify(ids))
+		.all();
 	return c.json({ items: rows.results });
 });
 prCollectionRoutes.get("/:id", async (c) =>

@@ -1,4 +1,4 @@
-import { describe, expect, test } from "vitest";
+import { describe, expect, test } from "bun:test";
 import { createMockExecutor } from "../executor/mock-executor.ts";
 import type { MockResponse } from "../executor/types.ts";
 import {
@@ -13,10 +13,10 @@ import {
 } from "./resolve-user.ts";
 import type { IdentityMapCache } from "./types.ts";
 
-function mockGhAuth(users: Array<{ login: string; active: boolean }>) {
+function mockGhAuth(users: { login: string; active: boolean }[]) {
 	const hosts: Record<
 		string,
-		Array<{ login: string; active: boolean; host: string }>
+		{ login: string; active: boolean; host: string }[]
 	> = {
 		"github.com": users.map((u) => ({
 			login: u.login,
@@ -28,11 +28,11 @@ function mockGhAuth(users: Array<{ login: string; active: boolean }>) {
 }
 
 function mockGhAuthMultiHost(
-	hostsData: Record<string, Array<{ login: string; active: boolean }>>,
+	hostsData: Record<string, { login: string; active: boolean }[]>,
 ) {
 	const hosts: Record<
 		string,
-		Array<{ login: string; active: boolean; host: string }>
+		{ login: string; active: boolean; host: string }[]
 	> = {};
 	for (const [host, users] of Object.entries(hostsData)) {
 		hosts[host] = users.map((u) => ({

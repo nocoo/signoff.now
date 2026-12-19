@@ -1,5 +1,0 @@
-# G2 — pre-push security gate
-# (Electron-era L2 / test:l2 removed with apps/desktop)
-
-# G2: Security gate (osv-scanner + gitleaks)
-bun run security

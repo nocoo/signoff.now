@@ -2,9 +2,9 @@
 
 export type MockD1Options = {
 	/** Results for SELECT .all() by substring match on SQL */
-	allBySql?: Array<{ match: string; results: unknown[] }>;
+	allBySql?: { match: string; results: unknown[] }[];
 	/** Result for .first() by substring match */
-	firstBySql?: Array<{ match: string; row: unknown }>;
+	firstBySql?: { match: string; row: unknown }[];
 	/** Default changes for .run() */
 	runChanges?: number;
 	/** Per-statement batch results (length must match or last is reused) */

@@ -35,9 +35,7 @@ import {
 
 export type PullReference = { pullId: string } | { url: string };
 export type RefreshTarget =
-	| PullReference
-	| { repositoryUrl: string }
-	| { all: true };
+	PullReference | { repositoryUrl: string } | { all: true };
 function supported(project: Project) {
 	if (project.source === "cli" && project.provider !== "ado")
 		throw new MonitoringError(
@@ -210,9 +208,11 @@ export async function resolveObservation(
 		const ref = parsePullReference(input.url);
 		const results = await db.batch([
 			db
-				.prepare(`SELECT o.* FROM pr_observations o
+				.prepare(
+					`SELECT o.* FROM pr_observations o
       WHERE o.source=? AND json_extract(o.identity,'$[1]')=? AND json_extract(o.identity,'$[2]')=?
-      AND json_extract(o.identity,'$[3]')=? AND json_extract(o.identity,'$[5]')=?`)
+      AND json_extract(o.identity,'$[3]')=? AND json_extract(o.identity,'$[5]')=?`,
+				)
 				.bind(
 					source,
 					ref.provider,
@@ -279,12 +279,14 @@ export async function addObservation(
 	const id = crypto.randomUUID();
 	const results = await db.batch([
 		db
-			.prepare(`INSERT INTO pr_observations(id,identity,activation_token,source,project_id,ref_json,pull_id,generation,active,added_at)
+			.prepare(
+				`INSERT INTO pr_observations(id,identity,activation_token,source,project_id,ref_json,pull_id,generation,active,added_at)
       SELECT ?,?,?,?,?,?,?,1,1,? WHERE EXISTS (SELECT 1 FROM projects WHERE id=? AND source=? AND revision=?)
       AND NOT EXISTS (SELECT 1 FROM pull_requests WHERE project_id=? AND lower(repository_id)=? AND external_id=? AND state<>'open')
       ON CONFLICT(identity) DO UPDATE SET activation_token=excluded.activation_token,ref_json=excluded.ref_json,pull_id=excluded.pull_id,
         project_id=excluded.project_id,generation=pr_observations.generation+1,active=1,added_at=excluded.added_at,stopped_at=NULL,stop_reason=NULL
-      WHERE pr_observations.active=0`)
+      WHERE pr_observations.active=0`,
+			)
 			.bind(
 				id,
 				key,
@@ -397,10 +399,12 @@ export async function enqueuePullImport(
 	const taskJson = JSON.stringify(tasks);
 	const results = await db.batch([
 		db
-			.prepare(`INSERT INTO collection_jobs(id,project_id,revision,source,project_json,state,requested_at,updated_at,not_before,kind,pull_ids_json,scope_json,scope_key,import_number,message)
+			.prepare(
+				`INSERT INTO collection_jobs(id,project_id,revision,source,project_json,state,requested_at,updated_at,not_before,kind,pull_ids_json,scope_json,scope_key,import_number,message)
 		 SELECT json_extract(t.value,'$.id'),?,?,?,?,'queued',?,?,?,'list','[]',?,json_extract(t.value,'$.key'),json_extract(t.value,'$.number'),'Waiting to import exact PR summary'
 		 FROM json_each(?) t WHERE EXISTS (SELECT 1 FROM projects WHERE id=? AND revision=? AND source=? AND enabled=1)
-		 AND NOT EXISTS (SELECT 1 FROM collection_jobs j WHERE j.project_id=? AND j.revision=? AND j.scope_key=json_extract(t.value,'$.key') AND j.state IN (${ACTIVE_JOBS}))`)
+		 AND NOT EXISTS (SELECT 1 FROM collection_jobs j WHERE j.project_id=? AND j.revision=? AND j.scope_key=json_extract(t.value,'$.key') AND j.state IN (${ACTIVE_JOBS}))`,
+			)
 			.bind(
 				project.id,
 				project.revision,
@@ -418,8 +422,10 @@ export async function enqueuePullImport(
 				project.revision,
 			),
 		db
-			.prepare(`SELECT j.* FROM collection_jobs j WHERE j.project_id=? AND j.revision=? AND j.state IN (${ACTIVE_JOBS})
-		 AND j.scope_key IN (SELECT json_extract(value,'$.key') FROM json_each(?)) ORDER BY j.import_number`)
+			.prepare(
+				`SELECT j.* FROM collection_jobs j WHERE j.project_id=? AND j.revision=? AND j.state IN (${ACTIVE_JOBS})
+		 AND j.scope_key IN (SELECT json_extract(value,'$.key') FROM json_each(?)) ORDER BY j.import_number`,
+			)
 			.bind(project.id, project.revision, taskJson),
 	]);
 	const rows = results[1]?.results as JobRow[];
@@ -491,11 +497,13 @@ export async function enqueueDiscovery(
 	const taskJson = JSON.stringify(tasks);
 	const results = await db.batch([
 		db
-			.prepare(`INSERT INTO collection_jobs(id,project_id,revision,source,project_json,state,requested_at,updated_at,not_before,kind,pull_ids_json,scope_json,scope_key,discovery_depth,catalogue_only,message)
+			.prepare(
+				`INSERT INTO collection_jobs(id,project_id,revision,source,project_json,state,requested_at,updated_at,not_before,kind,pull_ids_json,scope_json,scope_key,discovery_depth,catalogue_only,message)
 		SELECT json_extract(t.value,'$.id'),?,?,?,?,'queued',?,?,?,'list','[]',json_extract(t.value,'$.scope'),json_extract(t.value,'$.key'),?,json_extract(t.value,'$.catalogue'),'Waiting to discover repository PRs'
 		FROM json_each(?) t WHERE EXISTS (SELECT 1 FROM projects WHERE id=? AND revision=? AND source=?)
 		AND NOT EXISTS (SELECT 1 FROM collection_jobs j WHERE j.project_id=? AND j.revision=? AND j.kind='list' AND j.scope_key=json_extract(t.value,'$.key') AND j.discovery_depth=?
-		 AND (j.state IN (${ACTIVE_JOBS}) OR (?=1 AND j.completed_at>?-(SELECT cooldown_seconds FROM collection_refresh WHERE kind='list'))))`)
+		 AND (j.state IN (${ACTIVE_JOBS}) OR (?=1 AND j.completed_at>?-(SELECT cooldown_seconds FROM collection_refresh WHERE kind='list'))))`,
+			)
 			.bind(
 				project.id,
 				project.revision,
@@ -516,8 +524,10 @@ export async function enqueueDiscovery(
 				timestamp,
 			),
 		db
-			.prepare(`SELECT j.* FROM collection_jobs j WHERE j.project_id=? AND j.revision=? AND j.kind='list' AND j.discovery_depth=? AND j.state IN (${ACTIVE_JOBS})
-		 AND j.scope_key IN (SELECT json_extract(value,'$.key') FROM json_each(?)) ORDER BY j.scope_key`)
+			.prepare(
+				`SELECT j.* FROM collection_jobs j WHERE j.project_id=? AND j.revision=? AND j.kind='list' AND j.discovery_depth=? AND j.state IN (${ACTIVE_JOBS})
+		 AND j.scope_key IN (SELECT json_extract(value,'$.key') FROM json_each(?)) ORDER BY j.scope_key`,
+			)
 			.bind(project.id, project.revision, depth, taskJson),
 	]);
 	const rows = results[1]?.results as JobRow[];

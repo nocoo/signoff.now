@@ -16,7 +16,7 @@ export function formatWorkerLog(line: string, color?: boolean): string {
 		duration = "0",
 		unit,
 	] = match;
-	let category: LogCategory = "API";
+	let category: LogCategory;
 	if (path === "/api/live") category = "HEALTH";
 	else if (path === "/api/collector/heartbeat") category = "HEARTBEAT";
 	else if (path === "/api/collector/schedule") category = "SCHEDULE";

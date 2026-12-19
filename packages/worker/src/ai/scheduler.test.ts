@@ -23,7 +23,7 @@ beforeEach(() => {
 	seedPull(sqlite);
 });
 afterEach(() => sqlite.close());
-export function response(kind = "running") {
+function response(kind = "running") {
 	return Response.json({
 		model: JEV_MODEL,
 		usage: { input_tokens: 100, output_tokens: 10 },

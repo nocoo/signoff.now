@@ -96,9 +96,9 @@ function useMachineScope(
 			? (workbench.catalogError ??
 				"Project address was not found or is ambiguous")
 			: repositoryReference &&
-					projectId &&
-					!repositoryQuery.loading &&
-					!repositoryId
+				  projectId &&
+				  !repositoryQuery.loading &&
+				  !repositoryId
 				? (repositoryQuery.error ??
 					"Repository address is not collected or is ambiguous")
 				: params.get("pr") && projectScope && !trace

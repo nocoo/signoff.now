@@ -1,6 +1,5 @@
-// @vitest-environment happy-dom
 import { act, cleanup, renderHook, waitFor } from "@testing-library/react";
-import { afterEach, beforeEach, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, expect, it, vi } from "bun:test";
 import { awaitReactAct } from "@/test/reactAct";
 import { ownerLabel, useDataOwnerViewModel } from "./useDataOwnerViewModel";
 
@@ -19,7 +18,7 @@ const directory = {
 	admins: [],
 };
 let writes: { url: string; body: unknown }[] = [];
-let fail: unknown = null;
+let fail: string | Error | null = null;
 beforeEach(() => {
 	writes = [];
 	fail = null;

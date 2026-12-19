@@ -1,4 +1,3 @@
-// @vitest-environment happy-dom
 import {
 	type DataSource,
 	type DirectoryData,
@@ -6,7 +5,7 @@ import {
 } from "@signoff/domain/insights";
 import { cleanup, renderHook, waitFor } from "@testing-library/react";
 import { act } from "react";
-import { afterEach, beforeEach, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, expect, it, vi } from "bun:test";
 import { ApiError } from "@/lib/api";
 import {
 	DEFAULT_DIRECTORY_FILTER,

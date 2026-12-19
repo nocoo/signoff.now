@@ -99,7 +99,7 @@ function ApiKeySection({
 				Running means wait for progress. Ready still requires confirming the
 				provider merge requirements.
 			</p>
-			{data && !data.storageReady && (
+			{Boolean(data && !data.storageReady) && (
 				<AlertBanner variant="error">
 					Server secret storage needs configuration before a key can be saved.
 				</AlertBanner>

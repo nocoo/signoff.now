@@ -46,12 +46,14 @@ export async function inspectionContext(
 	const [rules, codes, settings, attempts] = await db.batch([
 		...decisionContextQueries(db),
 		db
-			.prepare(`SELECT * FROM (
+			.prepare(
+				`SELECT * FROM (
    SELECT observation_id,observation_generation,project_id,kind,scope_json,state,updated_at,completed_at,error_kind,message,import_number,
    ROW_NUMBER() OVER(PARTITION BY project_id,kind,scope_json,observation_id,observation_generation,import_number ORDER BY updated_at DESC,id DESC) rank
    FROM collection_jobs WHERE source=? AND project_id IN (SELECT value FROM json_each(?))
    AND (completed_at IS NOT NULL OR state='auth_required') AND (kind='list' OR observation_id IN (SELECT value FROM json_each(?)))
-  ) WHERE rank=1`)
+  ) WHERE rank=1`,
+			)
 			.bind(
 				source,
 				JSON.stringify(projects),

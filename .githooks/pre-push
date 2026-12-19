@@ -1,0 +1,5 @@
+#!/usr/bin/env bash
+set -euo pipefail
+
+# G2: Security gate (osv-scanner + gitleaks)
+bun run security

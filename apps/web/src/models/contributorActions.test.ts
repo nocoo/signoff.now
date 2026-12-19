@@ -1,5 +1,5 @@
 import type { DirectoryData } from "@signoff/domain/insights";
-import { beforeEach, expect, it, vi } from "vitest";
+import { beforeEach, expect, it, vi } from "bun:test";
 import { setContributorFollowed } from "./contributorActions";
 import { saveDirectoryEntity, setDirectoryArchived } from "./directoryApi";
 

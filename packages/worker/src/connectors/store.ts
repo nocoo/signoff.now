@@ -119,9 +119,11 @@ export async function recordHeartbeat(
 	timestamp: number,
 ) {
 	await db
-		.prepare(`UPDATE connectors SET last_seen_at=?,state=?,message=?,
+		.prepare(
+			`UPDATE connectors SET last_seen_at=?,state=?,message=?,
       capabilities_json=COALESCE(?,capabilities_json),version=COALESCE(?,version)
-      WHERE id=? AND revoked_at IS NULL`)
+      WHERE id=? AND revoked_at IS NULL`,
+		)
 		.bind(
 			timestamp,
 			input.state,

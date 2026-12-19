@@ -1,4 +1,4 @@
-import { describe, expect, test } from "vitest";
+import { describe, expect, test } from "bun:test";
 import { HEATMAP_HUES, heatmapColor } from "./palette";
 
 describe("Basalt visualization palette", () => {

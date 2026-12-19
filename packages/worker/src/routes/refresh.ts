@@ -70,15 +70,14 @@ export async function refreshSettingsRoute(c: Context<AppEnv>) {
 						c.env.DB.prepare(
 							"UPDATE collection_refresh SET cooldown_seconds=? WHERE kind=?",
 						).bind(value, kind),
-						c.env.DB.prepare(`UPDATE collection_jobs SET not_before=MAX(requested_at,COALESCE((
+						c.env.DB.prepare(
+							`UPDATE collection_jobs SET not_before=MAX(requested_at,COALESCE((
  SELECT MAX(previous.completed_at)+? FROM collection_jobs previous
  WHERE previous.id<>collection_jobs.id AND previous.summary_only=0
  AND previous.project_id=collection_jobs.project_id AND previous.revision=collection_jobs.revision AND previous.kind=collection_jobs.kind
  AND (collection_jobs.kind='list' OR (previous.observation_id=collection_jobs.observation_id AND previous.observation_generation=collection_jobs.observation_generation))
- ),requested_at)) WHERE kind=? AND state='queued' AND summary_only=0`).bind(
-							value,
-							kind,
-						),
+ ),requested_at)) WHERE kind=? AND state='queued' AND summary_only=0`,
+						).bind(value, kind),
 					],
 		),
 	);
@@ -108,9 +107,11 @@ export async function collectorScheduleRoute(c: Context<AppEnv>) {
 	await pruneCollectionHistory(c.env.DB, timestamp);
 	const caller = c.get("caller");
 	const owner = caller?.kind === "connector" ? caller.owner : undefined;
-	await (input.data.kind === "list" || input.data.lane === "discover"
-		? scheduleDiscovery
-		: scheduleObservations)(
+	await (
+		input.data.kind === "list" || input.data.lane === "discover"
+			? scheduleDiscovery
+			: scheduleObservations
+	)(
 		c.env.DB,
 		timestamp,
 		c.env.SIGNOFF_DEMO_MODE === "1" && !owner ? undefined : "cli",

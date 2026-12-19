@@ -296,7 +296,7 @@ interface GraphQLReviewCommentsPageResponse {
 		node: {
 			comments: {
 				pageInfo: GraphQLPageInfo;
-				nodes: Array<{
+				nodes: {
 					author: { login: string } | null;
 					path: string;
 					line: number | null;
@@ -305,11 +305,11 @@ interface GraphQLReviewCommentsPageResponse {
 					body: string;
 					createdAt: string;
 					updatedAt: string;
-				}>;
+				}[];
 			};
 		} | null;
 	};
-	errors?: Array<{ message: string }>;
+	errors?: { message: string }[];
 }
 
 export interface GitHubClientOptions {
