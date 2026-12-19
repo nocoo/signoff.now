@@ -1,5 +1,11 @@
 # Changelog
 
+## v0.4.5 — 2026-12-19
+
+- Migrate toolchain to Bun `1.5.0`: replace Biome with `bun lint` / `bun fmt`, Vitest with `bun test` (`--isolate` with `happy-dom` preload for `apps/web`), TypeScript CLI with `bun check`, and Turborepo with direct `bun` scripts; configure rules in `bunfig.toml` and merge workspace LCOV via `scripts/test-coverage.ts`.
+- Replace Husky and `lint-staged` with `.githooks/` (`pre-commit` and `pre-push`).
+- Bump `nocoo/base-ci` to `v2026.28` (`75d55d94f2e5`) using `bun-check`, `bun-lint-fmt`, and `bun-test`, and upgrade `cf` to `1.1.0` and `@types/bun` to `1.5.0`.
+
 ## v0.4.4 — 2026-12-18
 
 - Bump `nocoo/base-ci` to `v2026.27` (`a8a318475855`) and pin Node.js `26.15.1` (CVE-2026-143945).
