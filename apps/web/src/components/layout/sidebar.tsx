@@ -4,15 +4,12 @@ import {
 	SidebarFooter,
 	SidebarGroup,
 	SidebarHeader,
-	SidebarIconItem,
 	SidebarItem,
 	SidebarNav,
 	SidebarSearch,
 	SidebarToggle,
-	Tooltip,
-	TooltipContent,
-	TooltipTrigger,
 } from "@nocoo/basalt";
+import { useSidebar } from "@nocoo/basalt/components/sidebar";
 import {
 	Activity,
 	FolderGit2,
@@ -30,13 +27,7 @@ import {
 	Users,
 	UsersRound,
 } from "@nocoo/basalt/icons";
-import {
-	type ElementType,
-	memo,
-	type ReactNode,
-	useEffect,
-	useState,
-} from "react";
+import { type ElementType, memo, type ReactNode, useState } from "react";
 import { useLocation, useNavigate } from "react-router";
 import { type NavGroupDef, visibleNavGroups } from "@/lib/navigation";
 import { cn } from "@/lib/utils";
@@ -87,20 +78,11 @@ function isActivePath(pathname: string, item: NavItem): boolean {
 
 const SidebarQuickSearch = memo(({ source }: { source: "cli" | "demo" }) => {
 	const [searchOpen, setSearchOpen] = useState(false);
-	useEffect(() => {
-		const onKeyDown = (event: KeyboardEvent) => {
-			if ((event.metaKey || event.ctrlKey) && event.key.toLowerCase() === "k") {
-				event.preventDefault();
-				setSearchOpen((current) => !current);
-			}
-		};
-		window.addEventListener("keydown", onKeyDown);
-		return () => window.removeEventListener("keydown", onKeyDown);
-	}, []);
 	return (
 		<>
 			<SidebarSearch
 				shortcut="⌘K"
+				registerShortcut
 				aria-label="Quick search cached PRs"
 				className="bg-basalt-muted/50 [&_kbd]:bg-transparent"
 				onClick={() => setSearchOpen(true)}
@@ -119,22 +101,20 @@ const SidebarQuickSearch = memo(({ source }: { source: "cli" | "demo" }) => {
 });
 
 export function Sidebar({
-	collapsed,
 	admin = false,
 	tenantSwitcher,
 	resizable,
 	onToggle,
 	onNavigate,
 }: {
-	collapsed: boolean;
 	admin?: boolean;
 	tenantSwitcher?: ReactNode;
 	resizable?: boolean;
 	onToggle?: () => void;
 	onNavigate?: () => void;
 }) {
+	const { railCollapsed } = useSidebar();
 	const GROUPS = visibleNavGroups(admin).map(resolveGroup);
-	const ALL_ITEMS = GROUPS.flatMap((group) => group.items);
 	const { pathname } = useLocation();
 	const navigate = useNavigate();
 	const workbench = useWorkbench();
@@ -148,7 +128,7 @@ export function Sidebar({
 	};
 
 	return (
-		<BasaltSidebar collapsed={collapsed} resizable={resizable}>
+		<BasaltSidebar resizable={resizable}>
 			<SidebarHeader>
 				<SidebarBrand
 					logo={
@@ -167,55 +147,30 @@ export function Sidebar({
 
 			<SidebarNav>
 				<SidebarQuickSearch source={workbench.filter.source} />
-				{collapsed
-					? ALL_ITEMS.map((item) => {
+				{GROUPS.map((group) => (
+					<SidebarGroup key={group.label} label={group.label} defaultOpen>
+						{group.items.map((item) => {
 							const Icon = item.icon;
 							return (
-								<Tooltip key={item.href} delayDuration={0}>
-									<TooltipTrigger asChild>
-										<SidebarIconItem
-											active={isActivePath(pathname, item)}
-											aria-label={item.label}
-											onClick={() => go(item.href)}
-										>
-											<Icon className="h-4 w-4" aria-hidden strokeWidth={1.5} />
-										</SidebarIconItem>
-									</TooltipTrigger>
-									<TooltipContent side="right" sideOffset={8}>
-										{item.label}
-									</TooltipContent>
-								</Tooltip>
+								<SidebarItem
+									key={item.href}
+									active={isActivePath(pathname, item)}
+									icon={
+										<Icon className="h-4 w-4" aria-hidden strokeWidth={1.5} />
+									}
+									label={item.label}
+									onClick={() => go(item.href)}
+								/>
 							);
-						})
-					: GROUPS.map((group) => (
-							<SidebarGroup key={group.label} label={group.label} defaultOpen>
-								{group.items.map((item) => {
-									const Icon = item.icon;
-									return (
-										<SidebarItem
-											key={item.href}
-											active={isActivePath(pathname, item)}
-											onClick={() => go(item.href)}
-										>
-											<Icon
-												className="h-4 w-4 shrink-0"
-												aria-hidden
-												strokeWidth={1.5}
-											/>
-											<span className="flex-1 truncate text-left">
-												{item.label}
-											</span>
-										</SidebarItem>
-									);
-								})}
-							</SidebarGroup>
-						))}
+						})}
+					</SidebarGroup>
+				))}
 			</SidebarNav>
 			<SidebarFooter
-				className={cn("gap-1.5 pt-1 pb-2 md:pb-3", !collapsed && "px-2.5")}
+				className={cn("gap-1.5 pt-1 pb-2 md:pb-3", !railCollapsed && "px-2.5")}
 			>
-				{!collapsed && tenantSwitcher}
-				{collapsed ? (
+				{!railCollapsed && tenantSwitcher}
+				{railCollapsed ? (
 					<CollectionStatus collapsed />
 				) : (
 					<div data-slot="sidebar-telemetry" className="flex flex-col gap-1">

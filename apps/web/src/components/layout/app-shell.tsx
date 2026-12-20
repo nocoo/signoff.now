@@ -29,27 +29,10 @@ import { Sidebar } from "./sidebar";
 
 const SIDEBAR_KEY = "signoff-sidebar-collapsed";
 
-function storedSidebarState(): boolean {
-	try {
-		return localStorage.getItem(SIDEBAR_KEY) === "1";
-	} catch {
-		return false;
-	}
-}
-
-function persistSidebarState(collapsed: boolean): void {
-	try {
-		localStorage.setItem(SIDEBAR_KEY, collapsed ? "1" : "0");
-	} catch {
-		// Keep the in-memory state when storage is unavailable.
-	}
-}
-
 export function AppShell() {
 	const vm = useWorkbench();
 	const isMobile = useIsMobile();
 	const location = useLocation();
-	const [collapsed, setCollapsed] = useState(storedSidebarState);
 	const [mobileOpen, setMobileOpen] = useState(false);
 	const menuRef = useRef<HTMLButtonElement>(null);
 	const { state, switchTenant } = useSession();
@@ -100,24 +83,13 @@ export function AppShell() {
 		}
 	}, [vm.feedbackKind, vm.feedbackSeq, vm.mutationError, vm.notice]);
 
-	const setDesktopCollapsed = (next: boolean) => {
-		setCollapsed(next);
-		persistSidebarState(next);
-	};
 	const trail = breadcrumbsFromPathname(location.pathname);
 	return (
 		<BasaltAppShell className="relative">
 			<AppSkipLink>Skip to main content</AppSkipLink>
 			{!isMobile ? (
-				<SidebarProvider
-					collapsed={collapsed}
-					onCollapsedChange={setDesktopCollapsed}
-				>
-					<Sidebar
-						collapsed={collapsed}
-						admin={admin}
-						tenantSwitcher={tenantSwitcher}
-					/>
+				<SidebarProvider storageKey={SIDEBAR_KEY}>
+					<Sidebar admin={admin} tenantSwitcher={tenantSwitcher} />
 				</SidebarProvider>
 			) : (
 				<SidebarDrawer
@@ -129,7 +101,6 @@ export function AppShell() {
 					description="Choose a page in signoff.now."
 				>
 					<Sidebar
-						collapsed={false}
 						admin={admin}
 						tenantSwitcher={tenantSwitcher}
 						onToggle={() => setMobileOpen(false)}
