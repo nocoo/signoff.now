@@ -1,5 +1,9 @@
 # Changelog
 
+## v0.4.6 — 2026-12-20
+
+- Upgrade `@nocoo/basalt` to `3.7.0` (rebasing the `MultiSelect` `modal` patch), adopt `<SidebarProvider storageKey>`, `SidebarSearch registerShortcut`, and structured `SidebarItem`.
+
 ## v0.4.5 — 2026-12-19
 
 - Migrate toolchain to Bun `1.5.0`: replace Biome with `bun lint` / `bun fmt`, Vitest with `bun test` (`--isolate` with `happy-dom` preload for `apps/web`), TypeScript CLI with `bun check`, and Turborepo with direct `bun` scripts; configure rules in `bunfig.toml` and merge workspace LCOV via `scripts/test-coverage.ts`.
