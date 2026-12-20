@@ -1,5 +1,9 @@
 # Changelog
 
+## v0.4.7 — 2026-12-21
+
+- Switch `@signoff/web` from `@vitejs/plugin-react-swc` to `@vitejs/plugin-react` `6.3.1` (Oxc) and remove `@swc/core`.
+
 ## v0.4.6 — 2026-12-20
 
 - Upgrade `@nocoo/basalt` to `3.7.0` (rebasing the `MultiSelect` `modal` patch), adopt `<SidebarProvider storageKey>`, `SidebarSearch registerShortcut`, and structured `SidebarItem`.
