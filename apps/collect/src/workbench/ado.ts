@@ -786,6 +786,23 @@ export async function collectProjectPulls(opts: {
 	mergeRequirements?: MergeRequirement[];
 }> {
 	const { project, client, now } = opts;
+	const uniqueTargets: KnownOpenPull[] = [];
+	const seenTargets = new Set<string>();
+	for (const target of opts.targets) {
+		const key = `${target.repository.id.toLowerCase()}:${target.number}`;
+		if (seenTargets.has(key)) continue;
+		seenTargets.add(key);
+		uniqueTargets.push(target);
+	}
+	if (uniqueTargets.length === 0) {
+		await opts.onProgress?.(0, 0);
+		return {
+			pulls: [],
+			state: "complete",
+			message: collectionMessage([], [], false),
+		};
+	}
+
 	const startedMs = Date.now();
 	const org = project.organization;
 	const projectKey = project.projectKey;
@@ -797,7 +814,7 @@ export async function collectProjectPulls(opts: {
 	const globalIssues: string[] = [];
 	const allPrs: AdoPullRequestSummary[] = [];
 	await opts.onPhase?.("state", "Reading PR state");
-	for (const target of opts.targets) {
+	for (const target of uniqueTargets) {
 		const summaryObservedAt = summaryClock();
 		const url = adoUrl(
 			`${BASE_URL}/${org}/${encodeURIComponent(projectKey)}`,

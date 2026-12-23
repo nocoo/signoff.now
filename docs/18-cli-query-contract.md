@@ -6,7 +6,7 @@
 ## 1. 给其他项目的保证
 
 - 查询只返回 SignOff 已发布的数据，不执行 `az` / `gh`、不检查源站登录、不等待真实拉取。
-- 本机消费者无需认证，默认连接 `http://127.0.0.1:37042`。需要 Worker 提供缓存服务，不需要打开网页或运行采集器才能查询旧数据。
+- 本机消费者无需认证，默认连接 `http://127.0.0.1:7042`。需要本地服务提供缓存，不需要打开网页或运行采集器才能查询旧数据。
 - `watch add / remove` 修改持久观察列表；`discover` 与 `refresh` 返回排队回执，由执行器稍后完成。
 - 每个 PR 都提供 provider、组织、项目、repository、PR number、内部 ID、源 URL 与各自采集时间，供其他项目进一步调查。
 - PR 列表、观察列表与单条详情是不同查询。观察列表包含等待首次结果的引用，也能包含未显示在网页当前页的 PR。
@@ -70,7 +70,7 @@ signoff pr get 59382 \
 
 | 选项 | 默认 / 规则 |
 | --- | --- |
-| `--api-base <origin>` | `http://127.0.0.1:37042`；仅回环 origin，无 URL 用户信息、不跟随到远端的重定向 |
+| `--api-base <origin>` | `http://127.0.0.1:7042`；仅回环 origin，无 URL 用户信息、不跟随到远端的重定向 |
 | `--source live\|sample` | live；内部映射到现有 cli / demo，绝不自动回退 |
 | `--format json\|table` | json；表格用于人工阅读，不作为脚本契约 |
 | `--pretty` | JSON 缩进；不改变字段和默认格式 |
@@ -296,7 +296,7 @@ bun "$SIGNOFF_CLI" pr get '<完整 PR URL 或 SignOff PR id>'
 
 若 shell / cron / App 的 PATH 中没有 Bun，使用上表中的绝对 Bun 路径。`SIGNOFF_CLI` / `SIGNOFF_REPO` 不是 CLI 内置选项，只供调用方定位文件；`SIGNOFF_QUERY_API_BASE` 才是 CLI 自身读取的服务配置。
 
-本机需已有运行中的 Worker，默认 `http://127.0.0.1:37042`。维护者在新的 SignOff checkout 先执行 `bun install --frozen-lockfile` 和 `bun run build:web`，生成 Wrangler ASSETS 绑定所需的 `apps/web/dist`，再在独立终端运行 `bun run dev:worker`；它应用本地迁移、使用原来的 Wrangler SQLite。复用现有 Worker 的消费者无需重新构建或启动网页。要处理发现任务或持续刷新关注清单，再运行 `bun "$SIGNOFF_CLI" daemon`。复用已启动的服务，每个消费 App 无需另开 daemon。网页无需打开，daemon 停止后仍可查询已有缓存；查询和清单命令都不要求 Azure / GitHub 登录，只有执行采集任务的 daemon 使用 Azure CLI。
+本机需已有运行中的 SignOff 本地服务，默认 `http://127.0.0.1:7042`。维护者在新的 SignOff checkout 先执行 `bun install --frozen-lockfile` 和 `bun run start:all`（或分别运行 `bun run start:web` 与 `bun "$SIGNOFF_CLI" daemon --local`）。若从旧版 `.cloudflare/state` 升级，请先停止旧服务并执行 `bun run db:adopt-local`。复用现有服务的消费者无需重新构建或启动网页。网页无需打开，daemon 停止后仍可查询已有缓存；查询和清单命令都不要求 Azure / GitHub 登录，只有执行采集任务的 daemon 使用 Azure CLI。
 
 Node.js 消费者可直接调用同一入口，以参数数组传递引用：
 

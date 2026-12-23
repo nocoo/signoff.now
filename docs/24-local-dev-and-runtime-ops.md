@@ -6,7 +6,8 @@ Operational reference offloaded from root [AGENTS.md](../AGENTS.md). Architectur
 
 - Browser access must always use the Caddy HTTPS URL `https://signoff.dev.hexly.ai`, never direct `localhost` or `127.0.0.1` URLs. If the Caddy URL is unavailable, diagnose the proxy rather than switching to a direct URL.
 - Single-process local runtime: Caddy forwards HTTPS traffic directly to `scripts/serve.ts` (`Bun.serve` on `127.0.0.1:7042`), which serves `apps/web/dist` (built by `apps/web/build.ts` using Bun 1.5 + Tailwind v4 oxide), mounts `packages/worker/src/index.ts` over `packages/db/src/bun-d1.ts` (`.data/signoff.sqlite`), and optionally runs the embedded local collector loop via an explicit loopback transport.
-- Standalone commands: `bun run dev` (local server + `fs.watch` short-lived rebuilds + SSE `/__dev/reload`, no collector), `bun run start:web` (production web build + local server, no collector), `bun run dev:collector` (standalone CLI daemon), and `bun run db:adopt-local` (one-time WAL-safe migration from legacy `.cloudflare/state` to `.data/signoff.sqlite`).
+- Standalone commands: `bun run dev` (local server + `fs.watch` short-lived rebuilds + SSE `/__dev/reload`, no collector), `bun run start:web` (production web build + local server, no collector), `bun run dev:collector` (standalone CLI `daemon --local`), and `bun run db:adopt-local` (one-time WAL-safe migration from legacy `.cloudflare/state` to `.data/signoff.sqlite`).
+- Cutover order from legacy Miniflare D1: stop running legacy servers → run `bun run db:adopt-local` → run `bun run start:all` (or `dev:all`). Writers refuse to create a blank `.data/signoff.sqlite` while an unadopted legacy D1 database exists unless `SIGNOFF_ALLOW_FRESH_DB=1` is set.
 - Grouped single-process commands:
   - `bun run dev:all` runs `scripts/serve.ts --dev --collector` (single process with SSE rebuilds and embedded local collector).
   - `bun run start:all` builds the frontend first (`build:web`), then runs `scripts/serve.ts --prod --collector`.
@@ -44,24 +45,20 @@ Operational reference offloaded from root [AGENTS.md](../AGENTS.md). Architectur
   - `0022` adds bounded clock-aware publication; `0023` gives shared repository names independent fact time.
   - `0024` adds versioned state machines and bounded observation history; `0025` permits two concurrent claims per project/lane.
 
-## Coverage Boundaries, Local Hook Gaps, and E2E Isolation
+## Coverage Boundaries, Local Hooks, and E2E Isolation
 
-- **Per-package L1 coverage gates** (target: statements, branches, functions, and lines each ≥95%):
-  - `apps/web` (Vitest): four metrics ≥95% on `src/models`, `src/viewmodels`, and `src/lib`; Views and legacy HTTP clients (`activityApi.ts`, `settingsApi.ts`, `statsApi.ts`) remain explicitly excluded.
-  - `apps/gitinfo` (Vitest): statements/functions/lines ≥95%, branches floor 88% (I/O adapters & thin wrappers excluded).
-  - `apps/pulse` (Vitest): statements/functions/lines ≥95%, branches floor 90% (I/O adapters, fs-cache & mock-client excluded).
-  - `packages/domain`, `packages/worker`, `packages/db` (Bun test): lines/functions/statements ≥95%; Bun lacks native branch coverage.
-  - `apps/collect` (Bun test): lines/statements ≥95%, functions floor 93% (inline paging lambdas); Bun lacks native branch coverage.
-  - All Bun coverage gates pass natively on current/latest Bun (`1.4.4+`), which enforces thresholds per file rather than only globally; no local Bun version pin is required.
-- **Local hook behavior vs CI (`quality-slots.yml`)**:
-  - `.husky/pre-commit` exports the staged Git index into a temp directory (`git checkout-index`), requires staged `package.json`/`bun.lock` to match worktree copies, runs `test:coverage` (`L1`), `lint` (`S2`), and `typecheck` (`S1`), and cleans up on exit or interrupt without touching the working tree. `lint-staged` remains check-only for manual use. `G1` and `S3` are `enforced` in CI and `planned` for local `pre-commit`.
-  - `.husky/pre-push` runs `bun run security` (`osv-scanner` on `bun.lock` + `gitleaks` on `upstream..HEAD`, or full history without upstream—not per stdin push ref). Local `B1`, `L4`, and per-ref `pre-push` checks are `planned` (`enforced` in CI).
+- **L1 unit coverage gate** (`bun run test:coverage` via `scripts/test-coverage.ts` + CI `lcov_gate.ts`):
+  - Enforces aggregate `>=90%` lines and `>=90%` functions across `packages/domain`, `packages/db`, `packages/worker`, `apps/collect`, and `apps/web/src/{models,viewmodels,lib}`, plus unimported-file enforcement (`source-globs` in `.github/workflows/quality-slots.yml`).
+  - `apps/web/build.test.ts` runs explicitly in `apps/web` tests and CI `L1` to verify Tailwind v4 oxide output, single deduplicated CSS ordering, and clean-directory safety.
+  - `bun test --coverage` emits no `BRF/BRH` branch records; `apps/web` tests preload `happy-dom` (`apps/web/src/test/happy-dom-setup.ts`) and run with `--isolate`.
+- **Local Git hooks vs CI (`quality-slots.yml`)**:
+  - `.githooks/pre-commit` (`git config core.hooksPath .githooks`) runs `bun fmt --staged --no-script`, `bun lint --staged --no-script --max-warnings=0`, staged-index `bun run typecheck`, and `gitleaks git --staged --no-banner --redact`.
+  - `.githooks/pre-push` runs `bun run security` (`osv-scanner` on `bun.lock` + `gitleaks`).
 - **E2E isolation**:
-  - `bun run test:e2e` (`scripts/test-e2e.ts`) spawns an isolated per-run Wrangler Worker/D1 (`--local --persist-to`, separate SQLite, random ports, `NODE_ENV=test`, `owner.json` ownership guard, process-group cleanup) plus real CLI subprocesses with an injected provider. Pass `bun run test:e2e -- <spec or -g filter>` to target specs.
-  - The legacy Activity shell E2E (`scripts/e2e-06-local.sh`) requires a running disposable loopback Worker (`SIGNOFF_PORT`) and resets named fixture rows in default local D1 plus fixed `.data` fixtures; run it only in a disposable copy, never against daily data.
+  - `bun run test:e2e` (`scripts/test-e2e.ts`) supports both `--runtime=bun` (in-process `scripts/serve.ts --test` + temp SQLite) and `--runtime=workerd` (default; isolated `cf dev --mode test` + `SIGNOFF_CF_PERSIST_PATH` + random ports + process-group cleanup), running real CLI subprocesses with an injected provider. Pass `bun run test:e2e -- --runtime=bun <spec>` or `--shard=1/2` to target specs.
 
 ## Modal Picker Contract
 
 - Set `modal` on Basalt `MultiSelect` inside dialogs so its portaled popover participates in the active dialog scroll and focus lock.
-- The Bun patch (`patches/@nocoo%2Fbasalt@3.5.1.patch`, originally added on Basalt `3.2.1`) exposes Radix Popover's `modal` option and caps height to available viewport space; retain this behavior when upgrading `@nocoo/basalt`.
+- The Bun patch (`patches/@nocoo%2Fbasalt@3.7.0.patch`) exposes Radix Popover's `modal` option and caps height to available viewport space; retain this behavior when upgrading `@nocoo/basalt`.
 - Always verify overflowing dialog pickers with real browser wheel and touch input (`tests/e2e/directory-scroll.spec.ts`); DOM-only selection tests do not exercise modal scroll locks.

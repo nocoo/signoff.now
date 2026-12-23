@@ -4,10 +4,8 @@ coverageReporter = ["text", "lcov"]
 coverageDir = "./coverage"
 coveragePathIgnorePatterns = [
   "src/main.ts",
-  "src/cache/fs-bun.ts",
-  "src/doctor/exec-bun.ts",
+  "src/ado/exec.ts",
   "src/logger.ts",
-  "src/pipeline/client.ts",
   "**/packages/domain/**",
   "../domain/**",
   "**/*.d.ts",

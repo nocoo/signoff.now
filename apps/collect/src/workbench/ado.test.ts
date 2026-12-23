@@ -530,9 +530,92 @@ describe("collectProjectPulls", () => {
 				project,
 				client,
 				now: 1_789_632_000,
-				targets: [],
+				targets: [
+					{
+						id: "pr-1",
+						number: 1,
+						repository: { id: "repo-1", name: "app" },
+					},
+				],
 			}),
 		).rejects.toThrow("az login required");
+	});
+
+	test("short-circuits empty targets before provider auth and collapses duplicate targets", async () => {
+		const project = makeMockProject();
+		let authCalls = 0;
+		const progress: [number, number][] = [];
+		const emptyClient: AdoPagedClient = {
+			checkAuth: async () => {
+				authCalls++;
+			},
+			invalidateToken: () => {},
+			get: async () => {
+				throw new Error("should not fetch for empty targets");
+			},
+			post: async () => ({}),
+			getPage: async () => ({ data: { value: [] }, continuationToken: null }),
+		};
+		const emptyRes = await collectProjectPulls({
+			project,
+			client: emptyClient,
+			now: 1_789_632_000,
+			targets: [],
+			onProgress: async (done, total) => {
+				progress.push([done, total]);
+			},
+		});
+		expect(authCalls).toBe(0);
+		expect(progress).toEqual([[0, 0]]);
+		expect(emptyRes).toEqual({
+			pulls: [],
+			state: "complete",
+			message: "Collected 0 PRs completely.",
+		});
+
+		let summaryFetches = 0;
+		const dupProgress: [number, number][] = [];
+		const dupClient: AdoPagedClient = {
+			checkAuth: async () => {},
+			invalidateToken: () => {},
+			post: async () => ({}),
+			getPage: async () => ({ data: { value: [] }, continuationToken: null }),
+			get: async (url) => {
+				if (url.includes("/pullrequests/42?")) {
+					summaryFetches++;
+					return {
+						pullRequestId: 42,
+						status: "active",
+						title: "Dedup PR",
+						creationDate: "2026-09-17T01:00:00Z",
+						repository: {
+							id: "repo-a",
+							name: "alpha",
+							project: { id: "proj-guid", name: project.name },
+						},
+					};
+				}
+				return { value: [] };
+			},
+		};
+		const dupRes = await collectProjectPulls({
+			project,
+			client: dupClient,
+			now: 1_789_632_000,
+			targets: [
+				{ id: "a1", number: 42, repository: { id: "repo-a", name: "alpha" } },
+				{ id: "a2", number: 42, repository: { id: "REPO-A", name: "alpha" } },
+			],
+			onProgress: async (done, total) => {
+				dupProgress.push([done, total]);
+			},
+		});
+		expect(summaryFetches).toBe(1);
+		expect(dupRes.pulls).toHaveLength(1);
+		expect(dupProgress).toEqual([
+			[0, 1],
+			[1, 1],
+		]);
 	});
 
 	test("keeps PRs with the same id in different repositories", async () => {
