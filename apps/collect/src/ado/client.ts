@@ -14,7 +14,7 @@ import {
 	type CachedAvatar,
 	isAdoAvatarUrl,
 } from "@signoff/domain/avatars";
-import type { ExecFn } from "../doctor/az.ts";
+import type { ExecFn } from "./exec.ts";
 
 /** Azure DevOps' fixed resource id for token acquisition. */
 export const ADO_RESOURCE = "499b84ac-1321-427f-aa17-267ca6975798";

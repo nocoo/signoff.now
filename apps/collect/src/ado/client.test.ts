@@ -1,5 +1,5 @@
 import { describe, expect, test } from "bun:test";
-import type { ExecFn } from "../doctor/az.ts";
+import type { ExecFn } from "./exec.ts";
 import {
 	ADO_API_VERSION,
 	AdoError,

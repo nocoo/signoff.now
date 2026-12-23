@@ -2,11 +2,7 @@ import {
 	parsePullReference,
 	parseRepositoryReference,
 } from "@signoff/domain/monitoring";
-import {
-	type FetchLike,
-	isPipelineClientError,
-	pipelineRequest,
-} from "../pipeline/client";
+import { type FetchLike, httpRequest, isHttpClientError } from "./http";
 import { collectionApiBase } from "./client";
 
 export type QueryOptions = {
@@ -21,7 +17,7 @@ export function queryRequest(
 	body?: unknown,
 ) {
 	return Promise.resolve().then(() =>
-		pipelineRequest(
+		httpRequest(
 			{
 				apiBase: collectionApiBase(
 					options.apiBase ?? process.env.SIGNOFF_QUERY_API_BASE,
@@ -84,7 +80,7 @@ export async function readAllPages<
 		} catch (error) {
 			if (
 				attempt >= 2 ||
-				!isPipelineClientError(error) ||
+				!isHttpClientError(error) ||
 				(error.body as { error?: { code?: string } })?.error?.code !==
 					"SNAPSHOT_CHANGED"
 			)

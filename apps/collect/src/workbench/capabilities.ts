@@ -1,5 +1,5 @@
 import type { ConnectorCapabilities } from "@signoff/domain/connector";
-import type { ExecFn } from "../doctor/az.ts";
+import type { ExecFn } from "../ado/exec.ts";
 
 async function probe(
 	exec: ExecFn,

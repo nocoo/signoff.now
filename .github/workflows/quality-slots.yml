@@ -157,16 +157,13 @@ jobs:
             **/*.d.ts
             **/__integration__/**
             **/index.ts
-            packages/domain/src/types.ts
             packages/db/src/worker-placeholder.ts
             packages/worker/src/types.ts
             packages/worker/src/test/**
             packages/worker/src/middleware/access-jose.ts
             apps/collect/src/main.ts
-            apps/collect/src/cache/fs-bun.ts
-            apps/collect/src/doctor/exec-bun.ts
+            apps/collect/src/ado/exec.ts
             apps/collect/src/logger.ts
-            apps/collect/src/pipeline/client.ts
       - name: Record tested SHA
         id: record-sha
         if: always()

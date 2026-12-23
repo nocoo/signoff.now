@@ -2,7 +2,7 @@ import { existsSync, mkdirSync, readFileSync, watch } from "node:fs";
 import path from "node:path";
 import { openBunD1 } from "../packages/db/src/bun-d1.ts";
 import { createAdoClient } from "../apps/collect/src/ado/client.ts";
-import { defaultExec } from "../apps/collect/src/doctor/exec-bun.ts";
+import { defaultExec } from "../apps/collect/src/ado/exec.ts";
 import { createRuntimeLogger } from "../apps/collect/src/runtime-log.ts";
 import { createCollectionClient } from "../apps/collect/src/workbench/client.ts";
 import { measuredAdoFetch } from "../apps/collect/src/workbench/network.ts";

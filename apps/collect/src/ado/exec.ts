@@ -1,6 +1,9 @@
 /** Real process spawn — excluded from unit coverage. Runs under Bun and Node. */
 import { spawn } from "node:child_process";
-import type { ExecFn, ExecResult } from "./az.ts";
+
+export type ExecResult = { exitCode: number; stdout: string; stderr: string };
+
+export type ExecFn = (cmd: string, args: string[]) => Promise<ExecResult>;
 
 export const defaultExec: ExecFn = (cmd, args): Promise<ExecResult> =>
 	new Promise((resolve, reject) => {

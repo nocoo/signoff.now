@@ -7,7 +7,7 @@ import {
 	connectorMeSchema,
 } from "@signoff/domain/connector";
 import pkg from "../../../../package.json" with { type: "json" };
-import type { FetchLike } from "../pipeline/client.ts";
+import type { FetchLike } from "./http.ts";
 import {
 	type ConnectorConfig,
 	type ConnectorStore,

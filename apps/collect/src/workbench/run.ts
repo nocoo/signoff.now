@@ -10,7 +10,7 @@ import {
 	type AdoPagedClient,
 } from "../ado/client.ts";
 import type { Logger } from "../logger.ts";
-import { isPipelineClientError } from "../pipeline/client.ts";
+import { isHttpClientError } from "./http.ts";
 import {
 	collectProjectPulls,
 	discoverRepositories,
@@ -36,7 +36,7 @@ export function collectionError(error: unknown): {
 							: "invalid_data",
 			message: error.message,
 		};
-	if (isPipelineClientError(error)) {
+	if (isHttpClientError(error)) {
 		const body = error.body as { error?: string | { message?: string } } | null;
 		return {
 			kind: "unavailable",
@@ -357,7 +357,7 @@ export async function runCollectionOnce(opts: RunOptions): Promise<{
 					if (
 						progressError ||
 						opts.signal?.aborted ||
-						isPipelineClientError(error) ||
+						isHttpClientError(error) ||
 						(error instanceof AdoError && error.kind === "unauthenticated")
 					)
 						throw error;

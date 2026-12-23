@@ -25,11 +25,7 @@ import {
 	workbenchSchema,
 } from "@signoff/domain/workbench";
 import { z } from "zod";
-import {
-	type FetchLike,
-	isPipelineClientError,
-	pipelineRequest,
-} from "../pipeline/client.ts";
+import { type FetchLike, httpRequest, isHttpClientError } from "./http.ts";
 import { connectorHeaders } from "./connector.ts";
 import type { ConnectorConfig } from "./connector-config.ts";
 
@@ -108,7 +104,7 @@ export function createCollectionClient(
 	) => {
 		for (let attempt = 0; ; attempt++) {
 			try {
-				return await pipelineRequest(
+				return await httpRequest(
 					path === "/api/collector/network"
 						? { ...config, timeoutMs: 2000 }
 						: path === "/api/ai/tick"
@@ -122,7 +118,7 @@ export function createCollectionClient(
 				if (
 					!retrySafe ||
 					attempt >= 2 ||
-					!isPipelineClientError(error) ||
+					!isHttpClientError(error) ||
 					![500, 502, 503, 504].includes(error.status)
 				)
 					throw error;

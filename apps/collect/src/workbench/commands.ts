@@ -28,7 +28,7 @@ import { projectSchema } from "@signoff/domain/workbench";
 import { type Command, CommanderError, Option } from "commander";
 import { z } from "zod";
 import { version } from "../../../../package.json";
-import { isPipelineClientError } from "../pipeline/client";
+import { isHttpClientError } from "./http";
 import { registerConnectorCommands } from "./connector-commands";
 import { measuredAdoFetch } from "./network";
 import { parsePrArgument, queryRequest, readAllPages } from "./query-client";
@@ -566,7 +566,7 @@ export function registerWorkbenchCommands(program: Command) {
 					results.push(...response.results);
 				} catch (error) {
 					if (
-						!isPipelineClientError(error) ||
+						!isHttpClientError(error) ||
 						![400, 404, 409, 422].includes(error.status)
 					) {
 						if (results.length) print({ results }, command);
@@ -653,7 +653,7 @@ export function registerWorkbenchCommands(program: Command) {
 	const daemon = async (command: Command) => {
 		const { createCollectionClient } = await import("./client");
 		const { createAdoClient } = await import("../ado/client");
-		const { defaultExec } = await import("../doctor/exec-bun");
+		const { defaultExec } = await import("../ado/exec");
 		const { watchCollections } = await import("./run");
 		const { createRuntimeLogger } = await import("../runtime-log");
 		const stop = new AbortController();

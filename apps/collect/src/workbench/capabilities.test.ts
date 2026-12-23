@@ -1,5 +1,5 @@
 import { expect, test } from "bun:test";
-import type { ExecFn } from "../doctor/az.ts";
+import type { ExecFn } from "../ado/exec.ts";
 import { detectCapabilities } from "./capabilities.ts";
 
 test("reports installed and signed-in tools without requesting login", async () => {
