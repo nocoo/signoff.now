@@ -2321,3 +2321,259 @@ test("lifecycle filter counts retain drafts and history while draft mode filters
 		});
 	}
 });
+
+test("mixed Unicode and Kelvin search uses authoritative single action and stays within D1 limits", async () => {
+	seedProject(sqlite, { repositories: [] });
+	seedPull(sqlite, {
+		id: "pull-cafe-watched",
+		number: 1,
+		externalId: "1",
+		title: "Café watched pending",
+		targetBranch: "main",
+		author: { id: "u-cafe", name: "Café Author" },
+	});
+	await addObservation(
+		sqlite.db,
+		"cli",
+		{ pullId: "pull-cafe-watched" },
+		PR_TEST_NOW,
+	);
+	seedPull(sqlite, {
+		id: "pull-cafe-unwatched",
+		number: 2,
+		externalId: "2",
+		title: "Café unwatched",
+		targetBranch: "main",
+		author: { id: "u-unwatched", name: "Unwatched Author" },
+	});
+	seedPull(sqlite, {
+		id: "pull-kelvin",
+		number: 3,
+		externalId: "3",
+		title: "Café \u212Aelvin ÜBER \u0130stanbul 审阅",
+		targetBranch: "release/1",
+		author: { id: "u-kelvin", name: "Kelvin Author" },
+	});
+
+	// Watched pending PR has action "Waiting for a current evaluation.", NOT unwatched "classification".
+	const mixed = pullListSchema.parse(
+		await (
+			await request(
+				`/api/query/v1/prs?q=${encodeURIComponent("café classification")}`,
+			)
+		).json(),
+	);
+	expect(mixed.data.map((p) => p.id)).toEqual(["pull-cafe-unwatched"]);
+	expect(mixed.page.total).toBe(1);
+	expect(mixed.authors.map((a) => a.name)).toEqual(["Unwatched Author"]);
+
+	// Kelvin sign (U+212A) folds to ASCII 'k' in JS toLowerCase().
+	const kelvin = pullListSchema.parse(
+		await (await request("/api/query/v1/prs?q=kelvin")).json(),
+	);
+	expect(kelvin.data.map((p) => p.id)).toEqual(["pull-kelvin"]);
+	expect(kelvin.authors.map((a) => a.name)).toEqual(["Kelvin Author"]);
+
+	const mixedKelvin = pullListSchema.parse(
+		await (
+			await request(
+				`/api/query/v1/prs?q=${encodeURIComponent("café kelvin über 审阅")}`,
+			)
+		).json(),
+	);
+	expect(mixedKelvin.data.map((p) => p.id)).toEqual(["pull-kelvin"]);
+
+	// 400-token 1,000-character query must stay well below D1 100-param and 100 KB SQL limits.
+	const observedStats: { sqlLen: number; bindCount: number }[] = [];
+	const origPrepare = sqlite.db.prepare.bind(sqlite.db);
+	const spyDb = {
+		prepare(sql: string) {
+			const stmt = origPrepare(sql);
+			const origBind = stmt.bind.bind(stmt);
+			stmt.bind = (...args: unknown[]) => {
+				observedStats.push({ sqlLen: sql.length, bindCount: args.length });
+				return origBind(...args);
+			};
+			return stmt;
+		},
+		batch: sqlite.db.batch.bind(sqlite.db),
+	} as unknown as D1Database;
+	const longQuery = Array.from({ length: 400 }, (_, i) =>
+		String.fromCharCode(97 + (i % 26)),
+	).join(" ");
+	expect(longQuery.length).toBeLessThanOrEqual(1000);
+	await queryPulls(
+		spyDb,
+		"cli",
+		parseQuery(
+			new URLSearchParams({
+				q: longQuery,
+				author: JSON.stringify(["ado", "test-org", "u-kelvin"]),
+			}),
+		),
+		PR_TEST_NOW,
+	);
+	expect(Math.max(...observedStats.map((s) => s.bindCount))).toBeLessThan(30);
+	expect(Math.max(...observedStats.map((s) => s.sqlLen))).toBeLessThan(10_000);
+});
+
+test("omitted checksObservedAt hydrates unwatched open PRs for progress sort and cursor paging", async () => {
+	seedProject(sqlite, { repositories: [] });
+	const pullA = seedPull(sqlite, {
+		id: "pull-a-empty",
+		number: 1,
+		externalId: "1",
+		coverage: "complete",
+		checksObservedAt: PR_TEST_NOW,
+		policies: [],
+		builds: [],
+		reviewers: [],
+		requiredApprovals: 0,
+	});
+	const pullB = seedPull(sqlite, {
+		id: "pull-b-omitted",
+		number: 2,
+		externalId: "2",
+		coverage: "complete",
+		policies: [
+			{
+				id: "pol-1",
+				name: "Rejected Evidence",
+				kind: "policy",
+				required: true,
+				state: "passed",
+				detail: "",
+				owner: "Ops",
+				evidence: { status: "rejected" },
+			},
+		],
+		builds: [],
+		reviewers: [],
+		requiredApprovals: 0,
+	});
+	// Remove checksObservedAt key to simulate older snapshots with omitted field.
+	const rawB = JSON.parse(JSON.stringify(pullB)) as Record<string, unknown>;
+	delete rawB.checksObservedAt;
+	sqlite.raw
+		.query("UPDATE pull_requests SET snapshot=? WHERE id=?")
+		.run(JSON.stringify(rawB), pullB.id);
+	expect(pullA.id).toBe("pull-a-empty");
+
+	const ascPage1 = pullListSchema.parse(
+		await (
+			await request("/api/query/v1/prs?sort=progress&direction=asc&limit=1")
+		).json(),
+	);
+	expect(ascPage1.data.map((p) => p.id)).toEqual(["pull-b-omitted"]);
+	expect(ascPage1.data[0]?.checks).toMatchObject({
+		checksPassed: 0,
+		checksTotal: 1,
+	});
+	const ascPage2 = pullListSchema.parse(
+		await (
+			await request(
+				`/api/query/v1/prs?sort=progress&direction=asc&limit=1&cursor=${encodeURIComponent(ascPage1.page.nextCursor!)}`,
+			)
+		).json(),
+	);
+	expect(ascPage2.data.map((p) => p.id)).toEqual(["pull-a-empty"]);
+
+	const desc = pullListSchema.parse(
+		await (
+			await request("/api/query/v1/prs?sort=progress&direction=desc&limit=2")
+		).json(),
+	);
+	expect(desc.data.map((p) => p.id)).toEqual([
+		"pull-a-empty",
+		"pull-b-omitted",
+	]);
+});
+
+test("/repos excludes draft-only gates from mergeRequirements and scopes skipped counts by collectionId", async () => {
+	seedProject(sqlite, { repositories: [], mergeRequirements: [] });
+	sqlite.raw
+		.query(
+			"INSERT INTO workbench_repositories (project_id, repository_id, name, discovery_state) VALUES ('live-project', 'repo-1', 'web-app', 'complete')",
+		)
+		.run();
+	seedPull(sqlite, {
+		id: "pull-main-in-col",
+		number: 1,
+		externalId: "1",
+		targetBranch: "main",
+		draft: false,
+		policies: [],
+		builds: [],
+		reviewers: [],
+		requiredApprovals: 0,
+	});
+	seedPull(sqlite, {
+		id: "pull-release-outside",
+		number: 2,
+		externalId: "2",
+		targetBranch: "release/1.0",
+		draft: false,
+		policies: [],
+		builds: [],
+		reviewers: [],
+		requiredApprovals: 0,
+	});
+	seedPull(sqlite, {
+		id: "pull-draft-only-gate",
+		number: 3,
+		externalId: "3",
+		targetBranch: "main",
+		draft: true,
+		policies: [
+			{
+				id: "draft-gate",
+				name: "Draft Only Policy",
+				kind: "policy",
+				required: true,
+				state: "failed",
+				detail: "",
+				owner: "Sec",
+			},
+		],
+		builds: [],
+		reviewers: [],
+		requiredApprovals: 0,
+	});
+	sqlite.raw
+		.query(
+			"INSERT INTO pr_collections (id, source, name, icon, color, description, created_at, updated_at) VALUES ('col-1', 'cli', 'Focus', 'folder', '#2563eb', '', 1, 1)",
+		)
+		.run();
+	sqlite.raw
+		.query(
+			"INSERT INTO pr_collection_members (collection_id, pull_id, added_at) VALUES ('col-1', 'pull-main-in-col', 1)",
+		)
+		.run();
+
+	const scopedBefore = repoListSchema.parse(
+		await (await request("/api/query/v1/repos?collectionId=col-1")).json(),
+	);
+	expect(
+		scopedBefore.projects[0]?.mergeRequirements?.some(
+			(g) => g.name === "Draft Only Policy",
+		),
+	).toBe(false);
+	expect(scopedBefore.data[0]?.counts.skipped).toBe(0);
+
+	// Watching the outside release PR must not change the collection-scoped skipped count.
+	await addObservation(
+		sqlite.db,
+		"cli",
+		{ pullId: "pull-release-outside" },
+		PR_TEST_NOW,
+	);
+	const scopedAfter = repoListSchema.parse(
+		await (await request("/api/query/v1/repos?collectionId=col-1")).json(),
+	);
+	expect(scopedAfter.data[0]?.counts.skipped).toBe(0);
+
+	const unscoped = repoListSchema.parse(
+		await (await request("/api/query/v1/repos")).json(),
+	);
+	expect(unscoped.data[0]?.counts.skipped).toBe(1);
+});

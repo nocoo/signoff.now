@@ -172,9 +172,38 @@ test("repository catalogs respect provider scopes and retain descriptions across
 });
 
 test("catalog includes gates appearing only on late PRs and PUT matches fresh GET without re-scanning", async () => {
+	// Seed >100 distinct PRs (unique IDs + matching externalId) so first and late gates both stay present.
+	seedPull(sqlite, {
+		id: "pull-first-gate",
+		number: 2,
+		externalId: "2",
+		policies: [
+			{
+				id: "first-only-gate",
+				name: "First Policy Gate",
+				kind: "policy",
+				required: false,
+				state: "passed",
+				detail: "",
+				owner: "Core",
+			},
+		],
+	});
+	for (let n = 3; n <= 120; n++) {
+		seedPull(sqlite, {
+			id: `pull-mid-${n}`,
+			number: n,
+			externalId: String(n),
+			policies: [],
+			builds: [],
+			reviewers: [],
+			requiredApprovals: 0,
+		});
+	}
 	const late = seedPull(sqlite, {
 		id: "pull-late",
 		number: 150,
+		externalId: "150",
 		policies: [
 			{
 				id: "late-only-gate",
@@ -188,7 +217,14 @@ test("catalog includes gates appearing only on late PRs and PUT matches fresh GE
 		],
 	});
 	expect(late.number).toBe(150);
+	const rowCount = sqlite.raw
+		.query<{ n: number }, []>("SELECT COUNT(*) AS n FROM pull_requests")
+		.get()?.n;
+	expect(rowCount).toBe(121);
 	const before = await page("/state-machines/live-project");
+	expect(
+		before.catalog.find((g) => g.name === "First Policy Gate"),
+	).toBeDefined();
 	const gate = before.catalog.find((g) => g.name === "Late Security Gate");
 	expect(gate).toBeDefined();
 	const updatedInstructions = before.instructions.map((item) =>
@@ -205,6 +241,12 @@ test("catalog includes gates appearing only on late PRs and PUT matches fresh GE
 	const putBody = await putRes.json();
 	const fresh = await page("/state-machines/live-project");
 	expect(putBody).toEqual(fresh);
+	expect(
+		fresh.catalog.find((g) => g.name === "First Policy Gate"),
+	).toBeDefined();
+	expect(
+		fresh.catalog.find((g) => g.name === "Late Security Gate"),
+	).toBeDefined();
 });
 
 test("history is scoped, bounded to 12 hours and reports evidence without invented readiness", async () => {
