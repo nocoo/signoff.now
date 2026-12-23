@@ -26,7 +26,7 @@
 	},
 	"scripts": {
 		"dev": "bun run scripts/serve.ts --dev --no-collector",
-		"dev:collector": "bun run apps/collect/src/main.ts daemon",
+		"dev:collector": "bun run apps/collect/src/main.ts daemon --local",
 		"dev:all": "bun run scripts/serve.ts --dev --collector",
 		"start:web": "bun run build:web && bun run scripts/serve.ts --prod --no-collector",
 		"start:all": "bun run build:web && bun run scripts/serve.ts --prod --collector",

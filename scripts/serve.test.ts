@@ -1,5 +1,5 @@
 import { describe, expect, test } from "bun:test";
-import { mkdtempSync, rmSync, writeFileSync } from "node:fs";
+import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import path from "node:path";
 import { createCollectionClient } from "../apps/collect/src/workbench/client.ts";
@@ -8,9 +8,16 @@ import workerApp from "../packages/worker/src/index.ts";
 import {
 	buildChildEnv,
 	createLoopbackTransport,
+	createSseBroker,
+	DEFAULT_LOCAL_DB_PATH,
 	loadLocalWorkerEnv,
+	parseCliArgs,
 	parseDevVars,
+	serveStaticAsset,
+	startDevRebuildWatcher,
 	startLocalServer,
+	TEST_AI_ENCRYPTION_KEY,
+	validateListenHost,
 } from "./serve.ts";
 
 describe("scripts/serve LoopbackTransport & local Bun runtime", () => {
@@ -19,8 +26,9 @@ describe("scripts/serve LoopbackTransport & local Bun runtime", () => {
 		const env = loadLocalWorkerEnv({
 			db: mem.db,
 			mode: "test",
-			processEnv: {},
+			processEnv: { SIGNOFF_AI_ENCRYPTION_KEY: "should-be-ignored" },
 		});
+		expect(env.SIGNOFF_AI_ENCRYPTION_KEY).toBe(TEST_AI_ENCRYPTION_KEY);
 		const origin = "http://127.0.0.1:7042";
 		const transport = createLoopbackTransport(workerApp, env, origin);
 		const api = createCollectionClient({
@@ -66,6 +74,47 @@ describe("scripts/serve LoopbackTransport & local Bun runtime", () => {
 		}
 	});
 
+	test("validates loopback listen host, CLI args, and --test mode isolation without opening listeners", async () => {
+		expect(() => validateListenHost("0.0.0.0")).toThrow(/loopback host/);
+		expect(() => validateListenHost("example.com")).toThrow(/loopback host/);
+		expect(validateListenHost("127.0.0.1")).toBe("127.0.0.1");
+		expect(validateListenHost("::1")).toBe("::1");
+		expect(validateListenHost("localhost")).toBe("localhost");
+
+		expect(() => parseCliArgs(["--host"])).toThrow(/requires a value/);
+		expect(() => parseCliArgs(["--port", "abc"])).toThrow(/Invalid --port/);
+		expect(() => parseCliArgs(["--db", "--dev"])).toThrow(/requires a value/);
+
+		await expect(
+			startLocalServer({
+				mode: "prod",
+				hostname: "0.0.0.0",
+				port: 0,
+				dbPath: ":memory:",
+			}),
+		).rejects.toThrow(/loopback host/);
+
+		await expect(
+			startLocalServer({
+				mode: "test",
+				port: 0,
+				dbPath: DEFAULT_LOCAL_DB_PATH,
+			}),
+		).rejects.toThrow(/daily local database/);
+
+		// --test without --db defaults to genuine :memory: handle (no on-disk file created).
+		const memServer = await startLocalServer({
+			mode: "test",
+			port: 0,
+		});
+		try {
+			const res = await fetch(`${memServer.origin}/api/live`);
+			expect(res.status).toBe(200);
+		} finally {
+			await memServer.stop();
+		}
+	});
+
 	test("buildChildEnv strips server secrets and loadLocalWorkerEnv honors .dev.vars", () => {
 		const clean = buildChildEnv({
 			PATH: "/usr/bin",
@@ -82,13 +131,26 @@ describe("scripts/serve LoopbackTransport & local Bun runtime", () => {
 		});
 	});
 
-	test("startLocalServer serves API, static assets, SPA fallback, 404 on missing assets, and SSE", async () => {
+	test("startLocalServer serves API, static files, SPA fallback, 404 on directories/dotfiles/missing assets, and SSE", async () => {
 		const dir = mkdtempSync(path.join(tmpdir(), "signoff-serve-test-"));
 		const assetsDir = path.join(dir, "dist");
 		const dbPath = path.join(dir, "app.sqlite");
 		const runningAssets = path.join(assetsDir, "assets");
+		mkdirSync(path.join(assetsDir, "learn"), { recursive: true });
 		await Bun.write(path.join(assetsDir, "index.html"), "<html>ok</html>");
 		await Bun.write(path.join(runningAssets, "main-abc.js"), "console.log(1)");
+		await Bun.write(path.join(assetsDir, ".signoff-web-dist"), "{}");
+
+		// Directories and hidden files must return 404 for both GET and HEAD.
+		for (const method of ["GET", "HEAD"] as const) {
+			for (const p of ["/assets", "/learn", "/.signoff-web-dist"]) {
+				const res = serveStaticAsset(
+					new Request(`http://127.0.0.1:7042${p}`, { method }),
+					assetsDir,
+				);
+				expect(res?.status).toBe(404);
+			}
+		}
 
 		const server = await startLocalServer({
 			mode: "dev",
@@ -112,6 +174,9 @@ describe("scripts/serve LoopbackTransport & local Bun runtime", () => {
 			const missingJs = await fetch(`${server.origin}/assets/missing.js`);
 			expect(missingJs.status).toBe(404);
 
+			const dirRes = await fetch(`${server.origin}/assets`);
+			expect(dirRes.status).toBe(404);
+
 			const missingApi = await fetch(`${server.origin}/api/does-not-exist`);
 			expect(missingApi.status).toBe(404);
 
@@ -132,6 +197,71 @@ describe("scripts/serve LoopbackTransport & local Bun runtime", () => {
 			await server.stop();
 			rmSync(dir, { recursive: true, force: true });
 		}
+	});
+
+	test("graceful stop drains in-flight DB handler (>2s), shares stop promise, and terminates active DEV build", async () => {
+		let handlerStarted!: () => void;
+		const startedPromise = new Promise<void>((resolve) => {
+			handlerStarted = resolve;
+		});
+		let dbWorkedAfterDelay = false;
+
+		const slowServer = await startLocalServer({
+			mode: "test",
+			port: 0,
+			dbPath: ":memory:",
+			app: {
+				async fetch(_req, env) {
+					handlerStarted();
+					await Bun.sleep(2200);
+					// Must still be able to query D1 cleanly because stop() waits for in-flight work before closing SQLite.
+					const row = await env.DB.prepare("SELECT 42 AS n").first<{
+						n: number;
+					}>();
+					dbWorkedAfterDelay = row?.n === 42;
+					return new Response("drained");
+				},
+			},
+		});
+
+		const reqPromise = fetch(`${slowServer.origin}/api/slow`);
+		await startedPromise;
+		// Repeated stop() calls share the same draining promise.
+		const stopA = slowServer.stop();
+		const stopB = slowServer.stop();
+		expect(stopA).toBe(stopB);
+		const res = await reqPromise;
+		await stopA;
+		expect(res.status).toBe(200);
+		expect(await res.text()).toBe("drained");
+		expect(dbWorkedAfterDelay).toBe(true);
+
+		// Stopping DEV watcher kills and awaits any active child build process.
+		const ac = new AbortController();
+		const sse = createSseBroker();
+		let childExited = false;
+		const watcher = startDevRebuildWatcher(
+			path.join(tmpdir(), "signoff-unused-assets"),
+			sse,
+			ac.signal,
+			() => {
+				const proc = Bun.spawn(["sleep", "30"], {
+					stdout: "ignore",
+					stderr: "ignore",
+				});
+				void proc.exited.then(() => {
+					childExited = true;
+				});
+				return proc;
+			},
+		);
+		const buildPromise = watcher.triggerBuild();
+		await Bun.sleep(50);
+		ac.abort();
+		await watcher.stop();
+		await buildPromise;
+		sse.closeAll();
+		expect(childExited).toBe(true);
 	});
 
 	test("loadLocalWorkerEnv reads .dev.vars key before process env", () => {

@@ -1,16 +1,15 @@
-import { mkdirSync } from "node:fs";
-import path from "node:path";
-import { openBunD1 } from "../packages/db/src/bun-d1.ts";
 import { demoWorkspace } from "../packages/domain/src/demo.js";
 import { demoDirectoryStatements } from "../packages/worker/src/lib/demo-directory";
-import { DEFAULT_LOCAL_DB_PATH } from "./serve.ts";
+import { openLocalDbForWrite } from "./local-db.ts";
 
 // This command has no remote option. Directory-only preserves project settings.
-const directoryOnly =
-	process.argv.length === 3 && process.argv[2] === "--directory-only";
-if (process.argv.length > 2 && !directoryOnly)
+const args = process.argv.slice(2);
+const directoryOnly = args.includes("--directory-only");
+const allowFresh = args.includes("--fresh");
+const unknown = args.filter((a) => a !== "--directory-only" && a !== "--fresh");
+if (unknown.length > 0)
 	throw new Error(
-		"db:seed:local only accepts --directory-only and writes local SQLite",
+		"db:seed:local only accepts --directory-only and --fresh and writes local SQLite",
 	);
 const fixture = demoWorkspace(Math.floor(Date.now() / 1000));
 const sql = (value: string | number | null) =>
@@ -45,11 +44,7 @@ const seedSql = [
 	...demoDirectoryStatements(fixture),
 ].join("\n");
 
-const dbPath = path.resolve(
-	process.env.SIGNOFF_LOCAL_DB_PATH ?? DEFAULT_LOCAL_DB_PATH,
-);
-mkdirSync(path.dirname(dbPath), { recursive: true });
-const handle = openBunD1(dbPath, { migrate: true });
+const { handle } = openLocalDbForWrite({ migrate: true, allowFresh });
 try {
 	handle.raw.exec("BEGIN IMMEDIATE");
 	try {

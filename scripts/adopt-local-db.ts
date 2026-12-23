@@ -1,12 +1,11 @@
 import { Database } from "bun:sqlite";
+import { createHash } from "node:crypto";
 import {
-	closeSync,
 	copyFileSync,
 	existsSync,
+	linkSync,
 	mkdirSync,
-	openSync,
-	readdirSync,
-	renameSync,
+	readFileSync,
 	rmSync,
 	statfsSync,
 	statSync,
@@ -16,20 +15,22 @@ import { createServer } from "node:net";
 import path from "node:path";
 import {
 	defaultMigrationsDir,
+	listMigrationFiles,
 	validateMigrationLedger,
 } from "../packages/db/src/migrate.ts";
+import { D1_DATABASE_ID } from "../packages/worker/cloudflare.config.ts";
 import { openKey } from "../packages/worker/src/ai/secrets.ts";
 import {
-	DEFAULT_DEV_VARS_PATH,
-	DEFAULT_LOCAL_DB_PATH,
-	readDevVarsFile,
-} from "./serve.ts";
+	acquireExclusiveLock,
+	DEFAULT_MINIFLARE_D1_DIR,
+	expectedMiniflareD1Path,
+	resolveLocalDbPath,
+	withLocalDbCutoverLock,
+} from "./local-db.ts";
+import { DEFAULT_DEV_VARS_PATH, readDevVarsFile } from "./serve.ts";
 
 const rootDir = path.resolve(import.meta.dir, "..");
-export const DEFAULT_MINIFLARE_D1_DIR = path.join(
-	rootDir,
-	"packages/worker/.cloudflare/state/v3/d1",
-);
+export const REQUIRED_ADOPTION_MIGRATION_FLOOR = "0050_ai_magpie_mode.sql";
 
 const ACTIVE_TABLES = [
 	"projects",
@@ -43,8 +44,11 @@ const ACTIVE_TABLES = [
 	"ai_settings",
 ] as const;
 
+const SAFETY_MARGIN_BYTES = 64 * 1024 * 1024;
+
 export type AdoptOptions = {
 	sourceDir?: string;
+	databaseId?: string;
 	targetPath?: string;
 	backupRoot?: string;
 	migrationsDir?: string;
@@ -52,6 +56,12 @@ export type AdoptOptions = {
 	processEnv?: NodeJS.ProcessEnv;
 	checkPorts?: number[];
 	skipProcessCheck?: boolean;
+	getFreeBytes?: (dirPath: string) => number;
+	onBeforeInstall?: (ctx: {
+		sourcePath: string;
+		targetPath: string;
+		tmpTarget: string;
+	}) => void | Promise<void>;
 };
 
 export type AdoptReport = {
@@ -63,59 +73,77 @@ export type AdoptReport = {
 	verifiedAiCiphertext: boolean;
 };
 
-function hasCoreTables(filePath: string): boolean {
-	const db = new Database(filePath, { readonly: true });
-	try {
-		const names = new Set(
-			db
-				.query<{ name: string }, []>(
-					"SELECT name FROM sqlite_master WHERE type='table'",
-				)
-				.all()
-				.map((r) => r.name),
-		);
-		return (
-			names.has("d1_migrations") &&
-			names.has("projects") &&
-			names.has("pull_requests")
-		);
-	} catch {
-		return false;
-	} finally {
-		db.close();
+type FileDigest = {
+	exists: boolean;
+	size: number;
+	mtimeMs: number;
+	sha256: string;
+};
+
+type TripletFingerprint = {
+	main: FileDigest;
+	wal: FileDigest;
+	shm: FileDigest;
+};
+
+function digestFile(filePath: string): FileDigest {
+	if (!existsSync(filePath)) {
+		return { exists: false, size: 0, mtimeMs: 0, sha256: "" };
 	}
+	const st = statSync(filePath);
+	const sha256 = createHash("sha256")
+		.update(readFileSync(filePath))
+		.digest("hex");
+	return { exists: true, size: st.size, mtimeMs: st.mtimeMs, sha256 };
 }
 
-export function findMiniflareD1File(sourceDir: string): string {
+function fingerprintTriplet(sqlitePath: string): TripletFingerprint {
+	return {
+		main: digestFile(sqlitePath),
+		wal: digestFile(`${sqlitePath}-wal`),
+		shm: digestFile(`${sqlitePath}-shm`),
+	};
+}
+
+function sameDigest(a: FileDigest, b: FileDigest, checkMtime = true): boolean {
+	return (
+		a.exists === b.exists &&
+		a.size === b.size &&
+		a.sha256 === b.sha256 &&
+		(!checkMtime || a.mtimeMs === b.mtimeMs)
+	);
+}
+
+function sameTriplet(
+	a: TripletFingerprint,
+	b: TripletFingerprint,
+	checkMtime = true,
+): boolean {
+	return (
+		sameDigest(a.main, b.main, checkMtime) &&
+		sameDigest(a.wal, b.wal, checkMtime) &&
+		sameDigest(a.shm, b.shm, checkMtime)
+	);
+}
+
+/**
+ * Resolves the exact Miniflare D1 SQLite path for the configured D1 UUID.
+ * Never opens SQLite against the source directory so rollback sidecars remain untouched.
+ */
+export function findMiniflareD1File(
+	sourceDir: string,
+	databaseId = D1_DATABASE_ID,
+): string {
 	if (!existsSync(sourceDir)) {
 		throw new Error(`Miniflare D1 directory does not exist: ${sourceDir}`);
 	}
-	const candidates: string[] = [];
-	const walk = (dir: string) => {
-		for (const entry of readdirSync(dir, { withFileTypes: true })) {
-			const full = path.join(dir, entry.name);
-			if (entry.isDirectory()) {
-				walk(full);
-			} else if (
-				entry.isFile() &&
-				entry.name.endsWith(".sqlite") &&
-				entry.name !== "metadata.sqlite" &&
-				hasCoreTables(full)
-			) {
-				candidates.push(full);
-			}
-		}
-	};
-	walk(sourceDir);
-	if (candidates.length === 0) {
-		throw new Error(`No SignOff application SQLite found under ${sourceDir}`);
-	}
-	if (candidates.length > 1) {
+	const expected = expectedMiniflareD1Path(sourceDir, databaseId);
+	if (!existsSync(expected) || !statSync(expected).isFile()) {
 		throw new Error(
-			`Ambiguous SQLite sources under ${sourceDir}: ${candidates.join(", ")}`,
+			`Expected Miniflare D1 database for binding ${databaseId} not found at ${expected}`,
 		);
 	}
-	return candidates[0] as string;
+	return expected;
 }
 
 async function assertPortFree(port: number): Promise<void> {
@@ -134,25 +162,35 @@ async function assertPortFree(port: number): Promise<void> {
 	});
 }
 
-function assertFileNotOpen(filePath: string): void {
-	const proc = Bun.spawnSync(["lsof", "-F", "p", filePath], {
+function assertFileNotOpen(sqlitePath: string): void {
+	const paths = [sqlitePath, `${sqlitePath}-wal`, `${sqlitePath}-shm`].filter(
+		(p) => existsSync(p),
+	);
+	const proc = Bun.spawnSync(["lsof", "-F", "p", "--", ...paths], {
 		stdout: "pipe",
-		stderr: "ignore",
+		stderr: "pipe",
 	});
-	if (proc.exitCode === 0 && proc.stdout.toString().trim().length > 0) {
+	const stdout = proc.stdout.toString().trim();
+	const stderr = proc.stderr.toString().trim();
+	if (proc.exitCode === 0 && stdout.length > 0) {
 		throw new Error(
-			`Another process currently holds ${filePath}. Stop workerd/cf dev before adoption.`,
+			`Another process currently holds ${sqlitePath}. Stop workerd/cf dev before adoption.`,
+		);
+	}
+	if (proc.exitCode !== 1 || stderr.length > 0) {
+		throw new Error(
+			`Could not verify that ${sqlitePath} has no active file handles (lsof exit ${proc.exitCode}${stderr ? `: ${stderr}` : ""}).`,
 		);
 	}
 }
 
-function totalSourceBytes(filePath: string): number {
-	let bytes = statSync(filePath).size;
-	for (const suffix of ["-wal", "-shm"]) {
-		const side = `${filePath}${suffix}`;
-		if (existsSync(side)) bytes += statSync(side).size;
-	}
-	return bytes;
+function defaultGetFreeBytes(dirPath: string): number {
+	const fsStat = statfsSync(dirPath);
+	return Number(fsStat.bavail) * Number(fsStat.bsize);
+}
+
+function sameFilesystem(dirA: string, dirB: string): boolean {
+	return statSync(dirA).dev === statSync(dirB).dev;
 }
 
 function countActiveRows(db: Database): Record<string, number> {
@@ -176,156 +214,248 @@ function copyWalTriplet(srcSqlite: string, dstSqlite: string): void {
 	}
 }
 
+function assertMigrationFloor(
+	applied: Set<string>,
+	migrationsDir: string,
+): void {
+	const files = listMigrationFiles(migrationsDir);
+	const floorIndex = files.indexOf(REQUIRED_ADOPTION_MIGRATION_FLOOR);
+	if (floorIndex === -1) {
+		throw new Error(
+			`Required adoption floor migration ${REQUIRED_ADOPTION_MIGRATION_FLOOR} missing in ${migrationsDir}`,
+		);
+	}
+	const requiredPrefix = files.slice(0, floorIndex + 1);
+	for (const name of requiredPrefix) {
+		if (!applied.has(name)) {
+			throw new Error(
+				`Adoption requires complete migration ledger through ${REQUIRED_ADOPTION_MIGRATION_FLOOR}; missing ${name}`,
+			);
+		}
+	}
+}
+
 export async function adoptLocalDb(
 	opts: AdoptOptions = {},
 ): Promise<AdoptReport> {
 	const sourceDir = path.resolve(opts.sourceDir ?? DEFAULT_MINIFLARE_D1_DIR);
-	const targetPath = path.resolve(opts.targetPath ?? DEFAULT_LOCAL_DB_PATH);
+	const targetPath = resolveLocalDbPath(opts.targetPath, opts.processEnv);
+	if (targetPath === ":memory:") {
+		throw new Error("Cannot adopt local database into :memory:");
+	}
 	const backupRoot = path.resolve(
 		opts.backupRoot ?? path.join(path.dirname(targetPath), "backups"),
 	);
 	const migrationsDir = path.resolve(
 		opts.migrationsDir ?? defaultMigrationsDir(),
 	);
+	const getFreeBytes = opts.getFreeBytes ?? defaultGetFreeBytes;
 
-	if (existsSync(targetPath)) {
-		throw new Error(
-			`Target database already exists: ${targetPath}. Refusing to overwrite.`,
-		);
-	}
+	return await withLocalDbCutoverLock(targetPath, async () => {
+		for (const existing of [
+			targetPath,
+			`${targetPath}-wal`,
+			`${targetPath}-shm`,
+		]) {
+			if (existsSync(existing)) {
+				throw new Error(
+					`Target database or sidecar already exists: ${existing}. Refusing to overwrite.`,
+				);
+			}
+		}
 
-	mkdirSync(path.dirname(targetPath), { recursive: true });
-	const lockPath = path.join(path.dirname(targetPath), ".adopt.lock");
-	let lockFd: number;
-	try {
-		lockFd = openSync(lockPath, "wx");
-	} catch {
-		throw new Error(
-			`Adoption lock already held (${lockPath}). Another adoption or writer is active.`,
-		);
-	}
-
-	const tmpTarget = `${targetPath}.tmp.${process.pid}`;
-	let rehearsalDir: string | undefined;
-	try {
 		if (!opts.skipProcessCheck) {
 			for (const port of opts.checkPorts ?? [7042, 37042]) {
 				await assertPortFree(port);
 			}
 		}
 
-		const sourcePath = findMiniflareD1File(sourceDir);
-		if (!opts.skipProcessCheck) {
-			assertFileNotOpen(sourcePath);
-		}
+		const sourcePath = findMiniflareD1File(
+			sourceDir,
+			opts.databaseId ?? D1_DATABASE_ID,
+		);
+		const releaseSourceLock = acquireExclusiveLock(
+			`${sourcePath}.adopt-source.lock`,
+			"Source DB adoption",
+		);
+		const tmpTarget = `${targetPath}.tmp.${process.pid}`;
+		let rehearsalDir: string | undefined;
 
-		const neededBytes = Math.ceil(totalSourceBytes(sourcePath) * 2.5);
-		const fsStat = statfsSync(path.dirname(targetPath));
-		const freeBytes = Number(fsStat.bavail) * Number(fsStat.bsize);
-		if (freeBytes < neededBytes) {
-			throw new Error(
-				`Insufficient free disk space for safe adoption (need ${Math.ceil(neededBytes / 1024 / 1024)} MiB, have ${Math.floor(freeBytes / 1024 / 1024)} MiB).`,
-			);
-		}
-
-		const stamp = new Date().toISOString().replaceAll(/[:.]/g, "-");
-		const backupDir = path.join(backupRoot, `pre-adopt-${stamp}`);
-		mkdirSync(backupDir, { recursive: true });
-		const backupSqlite = path.join(backupDir, path.basename(sourcePath));
-		copyWalTriplet(sourcePath, backupSqlite);
-
-		// Restore rehearsal on a separate copy so neither source nor backup is mutated.
-		rehearsalDir = path.join(backupRoot, `.rehearsal-${process.pid}`);
-		mkdirSync(rehearsalDir, { recursive: true });
-		const rehearsalSqlite = path.join(rehearsalDir, "rehearsal.sqlite");
-		copyWalTriplet(backupSqlite, rehearsalSqlite);
-
-		let expectedCounts: Record<string, number>;
-		const rehearsalDb = new Database(rehearsalSqlite);
 		try {
-			const integrity = rehearsalDb
-				.query<{ integrity_check: string }, []>("PRAGMA integrity_check")
-				.get();
-			if (integrity?.integrity_check !== "ok") {
-				throw new Error(
-					`Backup restore rehearsal failed integrity_check: ${integrity?.integrity_check ?? "unknown"}`,
-				);
+			if (!opts.skipProcessCheck) {
+				assertFileNotOpen(sourcePath);
 			}
-			expectedCounts = countActiveRows(rehearsalDb);
-			const escaped = tmpTarget.replaceAll("'", "''");
-			rehearsalDb.exec(`VACUUM INTO '${escaped}';`);
-		} finally {
-			rehearsalDb.close();
-		}
 
-		let appliedCount = 0;
-		let actualCounts: Record<string, number>;
-		let verifiedAiCiphertext = false;
-		const verifyDb = new Database(tmpTarget, { readonly: true });
-		try {
-			const integrity = verifyDb
-				.query<{ integrity_check: string }, []>("PRAGMA integrity_check")
-				.get();
-			if (integrity?.integrity_check !== "ok") {
-				throw new Error(
-					`Adopted snapshot failed integrity_check: ${integrity?.integrity_check ?? "unknown"}`,
-				);
-			}
-			const fkErrors = verifyDb.query("PRAGMA foreign_key_check").all();
-			if (fkErrors.length > 0) {
-				throw new Error(
-					`Adopted snapshot failed foreign_key_check (${fkErrors.length} violations)`,
-				);
-			}
-			const { applied } = validateMigrationLedger(verifyDb, migrationsDir);
-			appliedCount = applied.size;
-			actualCounts = countActiveRows(verifyDb);
-			for (const table of ACTIVE_TABLES) {
-				if (actualCounts[table] !== expectedCounts[table]) {
+			const beforeFp = fingerprintTriplet(sourcePath);
+			const sourceBytes =
+				beforeFp.main.size + beforeFp.wal.size + beforeFp.shm.size;
+
+			mkdirSync(path.dirname(targetPath), { recursive: true });
+			mkdirSync(backupRoot, { recursive: true });
+			const targetDir = path.dirname(targetPath);
+			if (sameFilesystem(backupRoot, targetDir)) {
+				const needed = Math.ceil(sourceBytes * 3.1) + SAFETY_MARGIN_BYTES;
+				const free = getFreeBytes(targetDir);
+				if (free < needed) {
 					throw new Error(
-						`Row count mismatch on ${table}: expected ${expectedCounts[table]}, got ${actualCounts[table]}`,
+						`Insufficient free disk space for safe adoption (need ${Math.ceil(needed / 1024 / 1024)} MiB, have ${Math.floor(free / 1024 / 1024)} MiB).`,
+					);
+				}
+			} else {
+				const neededBackup = Math.ceil(sourceBytes * 2.1) + SAFETY_MARGIN_BYTES;
+				const freeBackup = getFreeBytes(backupRoot);
+				if (freeBackup < neededBackup) {
+					throw new Error(
+						`Insufficient free disk space on backup volume (need ${Math.ceil(neededBackup / 1024 / 1024)} MiB, have ${Math.floor(freeBackup / 1024 / 1024)} MiB).`,
+					);
+				}
+				const neededTarget = Math.ceil(sourceBytes * 1.1) + SAFETY_MARGIN_BYTES;
+				const freeTarget = getFreeBytes(targetDir);
+				if (freeTarget < neededTarget) {
+					throw new Error(
+						`Insufficient free disk space on target volume (need ${Math.ceil(neededTarget / 1024 / 1024)} MiB, have ${Math.floor(freeTarget / 1024 / 1024)} MiB).`,
 					);
 				}
 			}
 
-			const aiRow = verifyDb
-				.query<{ encrypted_key: string | null }, []>(
-					"SELECT encrypted_key FROM ai_settings WHERE encrypted_key IS NOT NULL LIMIT 1",
-				)
-				.get();
-			if (aiRow?.encrypted_key) {
-				const devVars = readDevVarsFile(
-					opts.devVarsPath ?? DEFAULT_DEV_VARS_PATH,
-				);
-				const master =
-					devVars.SIGNOFF_AI_ENCRYPTION_KEY ??
-					(opts.processEnv ?? process.env).SIGNOFF_AI_ENCRYPTION_KEY;
-				await openKey(aiRow.encrypted_key, master);
-				verifiedAiCiphertext = true;
-			}
-		} finally {
-			verifyDb.close();
-		}
+			const stamp = new Date().toISOString().replaceAll(/[:.]/g, "-");
+			const backupDir = path.join(backupRoot, `pre-adopt-${stamp}`);
+			mkdirSync(backupDir, { recursive: true });
+			const backupSqlite = path.join(backupDir, path.basename(sourcePath));
+			copyWalTriplet(sourcePath, backupSqlite);
 
-		renameSync(tmpTarget, targetPath);
-		return {
-			sourcePath,
-			targetPath,
-			backupDir,
-			appliedMigrations: appliedCount,
-			rowCounts: actualCounts,
-			verifiedAiCiphertext,
-		};
-	} finally {
-		if (rehearsalDir) rmSync(rehearsalDir, { recursive: true, force: true });
-		if (existsSync(tmpTarget)) rmSync(tmpTarget, { force: true });
-		closeSync(lockFd);
-		try {
-			unlinkSync(lockPath);
-		} catch {
-			/* Lock already removed. */
+			const backupFp = fingerprintTriplet(backupSqlite);
+			if (!sameTriplet(beforeFp, backupFp, false)) {
+				throw new Error(
+					"Source SQLite triplet changed while creating backup. Stop all writers and retry adoption.",
+				);
+			}
+
+			// Restore rehearsal on a separate copy so neither source nor backup is mutated.
+			rehearsalDir = path.join(backupRoot, `.rehearsal-${process.pid}`);
+			mkdirSync(rehearsalDir, { recursive: true });
+			const rehearsalSqlite = path.join(rehearsalDir, "rehearsal.sqlite");
+			copyWalTriplet(backupSqlite, rehearsalSqlite);
+
+			let expectedCounts: Record<string, number>;
+			const rehearsalDb = new Database(rehearsalSqlite);
+			try {
+				const tables = new Set(
+					rehearsalDb
+						.query<{ name: string }, []>(
+							"SELECT name FROM sqlite_master WHERE type='table'",
+						)
+						.all()
+						.map((r) => r.name),
+				);
+				for (const reqTable of ["d1_migrations", "projects", "pull_requests"]) {
+					if (!tables.has(reqTable)) {
+						throw new Error(
+							`Source database at ${sourcePath} is missing required SignOff table: ${reqTable}`,
+						);
+					}
+				}
+				const integrity = rehearsalDb
+					.query<{ integrity_check: string }, []>("PRAGMA integrity_check")
+					.get();
+				if (integrity?.integrity_check !== "ok") {
+					throw new Error(
+						`Backup restore rehearsal failed integrity_check: ${integrity?.integrity_check ?? "unknown"}`,
+					);
+				}
+				expectedCounts = countActiveRows(rehearsalDb);
+				const escaped = tmpTarget.replaceAll("'", "''");
+				rehearsalDb.exec(`VACUUM INTO '${escaped}';`);
+			} finally {
+				rehearsalDb.close();
+			}
+
+			let appliedCount = 0;
+			let actualCounts: Record<string, number>;
+			let verifiedAiCiphertext = false;
+			const verifyDb = new Database(tmpTarget, { readonly: true });
+			try {
+				const integrity = verifyDb
+					.query<{ integrity_check: string }, []>("PRAGMA integrity_check")
+					.get();
+				if (integrity?.integrity_check !== "ok") {
+					throw new Error(
+						`Adopted snapshot failed integrity_check: ${integrity?.integrity_check ?? "unknown"}`,
+					);
+				}
+				const fkErrors = verifyDb.query("PRAGMA foreign_key_check").all();
+				if (fkErrors.length > 0) {
+					throw new Error(
+						`Adopted snapshot failed foreign_key_check (${fkErrors.length} violations)`,
+					);
+				}
+				const { applied } = validateMigrationLedger(verifyDb, migrationsDir);
+				assertMigrationFloor(applied, migrationsDir);
+				appliedCount = applied.size;
+
+				// Representative read of 0050 Magpie columns before cutover.
+				verifyDb
+					.query(
+						"SELECT mode, magpie_url, magpie_group FROM ai_settings LIMIT 1",
+					)
+					.get();
+
+				actualCounts = countActiveRows(verifyDb);
+				for (const table of ACTIVE_TABLES) {
+					if (actualCounts[table] !== expectedCounts[table]) {
+						throw new Error(
+							`Row count mismatch on ${table}: expected ${expectedCounts[table]}, got ${actualCounts[table]}`,
+						);
+					}
+				}
+
+				const aiRow = verifyDb
+					.query<{ encrypted_key: string | null }, []>(
+						"SELECT encrypted_key FROM ai_settings WHERE encrypted_key IS NOT NULL LIMIT 1",
+					)
+					.get();
+				if (aiRow?.encrypted_key) {
+					const devVars = readDevVarsFile(
+						opts.devVarsPath ?? DEFAULT_DEV_VARS_PATH,
+					);
+					const master =
+						devVars.SIGNOFF_AI_ENCRYPTION_KEY ??
+						(opts.processEnv ?? process.env).SIGNOFF_AI_ENCRYPTION_KEY;
+					await openKey(aiRow.encrypted_key, master);
+					verifiedAiCiphertext = true;
+				}
+			} finally {
+				verifyDb.close();
+			}
+
+			await opts.onBeforeInstall?.({ sourcePath, targetPath, tmpTarget });
+
+			// Verify source triplet stayed byte-identical throughout the entire adoption.
+			const afterFp = fingerprintTriplet(sourcePath);
+			if (!sameTriplet(beforeFp, afterFp, true)) {
+				throw new Error(
+					"Source SQLite triplet was modified during adoption; aborting without publishing target.",
+				);
+			}
+
+			// Atomic POSIX no-replace installation: fails with EEXIST if anything created targetPath.
+			linkSync(tmpTarget, targetPath);
+			unlinkSync(tmpTarget);
+
+			return {
+				sourcePath,
+				targetPath,
+				backupDir,
+				appliedMigrations: appliedCount,
+				rowCounts: actualCounts,
+				verifiedAiCiphertext,
+			};
+		} finally {
+			if (rehearsalDir) rmSync(rehearsalDir, { recursive: true, force: true });
+			if (existsSync(tmpTarget)) rmSync(tmpTarget, { force: true });
+			releaseSourceLock();
 		}
-	}
+	});
 }
 
 if (import.meta.main) {

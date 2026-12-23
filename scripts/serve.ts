@@ -1,24 +1,27 @@
-import { existsSync, mkdirSync, readFileSync, watch } from "node:fs";
+import { existsSync, readFileSync, statSync, watch } from "node:fs";
 import path from "node:path";
-import { openBunD1 } from "../packages/db/src/bun-d1.ts";
 import { createAdoClient } from "../apps/collect/src/ado/client.ts";
 import { defaultExec } from "../apps/collect/src/ado/exec.ts";
 import { createRuntimeLogger } from "../apps/collect/src/runtime-log.ts";
 import { createCollectionClient } from "../apps/collect/src/workbench/client.ts";
 import { measuredAdoFetch } from "../apps/collect/src/workbench/network.ts";
 import { watchCollections } from "../apps/collect/src/workbench/run.ts";
+import { assertSafeOutDir } from "../apps/web/build.ts";
 import workerApp from "../packages/worker/src/index.ts";
 import type { Bindings } from "../packages/worker/src/types.ts";
+import { DEFAULT_LOCAL_DB_PATH, openLocalDbForWrite } from "./local-db.ts";
 
 const rootDir = path.resolve(import.meta.dir, "..");
-export const DEFAULT_LOCAL_DB_PATH = path.join(rootDir, ".data/signoff.sqlite");
+export { DEFAULT_LOCAL_DB_PATH };
 export const DEFAULT_ASSETS_DIR = path.join(rootDir, "apps/web/dist");
 export const DEFAULT_DEV_VARS_PATH = path.join(
 	rootDir,
 	"packages/worker/.dev.vars",
 );
+export const TEST_AI_ENCRYPTION_KEY = btoa("e".repeat(32));
 
 const LOOPBACK_HOSTS = new Set(["127.0.0.1", "localhost", "[::1]", "::1"]);
+const ALLOWED_LISTEN_HOSTS = new Set(["127.0.0.1", "localhost", "::1"]);
 const NO_SPA_FALLBACK_EXTENSIONS = new Set([
 	".js",
 	".mjs",
@@ -41,6 +44,16 @@ const NO_SPA_FALLBACK_EXTENSIONS = new Set([
 	".xml",
 	".html",
 ]);
+
+export function validateListenHost(hostname: string): string {
+	const trimmed = hostname.trim();
+	if (!ALLOWED_LISTEN_HOSTS.has(trimmed)) {
+		throw new Error(
+			`Local SignOff server must bind to a loopback host (127.0.0.1, ::1, or localhost), got: ${hostname}`,
+		);
+	}
+	return trimmed;
+}
 
 export function parseDevVars(content: string): Record<string, string> {
 	const out: Record<string, string> = {};
@@ -75,16 +88,15 @@ export function loadLocalWorkerEnv(opts: {
 	devVarsPath?: string;
 	processEnv?: NodeJS.ProcessEnv;
 }): Bindings {
-	const procEnv = opts.processEnv ?? process.env;
 	if (opts.mode === "test") {
 		return {
 			DB: opts.db,
 			SIGNOFF_LOCAL_TRUST: "1",
 			SIGNOFF_DEMO_MODE: "1",
-			SIGNOFF_AI_ENCRYPTION_KEY:
-				procEnv.SIGNOFF_AI_ENCRYPTION_KEY ?? btoa("e".repeat(32)),
+			SIGNOFF_AI_ENCRYPTION_KEY: TEST_AI_ENCRYPTION_KEY,
 		};
 	}
+	const procEnv = opts.processEnv ?? process.env;
 	const devVars = readDevVarsFile(opts.devVarsPath);
 	const aiKey =
 		devVars.SIGNOFF_AI_ENCRYPTION_KEY ?? procEnv.SIGNOFF_AI_ENCRYPTION_KEY;
@@ -190,6 +202,12 @@ export function createLoopbackTransport(
 	};
 }
 
+function hasHiddenSegment(relPath: string): boolean {
+	return relPath
+		.split("/")
+		.some((seg) => seg.length > 0 && seg.startsWith("."));
+}
+
 export function serveStaticAsset(
 	req: Request,
 	assetsDir: string,
@@ -207,6 +225,9 @@ export function serveStaticAsset(
 	const resolvedRoot = path.resolve(assetsDir);
 	const relPath =
 		pathname === "/" ? "index.html" : pathname.replace(/^\/+/, "");
+	if (hasHiddenSegment(relPath)) {
+		return new Response("Not Found", { status: 404 });
+	}
 	const candidate = path.resolve(resolvedRoot, relPath);
 	if (
 		candidate !== resolvedRoot &&
@@ -215,8 +236,9 @@ export function serveStaticAsset(
 		return new Response("Not Found", { status: 404 });
 	}
 
-	const file = Bun.file(candidate);
-	if (existsSync(candidate) && !relPath.endsWith("/")) {
+	const candidateStat = statSync(candidate, { throwIfNoEntry: false });
+	if (candidateStat?.isFile() && !relPath.endsWith("/")) {
+		const file = Bun.file(candidate);
 		const isHashedAsset = pathname.startsWith("/assets/");
 		return new Response(req.method === "HEAD" ? null : file, {
 			headers: {
@@ -230,14 +252,17 @@ export function serveStaticAsset(
 
 	const ext = path.extname(pathname).toLowerCase();
 	if (
+		pathname === "/assets" ||
 		pathname.startsWith("/assets/") ||
+		candidateStat?.isDirectory() ||
 		(ext && NO_SPA_FALLBACK_EXTENSIONS.has(ext))
 	) {
 		return new Response("Not Found", { status: 404 });
 	}
 
 	const indexPath = path.join(resolvedRoot, "index.html");
-	if (!existsSync(indexPath)) {
+	const indexStat = statSync(indexPath, { throwIfNoEntry: false });
+	if (!indexStat?.isFile()) {
 		return new Response("Frontend assets not built. Run: bun run build:web", {
 			status: 503,
 			headers: { "Content-Type": "text/plain; charset=utf-8" },
@@ -317,14 +342,22 @@ export function createSseBroker(): SseBroker {
 	};
 }
 
-function startDevRebuildWatcher(
+type DevWatcherHandle = {
+	stop: () => Promise<void>;
+	triggerBuild: () => Promise<void>;
+};
+
+export function startDevRebuildWatcher(
 	assetsDir: string,
 	sse: SseBroker,
 	signal: AbortSignal,
-) {
+	spawnBuild?: () => Bun.Subprocess,
+): DevWatcherHandle {
 	let timer: ReturnType<typeof setTimeout> | undefined;
 	let running = false;
 	let pending = false;
+	let activeProc: Bun.Subprocess | null = null;
+	let activeBuildPromise: Promise<void> | null = null;
 
 	const runBuild = async () => {
 		if (signal.aborted) return;
@@ -333,35 +366,44 @@ function startDevRebuildWatcher(
 			return;
 		}
 		running = true;
-		try {
-			const proc = Bun.spawn(
-				[
-					process.execPath,
-					"run",
-					path.join(rootDir, "apps/web/build.ts"),
-					"--dev",
-					"--no-clean",
-					"--out-dir",
-					assetsDir,
-				],
-				{
-					cwd: rootDir,
-					env: buildChildEnv(),
-					stdout: "inherit",
-					stderr: "inherit",
-				},
-			);
-			const code = await proc.exited;
-			if (code === 0 && !signal.aborted) {
-				sse.broadcast("reload", String(Date.now()));
+		const work = (async () => {
+			try {
+				const proc = spawnBuild
+					? spawnBuild()
+					: Bun.spawn(
+							[
+								process.execPath,
+								"run",
+								path.join(rootDir, "apps/web/build.ts"),
+								"--dev",
+								"--no-clean",
+								"--out-dir",
+								assetsDir,
+							],
+							{
+								cwd: rootDir,
+								env: buildChildEnv(),
+								stdout: "inherit",
+								stderr: "inherit",
+							},
+						);
+				activeProc = proc;
+				const code = await proc.exited;
+				if (code === 0 && !signal.aborted) {
+					sse.broadcast("reload", String(Date.now()));
+				}
+			} finally {
+				activeProc = null;
+				running = false;
+				if (pending && !signal.aborted) {
+					pending = false;
+					void runBuild();
+				}
 			}
-		} finally {
-			running = false;
-			if (pending && !signal.aborted) {
-				pending = false;
-				void runBuild();
-			}
-		}
+		})();
+		activeBuildPromise = work;
+		await work;
+		if (activeBuildPromise === work) activeBuildPromise = null;
 	};
 
 	const schedule = () => {
@@ -383,9 +425,26 @@ function startDevRebuildWatcher(
 		watch(target, { recursive: !target.endsWith(".html") }, () => schedule()),
 	);
 
-	return () => {
-		if (timer) clearTimeout(timer);
-		for (const w of watchers) w.close();
+	return {
+		triggerBuild: runBuild,
+		async stop() {
+			if (timer) {
+				clearTimeout(timer);
+				timer = undefined;
+			}
+			pending = false;
+			for (const w of watchers) w.close();
+			if (activeProc) {
+				try {
+					activeProc.kill("SIGTERM");
+				} catch {
+					/* Child already exited. */
+				}
+			}
+			if (activeBuildPromise) {
+				await Promise.allSettled([activeBuildPromise]);
+			}
+		},
 	};
 }
 
@@ -398,6 +457,11 @@ export type LocalServerOptions = {
 	collector?: boolean;
 	devVarsPath?: string;
 	migrate?: boolean;
+	allowFresh?: boolean;
+	legacySourceDir?: string;
+	app?: {
+		fetch: (req: Request, env: Bindings) => Response | Promise<Response>;
+	};
 };
 
 export type RunningLocalServer = {
@@ -409,52 +473,73 @@ export type RunningLocalServer = {
 export async function startLocalServer(
 	opts: LocalServerOptions,
 ): Promise<RunningLocalServer> {
-	const hostname = opts.hostname ?? "127.0.0.1";
+	const hostname = validateListenHost(opts.hostname ?? "127.0.0.1");
 	const port = opts.port ?? 7042;
-	const dbPath = path.resolve(
-		opts.dbPath ?? process.env.SIGNOFF_LOCAL_DB_PATH ?? DEFAULT_LOCAL_DB_PATH,
-	);
+	if (!Number.isInteger(port) || port < 0 || port > 65535) {
+		throw new Error(`Invalid listen port: ${port}`);
+	}
 	const assetsDir = path.resolve(opts.assetsDir ?? DEFAULT_ASSETS_DIR);
 	const enableCollector = opts.mode !== "test" && Boolean(opts.collector);
 
-	if (dbPath !== ":memory:") {
-		mkdirSync(path.dirname(dbPath), { recursive: true });
-	}
-	const d1 = openBunD1(dbPath, {
+	const { handle: d1 } = openLocalDbForWrite({
+		dbPath: opts.dbPath,
+		mode: opts.mode,
 		migrate: opts.migrate ?? true,
+		allowFresh: opts.allowFresh,
+		legacySourceDir: opts.legacySourceDir,
 	});
+
 	const env = loadLocalWorkerEnv({
 		db: d1.db,
 		mode: opts.mode,
 		devVarsPath: opts.devVarsPath,
 	});
+	const app = opts.app ?? workerApp;
 
 	const shutdown = new AbortController();
 	const sse = opts.mode === "dev" ? createSseBroker() : null;
+	const inFlight = new Set<Promise<Response>>();
+	let stopping = false;
 
-	const server = Bun.serve({
-		hostname,
-		port,
-		idleTimeout: 60,
-		async fetch(req) {
-			const url = new URL(req.url);
-			if (sse && url.pathname === "/__dev/reload") {
-				return sse.response();
-			}
-			if (url.pathname === "/api" || url.pathname.startsWith("/api/")) {
-				return await workerApp.fetch(req, env);
-			}
-			const asset = serveStaticAsset(req, assetsDir);
-			if (asset) return asset;
-			return await workerApp.fetch(req, env);
-		},
-	});
+	let server: ReturnType<typeof Bun.serve>;
+	try {
+		server = Bun.serve({
+			hostname,
+			port,
+			idleTimeout: 60,
+			fetch(req) {
+				const url = new URL(req.url);
+				if (stopping) {
+					return new Response("Service shutting down", { status: 503 });
+				}
+				if (sse && url.pathname === "/__dev/reload") {
+					return sse.response();
+				}
+				const work = (async () => {
+					if (url.pathname === "/api" || url.pathname.startsWith("/api/")) {
+						return await app.fetch(req, env);
+					}
+					const asset = serveStaticAsset(req, assetsDir);
+					if (asset) return asset;
+					return await app.fetch(req, env);
+				})();
+				inFlight.add(work);
+				void work.finally(() => {
+					inFlight.delete(work);
+				});
+				return work;
+			},
+		});
+	} catch (err) {
+		d1.close();
+		throw err;
+	}
 
 	const boundHost = hostname === "::1" ? "[::1]" : hostname;
 	const boundPort = server.port ?? port;
 	const origin = `http://${boundHost}:${boundPort}`;
 
-	const stopWatcher =
+	const devWatcher =
 		opts.mode === "dev" && sse
 			? startDevRebuildWatcher(assetsDir, sse, shutdown.signal)
 			: null;
@@ -462,18 +547,31 @@ export async function startLocalServer(
 	let collectorDone: Promise<void> | null = null;
 	if (enableCollector) {
 		const log = createRuntimeLogger();
-		const transport = createLoopbackTransport(workerApp, env, origin);
+		const transport = createLoopbackTransport(app, env, origin);
 		const api = createCollectionClient({
 			apiBase: origin,
 			fetchImpl: transport,
 		});
+		const abortableFetch = (
+			input: string | URL | Request,
+			init?: RequestInit,
+		): Promise<Response> => {
+			const signal = init?.signal
+				? AbortSignal.any([init.signal, shutdown.signal])
+				: shutdown.signal;
+			return fetch(input, { ...init, signal });
+		};
 		let ado: ReturnType<typeof createAdoClient> | undefined;
 		collectorDone = watchCollections({
 			api,
 			makeAdo: () =>
 				(ado ??= createAdoClient({
 					exec: defaultExec,
-					fetchFn: measuredAdoFetch(fetch, api.recordNetwork, log.warn),
+					fetchFn: measuredAdoFetch(
+						abortableFetch,
+						api.recordNetwork,
+						log.warn,
+					),
 				})),
 			log,
 			signal: shutdown.signal,
@@ -487,27 +585,39 @@ export async function startLocalServer(
 		});
 	}
 
-	let stopped = false;
+	let stopPromise: Promise<void> | null = null;
 	return {
 		origin,
 		port: boundPort,
-		async stop() {
-			if (stopped) return;
-			stopped = true;
-			shutdown.abort();
-			stopWatcher?.();
-			sse?.closeAll();
-			server.stop(true);
-			if (collectorDone) {
-				await Promise.race([collectorDone, Bun.sleep(2000)]);
-			}
-			d1.close();
+		stop() {
+			if (stopPromise) return stopPromise;
+			stopPromise = (async () => {
+				stopping = true;
+				shutdown.abort();
+				sse?.closeAll();
+				await devWatcher?.stop();
+				await server.stop(false);
+				if (inFlight.size > 0) {
+					await Promise.allSettled([...inFlight]);
+				}
+				if (collectorDone) {
+					await collectorDone;
+				}
+				d1.close();
+			})();
+			return stopPromise;
 		},
 	};
 }
 
-function parseCliArgs(argv: string[]): LocalServerOptions {
+export function parseCliArgs(argv: string[]): LocalServerOptions {
 	const opts: LocalServerOptions = { mode: "prod", collector: false };
+	const requireValue = (flag: string, value: string | undefined): string => {
+		if (!value || !value.trim() || value.startsWith("-")) {
+			throw new Error(`${flag} requires a value`);
+		}
+		return value;
+	};
 	for (let i = 0; i < argv.length; i++) {
 		const arg = argv[i];
 		if (arg === "--dev") opts.mode = "dev";
@@ -517,17 +627,29 @@ function parseCliArgs(argv: string[]): LocalServerOptions {
 			opts.collector = false;
 		} else if (arg === "--collector") opts.collector = true;
 		else if (arg === "--no-collector") opts.collector = false;
-		else if (arg === "--host") opts.hostname = argv[++i];
-		else if (arg === "--port") opts.port = Number(argv[++i]);
-		else if (arg === "--db") opts.dbPath = argv[++i];
-		else if (arg === "--assets") opts.assetsDir = argv[++i];
+		else if (arg === "--fresh") opts.allowFresh = true;
+		else if (arg === "--host") opts.hostname = requireValue(arg, argv[++i]);
+		else if (arg === "--port") {
+			const raw = requireValue(arg, argv[++i]);
+			const parsed = Number(raw);
+			if (!Number.isInteger(parsed) || parsed < 0 || parsed > 65535) {
+				throw new Error(`Invalid --port value: ${raw}`);
+			}
+			opts.port = parsed;
+		} else if (arg === "--db") opts.dbPath = requireValue(arg, argv[++i]);
+		else if (arg === "--assets") opts.assetsDir = requireValue(arg, argv[++i]);
 	}
 	return opts;
 }
 
 if (import.meta.main) {
 	const opts = parseCliArgs(process.argv.slice(2));
+	validateListenHost(opts.hostname ?? "127.0.0.1");
 	if (opts.mode === "dev") {
+		const safeAssets = assertSafeOutDir(
+			opts.assetsDir ?? DEFAULT_ASSETS_DIR,
+			true,
+		);
 		const proc = Bun.spawnSync(
 			[
 				process.execPath,
@@ -536,7 +658,7 @@ if (import.meta.main) {
 				"--dev",
 				"--clean",
 				"--out-dir",
-				opts.assetsDir ?? DEFAULT_ASSETS_DIR,
+				safeAssets,
 			],
 			{
 				cwd: rootDir,

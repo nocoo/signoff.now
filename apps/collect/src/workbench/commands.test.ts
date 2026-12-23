@@ -948,3 +948,63 @@ test("prints blockers in summary table output", async () => {
 	await cli("pr", "list", "--summary", "--format", "table");
 	expect(stdout).toContain("Build");
 });
+
+test("daemon --local bypasses a saved remote connector config and targets loopback", async () => {
+	const { mkdirSync, mkdtempSync, rmSync, writeFileSync } =
+		await import("node:fs");
+	const { tmpdir } = await import("node:os");
+	const path = await import("node:path");
+	const xdgDir = mkdtempSync(path.join(tmpdir(), "signoff-local-daemon-"));
+	const cfgDir = path.join(xdgDir, "signoff");
+	mkdirSync(cfgDir, { recursive: true });
+	// Write an expired remote connector config that would throw if read by daemon.
+	writeFileSync(
+		path.join(cfgDir, "connector.json"),
+		JSON.stringify({
+			webOrigin: "https://signoff.hexly.ai",
+			apiOrigin: "https://signoff-ingest.hexly.ai",
+			connectorId: "conn-1",
+			token: `sfc_${"a".repeat(43)}`,
+			owner: "alice",
+			expiresAt: 1,
+		}),
+	);
+	const prevXdg = process.env.XDG_CONFIG_HOME;
+	const prevApiBase = process.env.SIGNOFF_QUERY_API_BASE;
+	process.env.XDG_CONFIG_HOME = xdgDir;
+	delete process.env.SIGNOFF_QUERY_API_BASE;
+	try {
+		reply = (url) => {
+			if (url.pathname.endsWith("claim")) {
+				process.emit("SIGTERM");
+				return Response.json(null);
+			}
+			if (url.pathname.endsWith("schedule")) {
+				return Response.json({
+					kind: "details",
+					cooldownSeconds: 300,
+					lastCompletedAt: null,
+					roundId: null,
+					requested: false,
+					foregroundUntil: 0,
+					totalJobs: 0,
+					completedJobs: 0,
+				});
+			}
+			return Response.json({});
+		};
+		const program = new Command().exitOverride();
+		registerWorkbenchCommands(program);
+		await program.parseAsync(["daemon", "--local"], { from: "user" });
+		expect(calls.length).toBeGreaterThan(0);
+		expect(calls.every((c) => c.url.origin === "http://127.0.0.1:7042")).toBe(
+			true,
+		);
+	} finally {
+		if (prevXdg === undefined) delete process.env.XDG_CONFIG_HOME;
+		else process.env.XDG_CONFIG_HOME = prevXdg;
+		if (prevApiBase !== undefined)
+			process.env.SIGNOFF_QUERY_API_BASE = prevApiBase;
+		rmSync(xdgDir, { recursive: true, force: true });
+	}
+});

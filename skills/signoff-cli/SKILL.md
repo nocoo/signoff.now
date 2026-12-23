@@ -35,7 +35,7 @@ bun "$SIGNOFF_CLI" status --pretty
 
 Run from any directory. Dependencies must already be installed in that checkout. No npm publication, global linking of the executable, or web build is required to run queries. For App/cron processes with no Bun in PATH, use the absolute Bun executable. Pass subprocess arguments as an array.
 
-Local server defaults to `http://127.0.0.1:7042`; `--api-base` or `SIGNOFF_QUERY_API_BASE` can select another loopback origin. Reuse the running local server and collector. If startup on a fresh checkout is part of the task, run `bun install --frozen-lockfile` and `bun run start:all` (or `bun run start:web` without collector, and `bun "$SIGNOFF_CLI" daemon` separately). Consumers reusing an existing server do not build or start the webpage. Do not seed or reset existing data. The webpage can be closed, and cached queries still work with the daemon stopped.
+Local server defaults to `http://127.0.0.1:7042`; `--api-base` or `SIGNOFF_QUERY_API_BASE` can select another loopback origin. Reuse the running local server and collector. If startup on a fresh checkout is part of the task, run `bun install --frozen-lockfile` and `bun run start:all` (or `bun run start:web` without collector, and `bun "$SIGNOFF_CLI" daemon --local` separately). Consumers reusing an existing server do not build or start the webpage. Do not seed or reset existing data. The webpage can be closed, and cached queries still work with the daemon stopped.
 
 ## Read cached facts
 
@@ -82,7 +82,7 @@ Routine discovery is smart and returns one task per repository. Initial and late
 
 `status` includes `listCooldownSeconds` and `detailCooldownSeconds`. Zero disables periodic work for that task type; explicit commands remain available. The job preview is bounded; the grouped history endpoint provides paginated attempt records. Refresh receipts always refer to full PR collection.
 
-Removal uses the observed generation. A conflict must not silently delete a newly re-added watch. Batch item failures retain ordered results and continue independent targets with a nonzero exit. A fatal service/transport error stops later removal requests but preserves confirmed prefix receipts; verify the unacknowledged current item before retrying. Live GitHub workbench collection is not implemented; do not replace it with the separate `pulse` CLI's direct GitHub queries.
+Removal uses the observed generation. A conflict must not silently delete a newly re-added watch. Batch item failures retain ordered results and continue independent targets with a nonzero exit. A fatal service/transport error stops later removal requests but preserves confirmed prefix receipts; verify the unacknowledged current item before retrying. Live GitHub workbench collection is not implemented yet.
 
 ## Detailed contract
 
