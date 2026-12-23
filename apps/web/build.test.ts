@@ -77,12 +77,36 @@ describe("apps/web Bun native build", () => {
 		const sentinel = path.join(sentinelDir, "keep.txt");
 		writeFileSync(sentinel, "do not delete");
 		try {
+			// Neither non-clean nor clean builds may claim or delete an unowned non-empty directory.
+			await expect(
+				buildWeb({ outDir: sentinelDir, dev: true, clean: false }),
+			).rejects.toThrow(/unowned non-empty directory/);
+			expect(existsSync(path.join(sentinelDir, BUILD_MARKER_FILE))).toBe(false);
 			await expect(
 				buildWeb({ outDir: sentinelDir, clean: true }),
 			).rejects.toThrow(/unowned non-empty directory/);
 			expect(readFileSync(sentinel, "utf8")).toBe("do not delete");
 		} finally {
 			rmSync(sentinelDir, { recursive: true, force: true });
+		}
+
+		// Tampered manifest with path traversal must be refused before pruning.
+		const ownedDir = mkdtempSync(path.join(tmpdir(), "signoff-owned-"));
+		try {
+			writeFileSync(
+				path.join(ownedDir, BUILD_MARKER_FILE),
+				JSON.stringify({
+					version: 1,
+					currentAssets: [],
+					previousAssets: ["../escape.txt"],
+					ownedPublic: [],
+				}),
+			);
+			await expect(
+				buildWeb({ outDir: ownedDir, dev: true, clean: false }),
+			).rejects.toThrow(/unsafe asset path/);
+		} finally {
+			rmSync(ownedDir, { recursive: true, force: true });
 		}
 	});
 

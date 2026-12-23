@@ -61,7 +61,15 @@ function readManifest(outDir: string): BuildManifest | null {
 	}
 }
 
-export function assertSafeOutDir(rawOutDir: string, clean: boolean): string {
+function isSafeRelativeChild(rootDirAbs: string, rel: string): boolean {
+	if (!rel || path.isAbsolute(rel)) return false;
+	const resolved = path.resolve(rootDirAbs, rel);
+	return (
+		resolved !== rootDirAbs && resolved.startsWith(`${rootDirAbs}${path.sep}`)
+	);
+}
+
+export function assertSafeOutDir(rawOutDir: string, _clean: boolean): string {
 	if (!rawOutDir || !rawOutDir.trim()) {
 		throw new Error("Web build outDir must be a non-empty directory path");
 	}
@@ -84,20 +92,17 @@ export function assertSafeOutDir(rawOutDir: string, clean: boolean): string {
 			`Refusing to use protected directory as web build output: ${resolved}`,
 		);
 	}
-	if (clean && existsSync(resolved) && resolved !== defaultOutDir) {
+	if (existsSync(resolved) && resolved !== defaultOutDir) {
 		const st = statSync(resolved);
 		if (!st.isDirectory()) {
 			throw new Error(
-				`Refusing to clean non-directory web build output: ${resolved}`,
+				`Refusing to use non-directory as web build output: ${resolved}`,
 			);
 		}
 		const entries = readdirSync(resolved);
-		if (
-			entries.length > 0 &&
-			!existsSync(path.join(resolved, BUILD_MARKER_FILE))
-		) {
+		if (entries.length > 0 && readManifest(resolved) === null) {
 			throw new Error(
-				`Refusing to recursively clean unowned non-empty directory: ${resolved}`,
+				`Refusing to write or clean unowned non-empty directory: ${resolved}`,
 			);
 		}
 	}
@@ -261,12 +266,22 @@ export async function buildWeb(
 			...priorManifest.currentAssets,
 		]) {
 			if (!keepAssets.has(stale)) {
+				if (!isSafeRelativeChild(outDir, stale)) {
+					throw new Error(
+						`Refusing to prune unsafe asset path from build manifest: ${stale}`,
+					);
+				}
 				await rm(path.join(outDir, stale), { force: true });
 			}
 		}
 		const currentPublicSet = new Set(ownedPublic);
 		for (const stalePub of priorManifest.ownedPublic) {
 			if (!currentPublicSet.has(stalePub)) {
+				if (!isSafeRelativeChild(outDir, stalePub)) {
+					throw new Error(
+						`Refusing to prune unsafe public path from build manifest: ${stalePub}`,
+					);
+				}
 				await rm(path.join(outDir, stalePub), { force: true });
 			}
 		}
