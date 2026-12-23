@@ -5,14 +5,13 @@ Operational reference offloaded from root [AGENTS.md](../AGENTS.md). Architectur
 ## Local Stack Modes and Upstreams
 
 - Browser access must always use the Caddy HTTPS URL `https://signoff.dev.hexly.ai`, never direct `localhost` or `127.0.0.1` URLs. If the Caddy URL is unavailable, diagnose the proxy rather than switching to a direct URL.
-- Internal upstreams: Caddy forwards to Vite on port `7042`; Vite proxies `/api` to the local Worker on port `37042`.
-- Standalone commands: `bun run dev` (frontend), `bun run dev:worker` (applies local D1 migrations via `db:migrate:local`, then starts Worker with `SIGNOFF_LOCAL_TRUST=1`), and `bun run dev:collector` (canonical standalone Connector command invoking `daemon` directly). Reuse healthy running instances.
-- Grouped commands:
-  - `bun run dev:all` runs Vite dev, local Worker API, and Connector together.
-  - `bun run start:all` builds the frontend first (`build:web`), then runs Vite preview with the same local Worker API and Connector.
-  - Both modes use the Caddy URL and local D1 only; neither deploys nor connects to production D1. Stop the existing stack before switching modes because both reserve ports `7042` and `37042`. `Ctrl+C` stops the grouped processes (verify both ports are free before restarting; see [Retrospective.md](../Retrospective.md)).
-- `SIGNOFF_DATA_DIR` controls Activity collector artifacts (default `.data`), separate from Wrangler's local D1 PR cache.
-- Demo seeding: `bun run db:seed:local` resets only named demo projects and is never a production workflow. The Sample seed also initializes its member directory; pass `bun run db:seed:local --directory-only` to add directory relationships without resetting existing PR or project settings.
+- Single-process local runtime: Caddy forwards HTTPS traffic directly to `scripts/serve.ts` (`Bun.serve` on `127.0.0.1:7042`), which serves `apps/web/dist` (built by `apps/web/build.ts` using Bun 1.5 + Tailwind v4 oxide), mounts `packages/worker/src/index.ts` over `packages/db/src/bun-d1.ts` (`.data/signoff.sqlite`), and optionally runs the embedded local collector loop via an explicit loopback transport.
+- Standalone commands: `bun run dev` (local server + `fs.watch` short-lived rebuilds + SSE `/__dev/reload`, no collector), `bun run start:web` (production web build + local server, no collector), `bun run dev:collector` (standalone CLI daemon), and `bun run db:adopt-local` (one-time WAL-safe migration from legacy `.cloudflare/state` to `.data/signoff.sqlite`).
+- Grouped single-process commands:
+  - `bun run dev:all` runs `scripts/serve.ts --dev --collector` (single process with SSE rebuilds and embedded local collector).
+  - `bun run start:all` builds the frontend first (`build:web`), then runs `scripts/serve.ts --prod --collector`.
+  - Both modes use the Caddy URL and `.data/signoff.sqlite` only; neither deploys nor connects to production D1. Stop the existing stack before switching modes because both bind `127.0.0.1:7042`. `Ctrl+C` drains the collector and closes SQLite cleanly.
+- Demo seeding: `bun run db:seed:local` resets only named demo projects in local SQLite and is never a production workflow. Pass `bun run db:seed:local --directory-only` to initialize the Sample member directory without resetting existing PR or project settings.
 
 ## Connector Polling, Scheduling, and Watch Retirement
 
@@ -30,7 +29,7 @@ Operational reference offloaded from root [AGENTS.md](../AGENTS.md). Architectur
 
 ## Grouped Runtime Logs
 
-- `apps/collect/src/runtime-log.ts` and `scripts/dev-worker-log.ts` format grouped runtime logs with timestamped, colored categories (`HEARTBEAT`, `HEALTH`, `CLAIM`, `SCHEDULE`, `CACHE`, `WRITE`, `AI`, `AVATAR`, `NETWORK`, `TASK`, `CHECKS`, `DISCOVER`, `COLLECTOR`, `API`).
+- `apps/collect/src/runtime-log.ts` formats grouped runtime logs with timestamped, colored categories (`HEARTBEAT`, `HEALTH`, `CLAIM`, `SCHEDULE`, `CACHE`, `WRITE`, `AI`, `AVATAR`, `NETWORK`, `TASK`, `CHECKS`, `DISCOVER`, `COLLECTOR`, `API`).
 - Slow HTTP responses (`>= 1s`) and `4xx` responses log as warnings; `5xx` responses log as errors.
 - Collector task logs include lane, target (`org/project[/repo #pr]`), 8-char short job ID, and completion duration.
 - Set `NO_COLOR=1` for plain uncolored logs. Preserve unknown Wrangler diagnostics and `stderr` routing whenever changing the formatter.

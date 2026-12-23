@@ -33,7 +33,7 @@ import {
 import { connectorHeaders } from "./connector.ts";
 import type { ConnectorConfig } from "./connector-config.ts";
 
-export function collectionApiBase(value = "http://127.0.0.1:37042"): string {
+export function collectionApiBase(value = "http://127.0.0.1:7042"): string {
 	const url = new URL(value);
 	if (
 		!["http:", "https:"].includes(url.protocol) ||
@@ -45,7 +45,7 @@ export function collectionApiBase(value = "http://127.0.0.1:37042"): string {
 		url.hash
 	) {
 		throw new Error(
-			"PR collection currently writes to the local Worker only. Use http://127.0.0.1:37042.",
+			"PR collection currently writes to the local server only. Use http://127.0.0.1:7042.",
 		);
 	}
 	return url.origin;

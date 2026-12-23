@@ -19,10 +19,7 @@ const suites: Suite[] = [
 	{
 		name: "scripts",
 		cwd: ".",
-		args: [
-			"scripts/dev-worker-health.test.ts",
-			"scripts/dev-worker-log.test.ts",
-		],
+		args: ["scripts/serve.test.ts", "scripts/adopt-local-db.test.ts"],
 	},
 	{ name: "packages/domain", cwd: "packages/domain", args: ["src/"] },
 	{ name: "packages/db", cwd: "packages/db", args: ["src/"] },

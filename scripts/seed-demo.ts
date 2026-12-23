@@ -1,15 +1,16 @@
-import { spawnSync } from "node:child_process";
-import { join } from "node:path";
+import { mkdirSync } from "node:fs";
+import path from "node:path";
+import { openBunD1 } from "../packages/db/src/bun-d1.ts";
 import { demoWorkspace } from "../packages/domain/src/demo.js";
-import { D1_DATABASE_ID } from "../packages/worker/cloudflare.config.ts";
 import { demoDirectoryStatements } from "../packages/worker/src/lib/demo-directory";
+import { DEFAULT_LOCAL_DB_PATH } from "./serve.ts";
 
 // This command has no remote option. Directory-only preserves project settings.
 const directoryOnly =
 	process.argv.length === 3 && process.argv[2] === "--directory-only";
 if (process.argv.length > 2 && !directoryOnly)
 	throw new Error(
-		"db:seed:local only accepts --directory-only and writes local D1",
+		"db:seed:local only accepts --directory-only and writes local SQLite",
 	);
 const fixture = demoWorkspace(Math.floor(Date.now() / 1000));
 const sql = (value: string | number | null) =>
@@ -39,25 +40,35 @@ const statements = [
 		VALUES (${[s.id, s.projectId, s.source, s.state, s.startedAt, s.completedAt, s.pullRequestCount, s.advancedStages, s.message].map(sql).join(",")});`,
 	),
 ];
-const root = join(import.meta.dirname, "..");
-const cfBin = join(root, "node_modules/.bin/cf");
 const seedSql = [
 	...(directoryOnly ? [] : statements),
 	...demoDirectoryStatements(fixture),
 ].join("\n");
-const result = spawnSync(
-	cfBin,
-	["d1", "raw", D1_DATABASE_ID, "--local", "--sql", seedSql],
-	{
-		cwd: join(root, "packages/worker"),
-		stdio: "inherit",
-	},
+
+const dbPath = path.resolve(
+	process.env.SIGNOFF_LOCAL_DB_PATH ?? DEFAULT_LOCAL_DB_PATH,
 );
-if (result.error) throw result.error;
-if (result.status !== 0)
-	throw new Error(`Local seed failed (${result.status})`);
+mkdirSync(path.dirname(dbPath), { recursive: true });
+const handle = openBunD1(dbPath, { migrate: true });
+try {
+	handle.raw.exec("BEGIN IMMEDIATE");
+	try {
+		handle.raw.exec(seedSql);
+		handle.raw.exec("COMMIT");
+	} catch (error) {
+		try {
+			handle.raw.exec("ROLLBACK");
+		} catch {
+			/* Keep original seed error. */
+		}
+		throw error;
+	}
+} finally {
+	handle.close();
+}
+
 console.log(
 	directoryOnly
-		? "Initialized Sample directory in local D1; project settings and PRs preserved."
-		: `Seeded ${fixture.projects.length} demo projects, ${fixture.pullRequests.length} PRs, and Sample directory in local D1.`,
+		? "Initialized Sample directory in local SQLite; project settings and PRs preserved."
+		: `Seeded ${fixture.projects.length} demo projects, ${fixture.pullRequests.length} PRs, and Sample directory in local SQLite.`,
 );

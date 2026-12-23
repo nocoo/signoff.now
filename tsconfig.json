@@ -1,6 +1,7 @@
 {
 	"extends": "./tooling/typescript/base.json",
 	"compilerOptions": {
+		"types": ["bun", "@cloudflare/workers-types"],
 		"tsBuildInfoFile": ".cache/tsbuildinfo.json"
 	},
 	"include": ["scripts"],

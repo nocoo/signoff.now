@@ -15,7 +15,33 @@ import { createServer } from "node:net";
 import { tmpdir } from "node:os";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
+import { openBunD1 } from "../packages/db/src/bun-d1.ts";
 import { E2E_D1_DATABASE_ID } from "../packages/worker/cloudflare.config.ts";
+
+// Consume --runtime=bun|workerd before forwarding remaining args to Playwright.
+type E2ERuntime = "workerd" | "bun";
+let runtime: E2ERuntime =
+	process.env.SIGNOFF_E2E_RUNTIME === "bun" ? "bun" : "workerd";
+const extraArgs: string[] = [];
+const rawArgs = process.argv.slice(2);
+for (let i = 0; i < rawArgs.length; i++) {
+	const arg = rawArgs[i];
+	if (arg === "--runtime") {
+		const value = rawArgs[++i];
+		if (value !== "bun" && value !== "workerd") {
+			throw new Error(`Unsupported --runtime: ${value ?? ""}`);
+		}
+		runtime = value;
+	} else if (arg?.startsWith("--runtime=")) {
+		const value = arg.slice("--runtime=".length);
+		if (value !== "bun" && value !== "workerd") {
+			throw new Error(`Unsupported --runtime: ${value}`);
+		}
+		runtime = value;
+	} else if (arg !== undefined) {
+		extraArgs.push(arg);
+	}
+}
 
 // Every run owns its assets, database, ports and child process group.
 // No daily .cloudflare state, production credentials or provider network is used.
@@ -38,10 +64,14 @@ const env: NodeJS.ProcessEnv = {
 };
 delete env.CLOUDFLARE_API_TOKEN;
 delete env.CLOUDFLARE_API_KEY;
+delete env.SIGNOFF_LOCAL_DB_PATH;
+delete env.SIGNOFF_QUERY_API_BASE;
+delete env.SIGNOFF_AI_ENCRYPTION_KEY;
 const bun = process.execPath;
 const workerLog = path.join(directory, "worker.log");
 let worker: ChildProcess | undefined;
 let stopped = false;
+
 async function freePort() {
 	const server = createServer();
 	await new Promise<void>((resolve) => server.listen(0, "127.0.0.1", resolve));
@@ -53,6 +83,7 @@ async function freePort() {
 	);
 	return address.port;
 }
+
 async function command(
 	args: string[],
 	cwd = root,
@@ -73,6 +104,7 @@ async function command(
 			`E2E command failed (${code}): ${args.slice(0, 3).join(" ")}`,
 		);
 }
+
 async function cleanup() {
 	if (stopped) return;
 	stopped = true;
@@ -108,6 +140,7 @@ async function cleanup() {
 		throw new Error("Refusing to remove unowned E2E state");
 	await rm(directory, { recursive: true });
 }
+
 for (const signal of ["SIGINT", "SIGTERM"] as const)
 	process.once(signal, () => {
 		void cleanup().finally(() => process.exit(130));
@@ -119,27 +152,34 @@ try {
 	const prebuiltAssets = path.join(root, "apps/web/dist");
 	const assetsDir = path.join(directory, "assets");
 	const stateDir = path.join(directory, "state");
+	const bunDbPath = path.join(directory, "e2e.sqlite");
+
 	const prepareAssets = async () => {
 		if (
 			process.env.SIGNOFF_SKIP_BUILD === "true" &&
 			existsSync(path.join(prebuiltAssets, "index.html"))
 		) {
-			await cp(prebuiltAssets, assetsDir, {
-				recursive: true,
-			});
+			await cp(prebuiltAssets, assetsDir, { recursive: true });
 			return;
 		}
-		await command(
-			[
-				path.join(root, "node_modules/.bin/vite"),
-				"build",
-				"--outDir",
-				assetsDir,
-			],
-			path.join(root, "apps/web"),
-		);
+		await command(["run", "apps/web/build.ts", "--out-dir", assetsDir], root);
 	};
-	const prepareD1 = async () => {
+
+	const seedSql = await readFile(
+		path.join(root, "tests/e2e/sample-project.sql"),
+		"utf8",
+	);
+
+	const prepareDb = async () => {
+		if (runtime === "bun") {
+			const handle = openBunD1(bunDbPath, { migrate: true });
+			try {
+				handle.raw.exec(seedSql);
+			} finally {
+				handle.close();
+			}
+			return;
+		}
 		await command(
 			[
 				"d1",
@@ -158,10 +198,6 @@ try {
 			{},
 			cfBin,
 		);
-		const seedSql = await readFile(
-			path.join(root, "tests/e2e/sample-project.sql"),
-			"utf8",
-		);
 		await command(
 			[
 				"d1",
@@ -179,32 +215,59 @@ try {
 			cfBin,
 		);
 	};
-	await Promise.all([prepareAssets(), prepareD1()]);
+
+	await Promise.all([prepareAssets(), prepareDb()]);
 	const output = createWriteStream(workerLog);
-	worker = spawn(
-		cfBin,
-		[
-			"dev",
-			"--mode",
-			"test",
-			"--",
-			"--host",
-			"127.0.0.1",
-			"--port",
-			String(port),
-			"--strictPort",
-		],
-		{
-			cwd: workerDir,
-			env: {
-				...env,
-				SIGNOFF_CF_PERSIST_PATH: stateDir,
-				SIGNOFF_ASSETS_DIR: assetsDir,
+	if (runtime === "bun") {
+		worker = spawn(
+			bun,
+			[
+				"run",
+				path.join(root, "scripts/serve.ts"),
+				"--test",
+				"--no-collector",
+				"--host",
+				"127.0.0.1",
+				"--port",
+				String(port),
+				"--db",
+				bunDbPath,
+				"--assets",
+				assetsDir,
+			],
+			{
+				cwd: root,
+				env,
+				detached: true,
+				stdio: ["ignore", "pipe", "pipe"],
 			},
-			detached: true,
-			stdio: ["ignore", "pipe", "pipe"],
-		},
-	);
+		);
+	} else {
+		worker = spawn(
+			cfBin,
+			[
+				"dev",
+				"--mode",
+				"test",
+				"--",
+				"--host",
+				"127.0.0.1",
+				"--port",
+				String(port),
+				"--strictPort",
+			],
+			{
+				cwd: workerDir,
+				env: {
+					...env,
+					SIGNOFF_CF_PERSIST_PATH: stateDir,
+					SIGNOFF_ASSETS_DIR: assetsDir,
+				},
+				detached: true,
+				stdio: ["ignore", "pipe", "pipe"],
+			},
+		);
+	}
 	worker.stdout?.pipe(output);
 	worker.stderr?.pipe(output);
 	let ready = false;
@@ -219,17 +282,16 @@ try {
 				break;
 			}
 		} catch {
-			/* Waiting for owned Worker startup. */
+			/* Waiting for owned server startup. */
 		}
 		if (worker.exitCode !== null) break;
 		await Bun.sleep(250);
 	}
 	if (!ready)
 		throw new Error(
-			`Disposable Worker failed to start: ${await readFile(workerLog, "utf8")}`,
+			`Disposable ${runtime} server failed to start: ${await readFile(workerLog, "utf8")}`,
 		);
-	// Extra arguments select specs or tests, e.g. `bun run test:e2e -- -g watch`.
-	const extraArgs = [...process.argv.slice(2)];
+
 	const envShard = process.env.SIGNOFF_E2E_SHARD?.trim();
 	const hasCliShard = extraArgs.some(
 		(arg) => arg === "--shard" || arg.startsWith("--shard="),

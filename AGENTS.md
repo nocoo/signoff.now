@@ -6,9 +6,9 @@ Docs: [README](README.md) · [Index](docs/README.md) · [Collector](docs/14-coll
 ## Commands & Pitfalls
 
 - Bun 1.5.0 native toolchain (configured in `bunfig.toml`): `bun run check` (`bun fmt --check --no-script && bun lint --no-script --max-warnings=0 && bun run typecheck`), `bun run test`, `bun run test:coverage` (merges workspace LCOV into `coverage/lcov.info` via `scripts/test-coverage.ts`).
-- `bun run dev:all` / `start:all`: stop one first; `.env` (`0600`) holds secrets; live ADO needs `az` login.
-- Cloudflare CLI (`cf@1.1.0`, config in `packages/worker/cloudflare.config.ts`): `bun run cf:typegen` (`cf workers types`), `bun run build:worker` (`build:web` + `cf build` → `packages/worker/.cloudflare/output`), `bun run deploy:check` (`cf deploy --prebuilt --dry-run`), `bun run dev:worker` (`cf dev` on `127.0.0.1:37042`).
-- D1 (`a94a2bfd-e1e9-4795-a282-eaf2beb9352b`): `bun run db:migrate:local` / `db:migrate:remote` (`cf d1 migrations apply <UUID> --dir ../db/migrations`), `bun run db:seed:local --directory-only` (Sample directory only). CLIs: `signoff`, `gitinfo`, `pulse`.
+- Local Bun 1.5 runtime (`scripts/serve.ts`, single process on `127.0.0.1:7042` behind Caddy `https://signoff.dev.hexly.ai`): `bun run dev` / `dev:all` (Bun `build.ts` + `fs.watch` + SSE), `bun run start:web` / `start:all`, `bun run db:adopt-local` (safe WAL snapshot from `.cloudflare/state` to `.data/signoff.sqlite`).
+- Cloudflare CLI (`cf@1.1.0`, config in `packages/worker/cloudflare.config.ts`): `bun run cf:typegen` (`cf workers types`), `bun run build:worker` (`build:web` + `cf build` → `packages/worker/.cloudflare/output`), `bun run deploy:check` (`cf deploy --prebuilt --dry-run`).
+- Database (`a94a2bfd-e1e9-4795-a282-eaf2beb9352b`): local uses `bun:sqlite` D1 adapter (`packages/db/src/bun-d1.ts`, `.data/signoff.sqlite`) via `bun run db:migrate:local` and `bun run db:seed:local --directory-only`; remote D1 uses `bun run db:migrate:remote` (`cf d1 migrations apply <UUID> --dir ../db/migrations`). CLIs: `signoff`, `gitinfo`, `pulse`.
 - Local Git hooks live in `.githooks/` (`git config core.hooksPath .githooks`): `pre-commit` runs `bun fmt --staged --no-script`, `bun lint --staged --no-script --max-warnings=0`, index-snapshot `bun run typecheck`, and `gitleaks git --staged --no-banner --redact`; `pre-push` runs `bun run security`.
 
 ## Invariants
@@ -22,7 +22,7 @@ Docs: [README](README.md) · [Index](docs/README.md) · [Collector](docs/14-coll
 - Watches start empty; reads/idle daemon never call providers. Discovery scans all states over 90d (no early-stop, no PR ID order).
 - Reopened retained watches resume (new generation); removed/invalidated stay stopped. Reconcile by observation/metadata clock.
 - Key by `(source, provider, org, project, repositoryId, prNumber)`; guard writes via revisions, leases, versions, generations.
-- D1 only (no Electron/`better-sqlite3`/Drizzle); batches roll back on error — guard writes via `EXISTS`, not `changes()`.
+- D1-compatible SQLite only (`bun:sqlite` D1 adapter locally, Cloudflare D1 in cloud; no Electron/`better-sqlite3`/Drizzle); batches roll back on error — guard writes via `EXISTS`, not `changes()`.
 - PATCH present fields only; Activity artifacts bind env/config (idempotent chunks, serial ingest).
 - Link directory by `(source, provider, org, actor)`; source-scoped hiding; D1 avatars (7d refresh, [docs/22](docs/22-contribution-reports.md)).
 - Domain state machines own readiness ([docs/19](docs/19-pr-state-machines.md)); keep Basalt `MultiSelect` `modal` patch + scroll E2E.
@@ -45,5 +45,5 @@ Follows `system1-quality` ([quality-slots.yml](.github/workflows/quality-slots.y
 
 | Lane | Endpoint / State | Boundary |
 | --- | --- | --- |
-| Dev | `https://signoff.dev.hexly.ai` (`7042`→`37042`), local D1 (`packages/worker/.cloudflare/state`) | Reuse stack; stop before switching |
-| Tests | `cf dev --mode test` + `SIGNOFF_CF_PERSIST_PATH`, temp SQLite (`test-e2e.ts`) | Isolated; run E2E sequentially |
+| Dev | `https://signoff.dev.hexly.ai` (`127.0.0.1:7042`), local SQLite (`.data/signoff.sqlite`) | Reuse stack; stop before switching |
+| Tests | `cf dev --mode test` + `SIGNOFF_CF_PERSIST_PATH` or `--runtime=bun`, temp SQLite (`test-e2e.ts`) | Isolated; run E2E sequentially |

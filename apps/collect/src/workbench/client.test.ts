@@ -248,19 +248,19 @@ describe("local collection API client", () => {
 		]);
 	});
 	test("refuses a remote upload target and URLs carrying credentials", () => {
-		expect(collectionApiBase()).toBe("http://127.0.0.1:37042");
-		expect(collectionApiBase("http://localhost:37042/")).toBe(
-			"http://localhost:37042",
+		expect(collectionApiBase()).toBe("http://127.0.0.1:7042");
+		expect(collectionApiBase("http://localhost:7042/")).toBe(
+			"http://localhost:7042",
 		);
-		expect(collectionApiBase("http://[::1]:37042")).toBe("http://[::1]:37042");
+		expect(collectionApiBase("http://[::1]:7042")).toBe("http://[::1]:7042");
 		for (const value of [
 			"https://dev.azure.com/acme",
 			"http://localhost.evil.test",
-			`http://${["user", "secret"].join(":")}@localhost:37042`,
-			`http://${["", "secret"].join(":")}@localhost:37042`,
-			"http://localhost:37042/path",
-			"http://localhost:37042/?token=x",
-			"http://localhost:37042/#token",
+			`http://${["user", "secret"].join(":")}@localhost:7042`,
+			`http://${["", "secret"].join(":")}@localhost:7042`,
+			"http://localhost:7042/path",
+			"http://localhost:7042/?token=x",
+			"http://localhost:7042/#token",
 			"ftp://localhost/",
 		])
 			expect(() => collectionApiBase(value)).toThrow();
@@ -462,7 +462,7 @@ test("daemon ticks live inference without browser metadata and does not retry am
 	});
 	await expect(api.tickAi()).rejects.toMatchObject({ status: 503 });
 	expect(calls).toHaveLength(1);
-	expect(calls[0]?.url).toBe("http://127.0.0.1:37042/api/ai/tick");
+	expect(calls[0]?.url).toBe("http://127.0.0.1:7042/api/ai/tick");
 	expect(calls[0]?.init?.method).toBe("POST");
 	expect(JSON.parse(String(calls[0]?.init?.body))).toEqual({ source: "cli" });
 });
