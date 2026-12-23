@@ -28,8 +28,6 @@ jobs:
             bun --cwd packages/domain typecheck
             bun --cwd packages/db typecheck
             bun --cwd apps/collect typecheck
-            bun --cwd apps/gitinfo typecheck
-            bun --cwd apps/pulse typecheck
             bun --cwd packages/worker typecheck
             bun --cwd apps/web typecheck
       - name: Record tested SHA
@@ -148,8 +146,6 @@ jobs:
             packages/db/src/**/*.ts
             packages/worker/src/**/*.ts
             apps/collect/src/**/*.ts
-            apps/gitinfo/src/**/*.ts
-            apps/pulse/src/**/*.ts
             apps/web/src/models/**/*.ts
             apps/web/src/viewmodels/**/*.ts
             apps/web/src/lib/**/*.ts
@@ -171,19 +167,6 @@ jobs:
             apps/collect/src/doctor/exec-bun.ts
             apps/collect/src/logger.ts
             apps/collect/src/pipeline/client.ts
-            apps/gitinfo/src/main.ts
-            apps/gitinfo/src/**/types.ts
-            apps/gitinfo/src/**/*.types.ts
-            apps/gitinfo/src/executor/bun-executor.ts
-            apps/gitinfo/src/executor/bun-fs-reader.ts
-            apps/gitinfo/src/commands/collectors/*.collector.ts
-            apps/gitinfo/src/commands/collectors/all.ts
-            apps/pulse/src/main.ts
-            apps/pulse/src/**/types.ts
-            apps/pulse/src/**/*.types.ts
-            apps/pulse/src/executor/bun-executor.ts
-            apps/pulse/src/identity/fs-cache-store.ts
-            apps/pulse/src/api/mock-client.ts
       - name: Record tested SHA
         id: record-sha
         if: always()

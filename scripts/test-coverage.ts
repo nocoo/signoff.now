@@ -25,12 +25,6 @@ const suites: Suite[] = [
 	{ name: "packages/db", cwd: "packages/db", args: ["src/"] },
 	{ name: "packages/worker", cwd: "packages/worker", args: ["src/"] },
 	{ name: "apps/collect", cwd: "apps/collect", args: ["src/"] },
-	{
-		name: "apps/gitinfo",
-		cwd: "apps/gitinfo",
-		args: ["src/", "--path-ignore-patterns", "**/__integration__/**"],
-	},
-	{ name: "apps/pulse", cwd: "apps/pulse", args: ["src/"] },
 	{ name: "apps/web", cwd: "apps/web", args: ["--isolate", "src/"] },
 ];
 

@@ -64,7 +64,7 @@ files = ["**/*.test.ts", "**/*.test.tsx", "**/*.spec.ts", "**/*.spec.tsx", "**/t
 rules = { "typescript/no-non-null-assertion" = "off", "eslint/no-empty-function" = "off", "bun:test/no-conditional-expect" = "off" }
 
 [[lint.overrides]]
-files = ["apps/gitinfo/**", "apps/pulse/**", "scripts/**"]
+files = ["scripts/**"]
 rules = { "eslint/no-console" = "off" }
 
 [test]
