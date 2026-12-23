@@ -16,7 +16,7 @@
 	"dependencies": {
 		"@nocoo/basalt": "^3.7.0",
 		"@signoff/domain": "workspace:*",
-		"@xyflow/react": "12.12.1",
+		"@xyflow/react": "13.1.0",
 		"clsx": "^2.1.1",
 		"elkjs": "0.12.2",
 		"react": "19.3.1",

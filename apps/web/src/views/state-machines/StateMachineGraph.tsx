@@ -11,7 +11,6 @@ import {
 	Network,
 	ShieldCheck,
 } from "@nocoo/basalt/icons";
-import { useTheme } from "@nocoo/basalt/providers/theme";
 import {
 	Background,
 	BackgroundVariant,
@@ -189,7 +188,6 @@ export function StateMachineGraph({
 	onSelect: (selection: MachineSelection) => void;
 	toolbar: ReactNode;
 }) {
-	const { theme } = useTheme();
 	const latest = useRef(graph);
 	latest.current = graph;
 	const [nodes, setNodes, onNodesChange] = useNodesState<MachineNode>([]);
@@ -317,7 +315,6 @@ export function StateMachineGraph({
 				</div>
 			) : null}
 			<ReactFlow<MachineNode>
-				colorMode={theme}
 				nodes={nodes}
 				edges={graph.edges}
 				nodeTypes={nodeTypes}
