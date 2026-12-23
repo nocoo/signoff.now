@@ -21,7 +21,6 @@ import {
 } from "../packages/db/src/migrate.ts";
 import { sealKey } from "../packages/worker/src/ai/secrets.ts";
 import {
-	AdoptionInterruptedError,
 	adoptLocalDb,
 	findMiniflareD1File,
 	REQUIRED_ADOPTION_MIGRATION_FLOOR,
@@ -358,18 +357,49 @@ describe("scripts/adopt-local-db", () => {
 			expect(statSync(parentDir).mode & 0o777).toBe(0o755);
 			expect(statSync(sourcePath).mode & 0o777).toBe(0o644);
 
-			// 2. SIGTERM unwinds cleanly: restores source modes AND releases BOTH source lock and target cutover lock, allowing immediate retry to same target.
+			// 2. Real OS SIGTERM sent to child process during synchronous work unwinds cleanly,
+			// releasing BOTH target cutover lock and source lock, restoring modes, and allowing immediate same-target retry.
 			const targetSig = path.join(root, "dest-sig/signoff.sqlite");
-			await expect(
-				adoptLocalDb({
-					sourceDir: d1Dir,
-					targetPath: targetSig,
-					skipProcessCheck: true,
-					onBeforeInstall: () => {
-						process.emit("SIGTERM");
-					},
-				}),
-			).rejects.toBeInstanceOf(AdoptionInterruptedError);
+			const scriptPath = path.join(root, "run-child-adopt.ts");
+			writeFileSync(
+				scriptPath,
+				`import { adoptLocalDb, AdoptionInterruptedError } from ${JSON.stringify(path.resolve(import.meta.dir, "adopt-local-db.ts"))};
+try {
+	await adoptLocalDb({
+		sourceDir: ${JSON.stringify(d1Dir)},
+		targetPath: ${JSON.stringify(targetSig)},
+		skipProcessCheck: true,
+		onBeforeInstall: () => {
+			// Signal parent that synchronous work is in flight, then burn 250ms synchronously so real SIGTERM arrives mid-sync.
+			process.stdout.write("READY\\n");
+			const end = Date.now() + 250;
+			while (Date.now() < end) {
+				/* synchronous work stand-in */
+			}
+		},
+	});
+	process.exit(0);
+} catch (err) {
+	if (err instanceof AdoptionInterruptedError) process.exit(err.exitCode);
+	console.error(err);
+	process.exit(1);
+}
+`,
+			);
+			const child = Bun.spawn([process.execPath, "run", scriptPath], {
+				stdout: "pipe",
+				stderr: "pipe",
+			});
+			const reader = child.stdout.getReader();
+			let seen = "";
+			while (!seen.includes("READY")) {
+				const chunk = await reader.read();
+				if (chunk.done) break;
+				seen += new TextDecoder().decode(chunk.value);
+			}
+			child.kill("SIGTERM");
+			const exitCode = await child.exited;
+			expect(exitCode).toBe(143);
 			expect(existsSync(targetSig)).toBe(false);
 			expect(existsSync(cutoverLockPathFor(targetSig))).toBe(false);
 			expect(existsSync(p1.lockPath)).toBe(false);

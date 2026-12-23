@@ -464,265 +464,301 @@ export async function adoptLocalDb(
 	);
 	const getFreeBytes = opts.getFreeBytes ?? defaultGetFreeBytes;
 
-	return await withLocalDbCutoverLock(targetPath, async () => {
-		for (const existing of [
-			targetPath,
-			`${targetPath}-wal`,
-			`${targetPath}-shm`,
-		]) {
-			if (existsSync(existing)) {
-				throw new Error(
-					`Target database or sidecar already exists: ${existing}. Refusing to overwrite.`,
-				);
-			}
+	let interruptedSignal: NodeJS.Signals | null = null;
+	const checkInterrupted = () => {
+		if (interruptedSignal) {
+			throw new AdoptionInterruptedError(interruptedSignal);
 		}
+	};
+	const yieldForSignals = async () => {
+		await new Promise<void>((resolve) => setTimeout(resolve, 0));
+		checkInterrupted();
+	};
+	const onSigInt = () => {
+		interruptedSignal = "SIGINT";
+	};
+	const onSigTerm = () => {
+		interruptedSignal = "SIGTERM";
+	};
+	// Install signal handlers BEFORE acquiring target cutover lock so preflight signals unwind cleanly.
+	process.once("SIGINT", onSigInt);
+	process.once("SIGTERM", onSigTerm);
 
-		if (!opts.skipProcessCheck) {
-			for (const port of opts.checkPorts ?? [7042, 37042]) {
-				await assertPortFree(port);
-			}
-		}
-
-		const sourcePath = findMiniflareD1File(
-			sourceDir,
-			opts.databaseId ?? D1_DATABASE_ID,
-		);
-		const { lockPath: sourceLockPath, modesPath } = sourceLockPaths(sourcePath);
-		const releaseSourceLock = acquireExclusiveLock(
-			sourceLockPath,
-			"Source DB adoption",
-		);
-		const tmpTarget = `${targetPath}.tmp.${process.pid}`;
-		let rehearsalDir: string | undefined;
-		let unfreezeSource: (() => void) | undefined;
-		let interruptedSignal: NodeJS.Signals | null = null;
-		const checkInterrupted = () => {
-			if (interruptedSignal) {
-				throw new AdoptionInterruptedError(interruptedSignal);
-			}
-		};
-
-		const onSigInt = () => {
-			interruptedSignal = "SIGINT";
-		};
-		const onSigTerm = () => {
-			interruptedSignal = "SIGTERM";
-		};
-		process.once("SIGINT", onSigInt);
-		process.once("SIGTERM", onSigTerm);
-
-		try {
+	try {
+		return await withLocalDbCutoverLock(targetPath, async () => {
 			checkInterrupted();
-			if (!opts.skipProcessCheck) {
-				assertFileNotOpen(sourcePath);
-			}
-
-			// Freeze source triplet + directory read-only under canonical source lock, then re-verify lsof.
-			unfreezeSource = freezeSourceReadOnly(
-				sourcePath,
-				modesPath,
-				opts.chmodImpl,
-			);
-			checkInterrupted();
-			if (!opts.skipProcessCheck) {
-				assertFileNotOpen(sourcePath);
-			}
-
-			const beforeFp = fingerprintTriplet(sourcePath);
-			const sourceBytes =
-				beforeFp.main.size + beforeFp.wal.size + beforeFp.shm.size;
-
-			mkdirSync(path.dirname(targetPath), { recursive: true });
-			mkdirSync(backupRoot, { recursive: true });
-			const targetDir = path.dirname(targetPath);
-			if (sameFilesystem(backupRoot, targetDir)) {
-				const needed = Math.ceil(sourceBytes * 3.1) + SAFETY_MARGIN_BYTES;
-				const free = getFreeBytes(targetDir);
-				if (free < needed) {
-					throw new Error(
-						`Insufficient free disk space for safe adoption (need ${Math.ceil(needed / 1024 / 1024)} MiB, have ${Math.floor(free / 1024 / 1024)} MiB).`,
-					);
-				}
-			} else {
-				const neededBackup = Math.ceil(sourceBytes * 2.1) + SAFETY_MARGIN_BYTES;
-				const freeBackup = getFreeBytes(backupRoot);
-				if (freeBackup < neededBackup) {
-					throw new Error(
-						`Insufficient free disk space on backup volume (need ${Math.ceil(neededBackup / 1024 / 1024)} MiB, have ${Math.floor(freeBackup / 1024 / 1024)} MiB).`,
-					);
-				}
-				const neededTarget = Math.ceil(sourceBytes * 1.1) + SAFETY_MARGIN_BYTES;
-				const freeTarget = getFreeBytes(targetDir);
-				if (freeTarget < neededTarget) {
-					throw new Error(
-						`Insufficient free disk space on target volume (need ${Math.ceil(neededTarget / 1024 / 1024)} MiB, have ${Math.floor(freeTarget / 1024 / 1024)} MiB).`,
-					);
-				}
-			}
-
-			const stamp = new Date().toISOString().replaceAll(/[:.]/g, "-");
-			const backupDir = path.join(backupRoot, `pre-adopt-${stamp}`);
-			mkdirSync(backupDir, { recursive: true });
-			const backupSqlite = path.join(backupDir, path.basename(sourcePath));
-			copyWalTriplet(sourcePath, backupSqlite, false);
-
-			const backupFp = fingerprintTriplet(backupSqlite);
-			if (!sameTriplet(beforeFp, backupFp, false)) {
-				throw new Error(
-					"Source SQLite triplet changed while creating backup. Stop all writers and retry adoption.",
-				);
-			}
-
-			// Restore rehearsal on a separate writable copy so neither source nor backup is mutated.
-			rehearsalDir = path.join(backupRoot, `.rehearsal-${process.pid}`);
-			mkdirSync(rehearsalDir, { recursive: true });
-			const rehearsalSqlite = path.join(rehearsalDir, "rehearsal.sqlite");
-			copyWalTriplet(backupSqlite, rehearsalSqlite, true);
-
-			let expectedCounts: Record<string, number>;
-			const rehearsalDb = new Database(rehearsalSqlite);
-			try {
-				const tables = new Set(
-					rehearsalDb
-						.query<{ name: string }, []>(
-							"SELECT name FROM sqlite_master WHERE type='table'",
-						)
-						.all()
-						.map((r) => r.name),
-				);
-				for (const reqTable of ["d1_migrations", "projects", "pull_requests"]) {
-					if (!tables.has(reqTable)) {
-						throw new Error(
-							`Source database at ${sourcePath} is missing required SignOff table: ${reqTable}`,
-						);
-					}
-				}
-				const integrity = rehearsalDb
-					.query<{ integrity_check: string }, []>("PRAGMA integrity_check")
-					.get();
-				if (integrity?.integrity_check !== "ok") {
-					throw new Error(
-						`Backup restore rehearsal failed integrity_check: ${integrity?.integrity_check ?? "unknown"}`,
-					);
-				}
-				expectedCounts = countActiveRows(rehearsalDb);
-				const escaped = tmpTarget.replaceAll("'", "''");
-				rehearsalDb.exec(`VACUUM INTO '${escaped}';`);
-			} finally {
-				rehearsalDb.close();
-			}
-
-			let appliedCount = 0;
-			let actualCounts: Record<string, number>;
-			let verifiedAiCiphertext = false;
-			const verifyDb = new Database(tmpTarget, { readonly: true });
-			try {
-				const integrity = verifyDb
-					.query<{ integrity_check: string }, []>("PRAGMA integrity_check")
-					.get();
-				if (integrity?.integrity_check !== "ok") {
-					throw new Error(
-						`Adopted snapshot failed integrity_check: ${integrity?.integrity_check ?? "unknown"}`,
-					);
-				}
-				const fkErrors = verifyDb.query("PRAGMA foreign_key_check").all();
-				if (fkErrors.length > 0) {
-					throw new Error(
-						`Adopted snapshot failed foreign_key_check (${fkErrors.length} violations)`,
-					);
-				}
-				const { applied } = validateMigrationLedger(verifyDb, migrationsDir);
-				assertMigrationFloor(applied, migrationsDir);
-				appliedCount = applied.size;
-
-				// Representative read of 0050 Magpie columns before cutover.
-				verifyDb
-					.query(
-						"SELECT mode, magpie_url, magpie_group FROM ai_settings LIMIT 1",
-					)
-					.get();
-
-				actualCounts = countActiveRows(verifyDb);
-				for (const table of ACTIVE_TABLES) {
-					if (actualCounts[table] !== expectedCounts[table]) {
-						throw new Error(
-							`Row count mismatch on ${table}: expected ${expectedCounts[table]}, got ${actualCounts[table]}`,
-						);
-					}
-				}
-
-				const aiRow = verifyDb
-					.query<{ encrypted_key: string | null }, []>(
-						"SELECT encrypted_key FROM ai_settings WHERE encrypted_key IS NOT NULL LIMIT 1",
-					)
-					.get();
-				if (aiRow?.encrypted_key) {
-					const devVars = readDevVarsFile(
-						opts.devVarsPath ?? DEFAULT_DEV_VARS_PATH,
-					);
-					const master =
-						devVars.SIGNOFF_AI_ENCRYPTION_KEY ??
-						(opts.processEnv ?? process.env).SIGNOFF_AI_ENCRYPTION_KEY;
-					await openKey(aiRow.encrypted_key, master);
-					verifiedAiCiphertext = true;
-				}
-			} finally {
-				verifyDb.close();
-			}
-
-			await opts.onBeforeInstall?.({ sourcePath, targetPath, tmpTarget });
-			checkInterrupted();
-
-			// Verify source triplet stayed byte-identical throughout the entire frozen cutover.
-			const afterFp = fingerprintTriplet(sourcePath);
-			if (!sameTriplet(beforeFp, afterFp, true)) {
-				throw new Error(
-					"Source SQLite triplet was modified during adoption; aborting without publishing target.",
-				);
-			}
-
-			// Atomic POSIX no-replace installation: fails with EEXIST if anything created targetPath.
-			linkSync(tmpTarget, targetPath);
-			unlinkSync(tmpTarget);
-
-			// Restore and verify original source permissions before returning success.
-			unfreezeSource?.();
-
-			return {
-				sourcePath,
+			for (const existing of [
 				targetPath,
-				backupDir,
-				appliedMigrations: appliedCount,
-				rowCounts: actualCounts,
-				verifiedAiCiphertext,
-			};
-		} catch (primaryErr) {
-			if (unfreezeSource) {
-				try {
-					unfreezeSource();
-				} catch (restoreErr) {
-					const pMsg =
-						primaryErr instanceof Error
-							? primaryErr.message
-							: String(primaryErr);
-					const rMsg =
-						restoreErr instanceof Error
-							? restoreErr.message
-							: String(restoreErr);
-					throw new Error(`${pMsg}; additionally: ${rMsg}`, {
-						cause: restoreErr,
-					});
+				`${targetPath}-wal`,
+				`${targetPath}-shm`,
+			]) {
+				if (existsSync(existing)) {
+					throw new Error(
+						`Target database or sidecar already exists: ${existing}. Refusing to overwrite.`,
+					);
 				}
 			}
-			throw primaryErr;
-		} finally {
-			process.off("SIGINT", onSigInt);
-			process.off("SIGTERM", onSigTerm);
-			if (rehearsalDir) rmSync(rehearsalDir, { recursive: true, force: true });
-			if (existsSync(tmpTarget)) rmSync(tmpTarget, { force: true });
-			releaseSourceLock();
-		}
-	});
+
+			if (!opts.skipProcessCheck) {
+				for (const port of opts.checkPorts ?? [7042, 37042]) {
+					await assertPortFree(port);
+					await yieldForSignals();
+				}
+			}
+
+			const sourcePath = findMiniflareD1File(
+				sourceDir,
+				opts.databaseId ?? D1_DATABASE_ID,
+			);
+			const { lockPath: sourceLockPath, modesPath } =
+				sourceLockPaths(sourcePath);
+			const releaseSourceLock = acquireExclusiveLock(
+				sourceLockPath,
+				"Source DB adoption",
+			);
+			const tmpTarget = `${targetPath}.tmp.${process.pid}`;
+			let rehearsalDir: string | undefined;
+			let unfreezeSource: (() => void) | undefined;
+
+			try {
+				try {
+					checkInterrupted();
+					if (!opts.skipProcessCheck) {
+						assertFileNotOpen(sourcePath);
+					}
+
+					// Freeze source triplet + directory read-only under canonical source lock, then re-verify lsof.
+					unfreezeSource = freezeSourceReadOnly(
+						sourcePath,
+						modesPath,
+						opts.chmodImpl,
+					);
+					await yieldForSignals();
+					if (!opts.skipProcessCheck) {
+						assertFileNotOpen(sourcePath);
+					}
+
+					const beforeFp = fingerprintTriplet(sourcePath);
+					const sourceBytes =
+						beforeFp.main.size + beforeFp.wal.size + beforeFp.shm.size;
+
+					mkdirSync(path.dirname(targetPath), { recursive: true });
+					mkdirSync(backupRoot, { recursive: true });
+					const targetDir = path.dirname(targetPath);
+					if (sameFilesystem(backupRoot, targetDir)) {
+						const needed = Math.ceil(sourceBytes * 3.1) + SAFETY_MARGIN_BYTES;
+						const free = getFreeBytes(targetDir);
+						if (free < needed) {
+							throw new Error(
+								`Insufficient free disk space for safe adoption (need ${Math.ceil(needed / 1024 / 1024)} MiB, have ${Math.floor(free / 1024 / 1024)} MiB).`,
+							);
+						}
+					} else {
+						const neededBackup =
+							Math.ceil(sourceBytes * 2.1) + SAFETY_MARGIN_BYTES;
+						const freeBackup = getFreeBytes(backupRoot);
+						if (freeBackup < neededBackup) {
+							throw new Error(
+								`Insufficient free disk space on backup volume (need ${Math.ceil(neededBackup / 1024 / 1024)} MiB, have ${Math.floor(freeBackup / 1024 / 1024)} MiB).`,
+							);
+						}
+						const neededTarget =
+							Math.ceil(sourceBytes * 1.1) + SAFETY_MARGIN_BYTES;
+						const freeTarget = getFreeBytes(targetDir);
+						if (freeTarget < neededTarget) {
+							throw new Error(
+								`Insufficient free disk space on target volume (need ${Math.ceil(neededTarget / 1024 / 1024)} MiB, have ${Math.floor(freeTarget / 1024 / 1024)} MiB).`,
+							);
+						}
+					}
+
+					const stamp = new Date().toISOString().replaceAll(/[:.]/g, "-");
+					const backupDir = path.join(backupRoot, `pre-adopt-${stamp}`);
+					mkdirSync(backupDir, { recursive: true });
+					const backupSqlite = path.join(backupDir, path.basename(sourcePath));
+					copyWalTriplet(sourcePath, backupSqlite, false);
+
+					const backupFp = fingerprintTriplet(backupSqlite);
+					if (!sameTriplet(beforeFp, backupFp, false)) {
+						throw new Error(
+							"Source SQLite triplet changed while creating backup. Stop all writers and retry adoption.",
+						);
+					}
+
+					// Restore rehearsal on a separate writable copy so neither source nor backup is mutated.
+					rehearsalDir = path.join(backupRoot, `.rehearsal-${process.pid}`);
+					mkdirSync(rehearsalDir, { recursive: true });
+					const rehearsalSqlite = path.join(rehearsalDir, "rehearsal.sqlite");
+					copyWalTriplet(backupSqlite, rehearsalSqlite, true);
+
+					let expectedCounts: Record<string, number>;
+					const rehearsalDb = new Database(rehearsalSqlite);
+					try {
+						const tables = new Set(
+							rehearsalDb
+								.query<{ name: string }, []>(
+									"SELECT name FROM sqlite_master WHERE type='table'",
+								)
+								.all()
+								.map((r) => r.name),
+						);
+						for (const reqTable of [
+							"d1_migrations",
+							"projects",
+							"pull_requests",
+						]) {
+							if (!tables.has(reqTable)) {
+								throw new Error(
+									`Source database at ${sourcePath} is missing required SignOff table: ${reqTable}`,
+								);
+							}
+						}
+						const integrity = rehearsalDb
+							.query<{ integrity_check: string }, []>("PRAGMA integrity_check")
+							.get();
+						if (integrity?.integrity_check !== "ok") {
+							throw new Error(
+								`Backup restore rehearsal failed integrity_check: ${integrity?.integrity_check ?? "unknown"}`,
+							);
+						}
+						expectedCounts = countActiveRows(rehearsalDb);
+						const escaped = tmpTarget.replaceAll("'", "''");
+						rehearsalDb.exec(`VACUUM INTO '${escaped}';`);
+					} finally {
+						rehearsalDb.close();
+					}
+
+					let appliedCount = 0;
+					let actualCounts: Record<string, number>;
+					let verifiedAiCiphertext = false;
+					const verifyDb = new Database(tmpTarget, { readonly: true });
+					try {
+						const integrity = verifyDb
+							.query<{ integrity_check: string }, []>("PRAGMA integrity_check")
+							.get();
+						if (integrity?.integrity_check !== "ok") {
+							throw new Error(
+								`Adopted snapshot failed integrity_check: ${integrity?.integrity_check ?? "unknown"}`,
+							);
+						}
+						const fkErrors = verifyDb.query("PRAGMA foreign_key_check").all();
+						if (fkErrors.length > 0) {
+							throw new Error(
+								`Adopted snapshot failed foreign_key_check (${fkErrors.length} violations)`,
+							);
+						}
+						const { applied } = validateMigrationLedger(
+							verifyDb,
+							migrationsDir,
+						);
+						assertMigrationFloor(applied, migrationsDir);
+						appliedCount = applied.size;
+
+						// Representative read of 0050 Magpie columns before cutover.
+						verifyDb
+							.query(
+								"SELECT mode, magpie_url, magpie_group FROM ai_settings LIMIT 1",
+							)
+							.get();
+
+						actualCounts = countActiveRows(verifyDb);
+						for (const table of ACTIVE_TABLES) {
+							if (actualCounts[table] !== expectedCounts[table]) {
+								throw new Error(
+									`Row count mismatch on ${table}: expected ${expectedCounts[table]}, got ${actualCounts[table]}`,
+								);
+							}
+						}
+
+						const aiRow = verifyDb
+							.query<{ encrypted_key: string | null }, []>(
+								"SELECT encrypted_key FROM ai_settings WHERE encrypted_key IS NOT NULL LIMIT 1",
+							)
+							.get();
+						if (aiRow?.encrypted_key) {
+							const devVars = readDevVarsFile(
+								opts.devVarsPath ?? DEFAULT_DEV_VARS_PATH,
+							);
+							const master =
+								devVars.SIGNOFF_AI_ENCRYPTION_KEY ??
+								(opts.processEnv ?? process.env).SIGNOFF_AI_ENCRYPTION_KEY;
+							await openKey(aiRow.encrypted_key, master);
+							verifiedAiCiphertext = true;
+						}
+					} finally {
+						verifyDb.close();
+					}
+
+					await opts.onBeforeInstall?.({ sourcePath, targetPath, tmpTarget });
+					await yieldForSignals();
+
+					// Verify source triplet stayed byte-identical throughout the entire frozen cutover.
+					const afterFp = fingerprintTriplet(sourcePath);
+					if (!sameTriplet(beforeFp, afterFp, true)) {
+						throw new Error(
+							"Source SQLite triplet was modified during adoption; aborting without publishing target.",
+						);
+					}
+
+					// Yield one event-loop turn after synchronous fingerprinting so pending OS signals fire before linkSync.
+					await yieldForSignals();
+
+					// Atomic POSIX no-replace installation: fails with EEXIST if anything created targetPath.
+					linkSync(tmpTarget, targetPath);
+					unlinkSync(tmpTarget);
+
+					// Restore and verify original source permissions before returning success.
+					unfreezeSource?.();
+
+					return {
+						sourcePath,
+						targetPath,
+						backupDir,
+						appliedMigrations: appliedCount,
+						rowCounts: actualCounts,
+						verifiedAiCiphertext,
+					};
+				} catch (primaryErr) {
+					if (unfreezeSource) {
+						try {
+							unfreezeSource();
+						} catch (restoreErr) {
+							const pMsg =
+								primaryErr instanceof Error
+									? primaryErr.message
+									: String(primaryErr);
+							const rMsg =
+								restoreErr instanceof Error
+									? restoreErr.message
+									: String(restoreErr);
+							throw new Error(`${pMsg}; additionally: ${rMsg}`, {
+								cause: restoreErr,
+							});
+						}
+					}
+					throw primaryErr;
+				} finally {
+					try {
+						if (rehearsalDir) {
+							rmSync(rehearsalDir, { recursive: true, force: true });
+						}
+					} catch {
+						/* Best-effort temp rehearsal cleanup; never mask errors or skip lock release. */
+					}
+					try {
+						if (existsSync(tmpTarget)) rmSync(tmpTarget, { force: true });
+					} catch {
+						/* Best-effort temp target cleanup; never mask errors or skip lock release. */
+					}
+				}
+			} finally {
+				releaseSourceLock();
+			}
+		});
+	} finally {
+		process.off("SIGINT", onSigInt);
+		process.off("SIGTERM", onSigTerm);
+	}
 }
 
 if (import.meta.main) {
