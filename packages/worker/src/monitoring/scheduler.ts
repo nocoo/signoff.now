@@ -27,22 +27,30 @@ export async function pruneCollectionHistory(
 	timestamp: number,
 ) {
 	const cutoff = timestamp - 12 * 60 * 60;
+	const stateEventCutoff = timestamp - 7 * 24 * 60 * 60;
 	await db.batch([
 		db
 			.prepare(
 				`DELETE FROM collection_jobs WHERE id IN (
       SELECT id FROM collection_jobs WHERE state IN ('complete','partial','failed','canceled')
-      AND COALESCE(completed_at,updated_at)<? ORDER BY COALESCE(completed_at,updated_at) LIMIT 100
+      AND COALESCE(completed_at,updated_at)<? ORDER BY COALESCE(completed_at,updated_at) LIMIT 250
     )`,
 			)
 			.bind(cutoff),
 		db
 			.prepare(
 				`DELETE FROM scan_runs WHERE id IN (
-      SELECT id FROM scan_runs WHERE completed_at<? ORDER BY completed_at LIMIT 100
+      SELECT id FROM scan_runs WHERE completed_at<? ORDER BY completed_at LIMIT 250
     )`,
 			)
 			.bind(cutoff),
+		db
+			.prepare(
+				`DELETE FROM pr_state_events WHERE id IN (
+      SELECT id FROM pr_state_events WHERE observed_at<? ORDER BY observed_at LIMIT 500
+    )`,
+			)
+			.bind(stateEventCutoff),
 	]);
 }
 

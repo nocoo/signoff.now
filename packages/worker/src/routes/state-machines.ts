@@ -9,7 +9,7 @@ import {
 	machineWriteSchema,
 } from "@signoff/domain/query";
 import { evaluateRequirements } from "@signoff/domain/state-machine";
-import { pullRequestSchema } from "@signoff/domain/workbench";
+import { type PullRequest, pullRequestSchema } from "@signoff/domain/workbench";
 import { type Context, Hono } from "hono";
 import { z } from "zod";
 import { numberPolicies } from "../ai/policy-codes.js";
@@ -21,6 +21,31 @@ import {
 } from "../monitoring/store.js";
 import type { AppEnv } from "../types.js";
 import { apiError } from "./query.js";
+
+type CatalogPullRow = {
+	project_id: string;
+	policies: string | null;
+	builds: string | null;
+	reviewers: string | null;
+	required_approvals: number | null;
+};
+
+function mergeInstructions(
+	catalog: ReturnType<typeof policyCatalog>,
+	saved: ReturnType<typeof policyInstructions>,
+) {
+	return [
+		...saved,
+		...catalog
+			.filter(
+				(g) =>
+					!saved.some(
+						(s) => s.gateId === g.id || g.sourceIds?.includes(s.gateId),
+					),
+			)
+			.map((g) => ({ gateId: g.id, description: "" })),
+	];
+}
 
 async function context(c: Context<AppEnv>, repositoryId: string | null) {
 	const id = c.req.param("id") ?? "";
@@ -35,8 +60,16 @@ async function context(c: Context<AppEnv>, repositoryId: string | null) {
 		c.env.DB.prepare(
 			"SELECT repository_id id,name FROM workbench_repositories WHERE project_id=? ORDER BY name,id",
 		).bind(id),
+		// Read only the compact gate fields needed for full-scope catalog aggregation (strips description/activity).
 		c.env.DB.prepare(
-			`SELECT snapshot FROM pull_requests WHERE project_id=? AND (? IS NULL OR repository_id=?) AND (state='open' OR id IN (SELECT pull_id FROM pr_observations WHERE active=1))`,
+			`SELECT project_id,
+        json_extract(snapshot,'$.policies') policies,
+        json_extract(snapshot,'$.builds') builds,
+        json_extract(snapshot,'$.reviewers') reviewers,
+        json_extract(snapshot,'$.requiredApprovals') required_approvals
+      FROM pull_requests
+      WHERE project_id=? AND (? IS NULL OR repository_id=?)
+        AND (state='open' OR id IN (SELECT pull_id FROM pr_observations WHERE active=1))`,
 		).bind(id, repositoryId, repositoryId),
 	]);
 	const row = results[0]?.results[0] as ProjectRow | undefined;
@@ -57,8 +90,19 @@ async function context(c: Context<AppEnv>, repositoryId: string | null) {
 			"Choose a known repository ID",
 			404,
 		);
-	const pulls = ((results[2]?.results ?? []) as { snapshot: string }[]).map(
-		(r) => pullRequestSchema.parse(JSON.parse(r.snapshot as string)),
+	const pulls = ((results[2]?.results ?? []) as CatalogPullRow[]).map(
+		(r) =>
+			({
+				projectId: r.project_id,
+				policies: r.policies
+					? (JSON.parse(r.policies) as PullRequest["policies"])
+					: [],
+				builds: r.builds ? (JSON.parse(r.builds) as PullRequest["builds"]) : [],
+				reviewers: r.reviewers
+					? (JSON.parse(r.reviewers) as PullRequest["reviewers"])
+					: [],
+				requiredApprovals: r.required_approvals ?? 0,
+			}) as PullRequest,
 	);
 	const catalog = policyCatalog(project, pulls).filter(
 		(g) =>
@@ -67,17 +111,6 @@ async function context(c: Context<AppEnv>, repositoryId: string | null) {
 			g.scope.some((s) => !s.repositoryId || s.repositoryId === repositoryId),
 	);
 	const saved = policyInstructions(project, repositoryId ?? undefined);
-	const instructions = [
-		...saved,
-		...catalog
-			.filter(
-				(g) =>
-					!saved.some(
-						(s) => s.gateId === g.id || g.sourceIds?.includes(s.gateId),
-					),
-			)
-			.map((g) => ({ gateId: g.id, description: "" })),
-	];
 	return machinePageSchema.parse({
 		project,
 		repositoryId,
@@ -90,9 +123,10 @@ async function context(c: Context<AppEnv>, repositoryId: string | null) {
 		policyCodes: Object.fromEntries(
 			await numberPolicies(c.env.DB, project.id, catalog),
 		),
-		instructions,
+		instructions: mergeInstructions(catalog, saved),
 	});
 }
+
 export const stateMachineRoutes = new Hono<AppEnv>();
 stateMachineRoutes.onError(apiError);
 stateMachineRoutes.use("*", async (c, next) => {
@@ -199,5 +233,25 @@ stateMachineRoutes.put("/:id", async (c) => {
 			{ error: "Policy instructions changed. Reload before saving." },
 			409,
 		);
-	return c.json(await context(c, input.repositoryId));
+	const nextRevision = page.revision + 1;
+	const updatedProject = {
+		...page.project,
+		policyContext: config,
+		stateMachineRevision: nextRevision,
+	};
+	const saved = policyInstructions(
+		updatedProject,
+		input.repositoryId ?? undefined,
+	);
+	return c.json(
+		machinePageSchema.parse({
+			...page,
+			project: updatedProject,
+			revision: nextRevision,
+			inherited: Boolean(
+				input.repositoryId && !config.repositories[input.repositoryId],
+			),
+			instructions: mergeInstructions(page.catalog, saved),
+		}),
+	);
 });

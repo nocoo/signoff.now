@@ -69,11 +69,25 @@ test("12-hour retention preserves active work, recent completions, watches and P
 });
 
 test("cleanup is bounded and daemon scheduling drains expired history without a browser", async () => {
-	for (let i = 0; i < 105; i++) job(`old-${i}`, "complete", 1);
-	await pruneCollectionHistory(sqlite.db, 100000);
+	for (let i = 0; i < 255; i++) job(`old-${i}`, "complete", 1);
+	const now = 1_000_000;
+	const pull = seedPull(sqlite);
+	sqlite.raw
+		.query("UPDATE pr_state_events SET observed_at=? WHERE pull_id=?")
+		.run(now - 8 * 24 * 60 * 60, pull.id);
+	sqlite.raw
+		.query(
+			`INSERT INTO pr_state_events(pull_id,project_id,observed_at,from_snapshot,to_snapshot,project_context)
+      SELECT pull_id,project_id,?,from_snapshot,to_snapshot,project_context FROM pr_state_events LIMIT 1`,
+		)
+		.run(now - 60);
+	await pruneCollectionHistory(sqlite.db, now);
 	expect(
 		sqlite.raw.query("SELECT COUNT(*) n FROM collection_jobs").get(),
 	).toEqual({ n: 5 });
+	expect(
+		sqlite.raw.query("SELECT COUNT(*) n FROM pr_state_events").get(),
+	).toEqual({ n: 1 });
 	const response = await app.request(
 		"http://localhost/api/collector/schedule",
 		{

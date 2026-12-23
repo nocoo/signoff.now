@@ -1442,10 +1442,74 @@ describe("v1 cache queries", () => {
 			parseQuery(new URLSearchParams()),
 			PR_TEST_NOW,
 		);
-		expect(reads.pop()).toBe(2);
+		// Only the actively watched open PR is hydrated; unwatched PRs stay aggregated in SQL.
+		expect(reads.pop()).toBe(1);
 		expect(
 			catalog.data.find((r) => r.project.id === "live-project")?.counts,
 		).toMatchObject({ open: 1, merged: 29, watching: 1 });
+	});
+	test("SQL search preserves CJK, punctuation, SHA prefixes, accented Unicode, and unwatched skipped counts without hydrating unwatched PRs", async () => {
+		seedProject(sqlite);
+		const special = seedPull(sqlite, {
+			id: "pull-special",
+			number: 202,
+			externalId: "202",
+			title: "证书锁清理 Café release/omts",
+			targetBranch: "release/omts",
+			headSha: "cafe9876beef",
+			state: "open",
+			draft: false,
+		});
+		const mainUnwatched = seedPull(sqlite, {
+			id: "pull-main-unwatched",
+			number: 203,
+			externalId: "203",
+			title: "Regular main PR",
+			targetBranch: "main",
+			state: "open",
+			draft: false,
+		});
+		for (const q of [
+			"锁",
+			"证书",
+			"证书锁清理",
+			"release/omts",
+			"#202",
+			"cafe9876",
+			"café",
+			"café release/omts",
+			"non-main target",
+		]) {
+			const res = await queryPulls(
+				sqlite.db,
+				"cli",
+				parseQuery(new URLSearchParams({ q, draft: "include" })),
+				PR_TEST_NOW,
+			);
+			expect(res.data.map((item) => item.id)).toEqual([special.id]);
+		}
+		const watchAction = await queryPulls(
+			sqlite.db,
+			"cli",
+			parseQuery(
+				new URLSearchParams({ q: "watch classification", draft: "include" }),
+			),
+			PR_TEST_NOW,
+		);
+		expect(watchAction.data.map((item) => item.id)).toEqual([mainUnwatched.id]);
+		const repos = await queryRepos(
+			sqlite.db,
+			"cli",
+			parseQuery(new URLSearchParams()),
+			PR_TEST_NOW,
+		);
+		expect(
+			repos.data.find((r) => r.repository.id === "repo-1")?.counts,
+		).toMatchObject({
+			open: 2,
+			skipped: 1,
+			watching: 0,
+		});
 	});
 	test("cached list and detail have complete source identity, timestamps and no write side effects", async () => {
 		const { project, pull } = seed();

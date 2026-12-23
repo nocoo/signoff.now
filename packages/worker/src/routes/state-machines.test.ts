@@ -171,6 +171,42 @@ test("repository catalogs respect provider scopes and retain descriptions across
 	).toBe("Preserved explanation");
 });
 
+test("catalog includes gates appearing only on late PRs and PUT matches fresh GET without re-scanning", async () => {
+	const late = seedPull(sqlite, {
+		id: "pull-late",
+		number: 150,
+		policies: [
+			{
+				id: "late-only-gate",
+				name: "Late Security Gate",
+				kind: "policy",
+				required: false,
+				state: "passed",
+				detail: "",
+				owner: "Sec",
+			},
+		],
+	});
+	expect(late.number).toBe(150);
+	const before = await page("/state-machines/live-project");
+	const gate = before.catalog.find((g) => g.name === "Late Security Gate");
+	expect(gate).toBeDefined();
+	const updatedInstructions = before.instructions.map((item) =>
+		item.gateId === gate!.id
+			? { ...item, description: "Always check late security gate" }
+			: item,
+	);
+	const putRes = await request("/state-machines/live-project", "PUT", {
+		revision: before.revision,
+		repositoryId: null,
+		instructions: updatedInstructions,
+	});
+	expect(putRes.status).toBe(200);
+	const putBody = await putRes.json();
+	const fresh = await page("/state-machines/live-project");
+	expect(putBody).toEqual(fresh);
+});
+
 test("history is scoped, bounded to 12 hours and reports evidence without invented readiness", async () => {
 	const now = Math.floor(Date.now() / 1000);
 	const pull = seedPull(sqlite, { id: "history-pull", observedAt: now });

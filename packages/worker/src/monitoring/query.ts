@@ -1,4 +1,4 @@
-import { readinessBadge } from "@signoff/domain/ai-readiness";
+import { NEXT_ACTIONS, readinessBadge } from "@signoff/domain/ai-readiness";
 import {
 	canonicalObservationKey,
 	type DataSource,
@@ -170,7 +170,41 @@ type RepositoryCounts = {
 	draft: number;
 	merged: number;
 	closed: number;
+	unwatched_skipped: number;
 };
+
+const UNWATCHED_ACTION = "Watch this PR to request classification.";
+const MAIN_BRANCH_SQL =
+	"('main','master','refs/heads/main','refs/heads/master')";
+const ACTIVE_WATCHED_PULL_SQL = `SELECT watched.id FROM pr_observations o JOIN pull_requests watched
+  ON watched.project_id=o.project_id
+  AND lower(watched.repository_id)=lower(json_extract(o.ref_json,'$.repository.id'))
+  AND CAST(watched.external_id AS INTEGER)=json_extract(o.ref_json,'$.number')
+WHERE o.source=? AND o.active=1`;
+
+/**
+ * SQLite lower() folds ASCII only, so literal INSTR() is lossless for pure ASCII
+ * and for case-invariant scripts (e.g. CJK, symbols, digits). Case-varying
+ * non-ASCII terms (e.g. accented Latin/Cyrillic) fall back to JS Unicode folding.
+ */
+function isSqlCaseFoldSafe(term: string): boolean {
+	return (
+		/^[\x20-\x7e]+$/.test(term) || term.toLowerCase() === term.toUpperCase()
+	);
+}
+
+function splitSearchTerms(query: string): {
+	sqlTerms: string[];
+	jsTerms: string[];
+} {
+	const sqlTerms: string[] = [];
+	const jsTerms: string[] = [];
+	for (const term of query.split(/\s+/).filter(Boolean)) {
+		if (isSqlCaseFoldSafe(term)) sqlTerms.push(term);
+		else jsTerms.push(term);
+	}
+	return { sqlTerms, jsTerms };
+}
 type ScopeSnapshot = {
 	projects: Project[];
 	repositories: RepositoryRow[];
@@ -283,19 +317,43 @@ async function readSnapshot(
 	const { where, values } = pullScopeSql(source, filters, scope);
 	const searchScope = pullScopeSql(source, filters, scope);
 	const requirementsScope =
-		options.openOnly && filters?.watching !== undefined
-			? pullScopeSql(source, { ...filters, watching: undefined }, scope)
+		options.openOnly || options.catalog
+			? pullScopeSql(
+					source,
+					filters ? { ...filters, watching: undefined } : undefined,
+					scope,
+				)
 			: null;
-	const searching = options.openOnly && Boolean(filters?.q);
+	const { sqlTerms, jsTerms } =
+		options.openOnly && filters?.q
+			? splitSearchTerms(filters.q)
+			: { sqlTerms: [], jsTerms: [] };
+	const needsJsSearch = jsTerms.length > 0;
 	if (detailId) {
 		where.push("pr.id=?");
 		values.push(detailId);
 	}
-	if (options.catalog)
-		where.push("pr.state='open' AND json_extract(pr.snapshot,'$.draft')=0");
-	else if (options.openOnly) where.push("pr.state='open'");
+	if (options.catalog) {
+		where.push(
+			`pr.state='open' AND json_extract(pr.snapshot,'$.draft')=0 AND pr.id IN (${ACTIVE_WATCHED_PULL_SQL})`,
+		);
+		values.push(source);
+	} else if (options.openOnly) {
+		where.push("pr.state='open'");
+		// Unwatched open PRs have deterministic readiness/rank/action in SQL; hydrate only watched PRs
+		// (plus unwatched PRs with valid checks when sorting by progress).
+		if (filters?.sort === "progress") {
+			where.push(
+				`(pr.id IN (${ACTIVE_WATCHED_PULL_SQL}) OR (json_extract(pr.snapshot,'$.coverage')!='partial' AND json_type(pr.snapshot,'$.checksObservedAt')!='null' AND COALESCE(json_extract(pr.snapshot,'$.checksInvalidated'),0)=0))`,
+			);
+			values.push(source);
+		} else {
+			where.push(`pr.id IN (${ACTIVE_WATCHED_PULL_SQL})`);
+			values.push(source);
+		}
+	}
 
-	const results = await db.batch([
+	const statements: D1PreparedStatement[] = [
 		db
 			.prepare("SELECT * FROM projects WHERE source=? ORDER BY id")
 			.bind(source),
@@ -320,52 +378,99 @@ async function readSnapshot(
 			.prepare("SELECT revision FROM workbench_revisions WHERE source=?")
 			.bind(source),
 		db.prepare(REPOSITORY_IDENTITIES).bind(source, source),
-		...(options.catalog
-			? [
-					db
-						.prepare(
-							`SELECT pr.project_id,pr.repository_id,
+	];
+
+	let countsIdx = -1;
+	if (options.catalog) {
+		countsIdx = statements.length;
+		statements.push(
+			db
+				.prepare(
+					`SELECT pr.project_id,pr.repository_id,
       SUM(pr.state='open' AND json_extract(pr.snapshot,'$.draft')=0) AS open,
       SUM(pr.state='open' AND json_extract(pr.snapshot,'$.draft')=1) AS draft,
-      SUM(pr.state='merged') AS merged,SUM(pr.state='closed') AS closed
+      SUM(pr.state='merged') AS merged,SUM(pr.state='closed') AS closed,
+      SUM(pr.state='open' AND json_extract(pr.snapshot,'$.draft')=0
+        AND json_extract(pr.snapshot,'$.targetBranch') NOT IN ${MAIN_BRANCH_SQL}
+        AND pr.id NOT IN (${ACTIVE_WATCHED_PULL_SQL})) AS unwatched_skipped
       FROM pull_requests pr JOIN projects p ON p.id=pr.project_id WHERE p.source=? GROUP BY pr.project_id,pr.repository_id`,
-						)
-						.bind(source),
-				]
-			: []),
-		...(searching
-			? [
-					db
-						.prepare(
-							`SELECT pr.id,
-      pr.search_text||' '||lower(p.name||' '||p.organization||' '||p.project_key||' '||
-      CASE pr.state WHEN 'merged' THEN p.owner||' Merged into '||COALESCE(json_extract(pr.snapshot,'$.targetBranch'),'')
-      WHEN 'closed' THEN COALESCE(json_extract(pr.snapshot,'$.author.name'),'')||' Closed without merging' ELSE '' END) AS text
-      FROM pull_requests pr JOIN projects p ON p.id=pr.project_id WHERE ${searchScope.where.join(" AND ")}`,
-						)
-						.bind(...searchScope.values),
-				]
-			: []),
-		...(requirementsScope
-			? [
-					db
-						.prepare(
-							`SELECT pr.project_id,
+				)
+				.bind(source, source),
+		);
+	}
+
+	let searchIdx = -1;
+	if (needsJsSearch) {
+		searchIdx = statements.length;
+		const staticHaystack = `COALESCE(pr.search_text,'')||' '||lower(COALESCE(p.name,'')||' '||COALESCE(p.organization,'')||' '||COALESCE(p.project_key,'')||' '||
+      CASE pr.state
+        WHEN 'merged' THEN COALESCE(p.owner,'')||' Merged into '||COALESCE(json_extract(pr.snapshot,'$.targetBranch'),'')
+        WHEN 'closed' THEN COALESCE(json_extract(pr.snapshot,'$.author.name'),'')||' Closed without merging'
+        WHEN 'open' THEN CASE WHEN json_extract(pr.snapshot,'$.targetBranch') NOT IN ${MAIN_BRANCH_SQL} THEN ? ELSE ? END
+        ELSE '' END)`;
+		const prefilter = sqlTerms.length
+			? ` AND (${sqlTerms.map(() => `INSTR(${staticHaystack},?)>0`).join(" AND ")} OR pr.id IN (${ACTIVE_WATCHED_PULL_SQL}))`
+			: "";
+		const actionBinds = [NEXT_ACTIONS.skipped, UNWATCHED_ACTION];
+		statements.push(
+			db
+				.prepare(
+					`SELECT pr.id, ${staticHaystack} AS text
+      FROM pull_requests pr JOIN projects p ON p.id=pr.project_id
+      WHERE ${searchScope.where.join(" AND ")}${prefilter}`,
+				)
+				.bind(
+					...actionBinds,
+					...searchScope.values,
+					...sqlTerms.flatMap((t) => [...actionBinds, t]),
+					...(sqlTerms.length ? [source] : []),
+				),
+		);
+	}
+
+	let reqRowsIdx = -1;
+	let reqProjectsIdx = -1;
+	if (requirementsScope) {
+		reqRowsIdx = statements.length;
+		statements.push(
+			db
+				.prepare(
+					`SELECT pr.project_id,
         json_extract(pr.snapshot,'$.policies') policies,json_extract(pr.snapshot,'$.builds') builds,
         json_extract(pr.snapshot,'$.reviewers') reviewers,json_extract(pr.snapshot,'$.requiredApprovals') required_approvals
         FROM pull_requests pr JOIN projects p ON p.id=pr.project_id
-        WHERE ${requirementsScope.where.join(" AND ")} AND pr.state='open' ORDER BY pr.id`,
-						)
-						.bind(...requirementsScope.values),
-				]
-			: []),
+        WHERE ${requirementsScope.where.join(" AND ")} AND pr.state='open'
+          AND (json_array_length(json_extract(pr.snapshot,'$.policies'))>0
+            OR json_array_length(json_extract(pr.snapshot,'$.builds'))>0
+            OR json_array_length(json_extract(pr.snapshot,'$.reviewers'))>0
+            OR COALESCE(json_extract(pr.snapshot,'$.requiredApprovals'),0)>0)
+        ORDER BY pr.id`,
+				)
+				.bind(...requirementsScope.values),
+		);
+		reqProjectsIdx = statements.length;
+		statements.push(
+			db
+				.prepare(
+					`SELECT DISTINCT pr.project_id FROM pull_requests pr JOIN projects p ON p.id=pr.project_id
+        WHERE ${requirementsScope.where.join(" AND ")} AND pr.state='open'`,
+				)
+				.bind(...requirementsScope.values),
+		);
+	}
+
+	const evaluationsIdx = statements.length;
+	statements.push(
 		db
 			.prepare(
 				"SELECT e.*,o.pull_id FROM ai_evaluations e JOIN pr_observations o ON o.id=e.observation_id AND o.generation=e.generation WHERE o.source=?",
 			)
 			.bind(source),
-		...decisionContextQueries(db),
-	]);
+	);
+	const decisionStartIdx = statements.length;
+	statements.push(...decisionContextQueries(db));
+
+	const results = await db.batch(statements);
 	const revision = String(
 		(results[4]?.results?.[0] as { revision: number } | undefined)?.revision ??
 			0,
@@ -382,21 +487,41 @@ async function readSnapshot(
 			pull: pullRequestSchema.parse(JSON.parse(stored.snapshot)),
 		}),
 	);
-	const requirementRows = (results[results.length - 5]?.results ?? []) as {
+	const requirementRows = (
+		reqRowsIdx >= 0 ? (results[reqRowsIdx]?.results ?? []) : []
+	) as {
 		project_id: string;
 		policies: string;
 		builds: string;
 		reviewers: string;
 		required_approvals: number;
 	}[];
+	const openProjectIds = new Set(
+		(reqProjectsIdx >= 0 ? (results[reqProjectsIdx]?.results ?? []) : []).map(
+			(r) => (r as { project_id: string }).project_id,
+		),
+	);
 	const requirementPulls = requirementsScope
-		? requirementRows.map((row) => ({
-				projectId: row.project_id,
-				policies: JSON.parse(row.policies) as PullRequest["policies"],
-				builds: JSON.parse(row.builds) as PullRequest["builds"],
-				reviewers: JSON.parse(row.reviewers) as PullRequest["reviewers"],
-				requiredApprovals: row.required_approvals,
-			}))
+		? [
+				...requirementRows.map((row) => ({
+					projectId: row.project_id,
+					policies: JSON.parse(row.policies) as PullRequest["policies"],
+					builds: JSON.parse(row.builds) as PullRequest["builds"],
+					reviewers: JSON.parse(row.reviewers) as PullRequest["reviewers"],
+					requiredApprovals: row.required_approvals,
+				})),
+				...[...openProjectIds]
+					.filter(
+						(pid) => !requirementRows.some((row) => row.project_id === pid),
+					)
+					.map((projectId) => ({
+						projectId,
+						policies: [] as PullRequest["policies"],
+						builds: [] as PullRequest["builds"],
+						reviewers: [] as PullRequest["reviewers"],
+						requiredApprovals: 0,
+					})),
+			]
 		: pulls.map((row) => row.pull);
 	const projects = ((results[0]?.results ?? []) as ProjectRow[])
 		.map(mapProject)
@@ -404,14 +529,18 @@ async function readSnapshot(
 			...p,
 			mergeRequirements: projectMergeRequirements(p, requirementPulls),
 		}));
-	const context = decisionContext(results.slice(-3));
+	const pullsById = new Map(pulls.map((p) => [p.pull.id, p.pull]));
+	const projectsById = new Map(projects.map((p) => [p.id, p]));
+	const context = decisionContext(
+		results.slice(decisionStartIdx, decisionStartIdx + 3),
+	);
 	const evaluations = (
-		(results[results.length - 4]?.results ?? []) as (EvaluationRow & {
+		(results[evaluationsIdx]?.results ?? []) as (EvaluationRow & {
 			pull_id: string;
 		})[]
 	).map((row) => {
-		const pull = pulls.find((p) => p.pull.id === row.pull_id)?.pull;
-		const project = projects.find((p) => p.id === pull?.projectId);
+		const pull = pullsById.get(row.pull_id);
+		const project = pull ? projectsById.get(pull.projectId) : undefined;
 		return pull && project
 			? (currentEvaluation(row, pull, project, context) ?? row)
 			: row;
@@ -426,12 +555,13 @@ async function readSnapshot(
 		repositories: (results[3]?.results ?? []) as RepositoryRow[],
 		identities: (results[5]?.results ?? []) as RepositoryScopeRow[],
 		revision,
-		counts: (options.catalog
-			? (results[6]?.results ?? [])
+		counts: (countsIdx >= 0
+			? (results[countsIdx]?.results ?? [])
 			: []) as RepositoryCounts[],
-		searchRows: (searching
-			? (results[options.catalog ? 7 : 6]?.results ?? [])
-			: []) as { id: string; text: string }[],
+		searchRows: (searchIdx >= 0 ? (results[searchIdx]?.results ?? []) : []) as {
+			id: string;
+			text: string;
+		}[],
 	};
 }
 type Snapshot = Awaited<ReturnType<typeof readSnapshot>>;
@@ -720,20 +850,26 @@ async function readPullPage(
 		};
 	});
 	const position = pagePosition(filters, snapshot.revision, "prs");
-	// SQLite lower() folds ASCII only. Transfer compact search text, never historical snapshots.
+	const { sqlTerms, jsTerms } = filters.q
+		? splitSearchTerms(filters.q)
+		: { sqlTerms: [], jsTerms: [] };
 	const openActions = new Map(
 		facts.map((fact) => [fact.id, `${fact.owner} ${fact.action}`]),
 	);
-	const searchTerms = filters.q.split(/\s+/).filter(Boolean);
-	const searchIds = snapshot.searchRows
-		.filter((row) => {
-			const haystack =
-				`${row.text} ${openActions.get(row.id) ?? ""}`.toLowerCase();
-			return searchTerms.every((term) => haystack.includes(term));
-		})
-		.map((row) => row.id);
+	const jsSearchIds =
+		jsTerms.length > 0
+			? snapshot.searchRows
+					.filter((row) => {
+						const haystack =
+							`${row.text} ${openActions.get(row.id) ?? ""}`.toLowerCase();
+						return [...sqlTerms, ...jsTerms].every((term) =>
+							haystack.includes(term),
+						);
+					})
+					.map((row) => row.id)
+			: [];
 	const { where, values } = pullScopeSql(source, filters, snapshot);
-	// Only progress sorting requires historical check arrays, and SQLite reduces them to a scalar.
+	// Only progress sorting requires check arrays, and SQLite reduces them to a scalar.
 	const historyCompletion =
 		filters.sort === "progress"
 			? `CASE WHEN json_extract(pr.snapshot,'$.coverage')='partial'
@@ -742,23 +878,36 @@ async function readPullPage(
         FROM (SELECT value FROM json_each(pr.snapshot,'$.policies') UNION ALL SELECT value FROM json_each(pr.snapshot,'$.builds'))
         WHERE json_extract(value,'$.required')=1),1) END`
 			: "0";
+	const searchHaystack = `COALESCE(search_text,'')||' '||lower(COALESCE(project_name,'')||' '||COALESCE(organization,'')||' '||COALESCE(project_key,'')||' '||
+      CASE state WHEN 'merged' THEN COALESCE(project_owner,'')||' Merged into '||COALESCE(json_extract(snapshot,'$.targetBranch'),'')
+      WHEN 'closed' THEN COALESCE(author_name,'')||' Closed without merging'
+      ELSE COALESCE(next_owner,'')||' '||COALESCE(next_action,'') END)`;
+	const searchedClause =
+		jsTerms.length > 0
+			? "id IN (SELECT value FROM json_each(?))"
+			: sqlTerms.length > 0
+				? sqlTerms.map(() => `INSTR(${searchHaystack},?)>0`).join(" AND ")
+				: "1=1";
+	const searchBinds: (string | number)[] =
+		jsTerms.length > 0 ? [JSON.stringify(jsSearchIds)] : sqlTerms;
 	// TEXT affinity lets SQLite index the materialized JSON facts instead of scanning them for every PR.
 	const cte = `WITH open_facts AS MATERIALIZED (
 		SELECT CAST(json_extract(value,'$.id') AS TEXT) id,json_extract(value,'$.kind') kind,json_extract(value,'$.rank') rank,
         json_extract(value,'$.evaluated') evaluated,json_extract(value,'$.action') action,json_extract(value,'$.owner') owner,json_extract(value,'$.completion') completion FROM json_each(?)
     ), scoped AS (
-      SELECT pr.*,p.provider,p.organization,p.project_key,p.name project_name,
+      SELECT pr.*,p.provider,p.organization,p.project_key,p.name project_name,p.owner project_owner,
         json_extract(pr.snapshot,'$.draft') draft,json_extract(pr.snapshot,'$.author.name') author_name,
         json_array(p.provider,lower(p.organization),json_extract(pr.snapshot,'$.author.id')) author_key,
-        COALESCE(f.kind,'not_evaluated') readiness_kind,COALESCE(f.evaluated,'') evaluated,
-        COALESCE(f.rank,CASE WHEN json_extract(pr.snapshot,'$.targetBranch') IN ('main','master','refs/heads/main','refs/heads/master') THEN 11 ELSE 10 END) readiness_rank,
-        COALESCE(f.action,CASE pr.state WHEN 'merged' THEN 'Merged into '||json_extract(pr.snapshot,'$.targetBranch') ELSE 'Closed without merging' END) next_action,
-        COALESCE(f.owner,CASE pr.state WHEN 'merged' THEN p.owner ELSE json_extract(pr.snapshot,'$.author.name') END) next_owner,
+        COALESCE(f.kind,CASE WHEN pr.state='open' AND json_extract(pr.snapshot,'$.targetBranch') NOT IN ${MAIN_BRANCH_SQL} THEN 'skipped' ELSE 'not_evaluated' END) readiness_kind,
+        COALESCE(f.evaluated,'') evaluated,
+        COALESCE(f.rank,CASE WHEN json_extract(pr.snapshot,'$.targetBranch') IN ${MAIN_BRANCH_SQL} THEN 11 ELSE 10 END) readiness_rank,
+        COALESCE(f.action,CASE pr.state WHEN 'open' THEN CASE WHEN json_extract(pr.snapshot,'$.targetBranch') NOT IN ${MAIN_BRANCH_SQL} THEN ? ELSE ? END WHEN 'merged' THEN 'Merged into '||json_extract(pr.snapshot,'$.targetBranch') ELSE 'Closed without merging' END) next_action,
+        COALESCE(f.owner,CASE pr.state WHEN 'open' THEN '' WHEN 'merged' THEN p.owner ELSE json_extract(pr.snapshot,'$.author.name') END) next_owner,
         COALESCE(f.completion,${historyCompletion}) completion
       FROM pull_requests pr JOIN projects p ON p.id=pr.project_id LEFT JOIN open_facts f ON f.id=pr.id
       WHERE ${where.join(" AND ")} AND (SELECT revision FROM workbench_revisions WHERE source=?)=?
     ), searched AS (
-      SELECT * FROM scoped WHERE ?='' OR id IN (SELECT value FROM json_each(?))
+      SELECT * FROM scoped WHERE ${searchedClause}
     ), authored AS (
       SELECT * FROM searched WHERE (json_array_length(?)=0 OR author_key IN (SELECT value FROM json_each(?)))
     ), filtered AS (
@@ -768,11 +917,12 @@ async function readPullPage(
     )`;
 	const binds = [
 		JSON.stringify(facts),
+		NEXT_ACTIONS.skipped,
+		UNWATCHED_ACTION,
 		...values,
 		source,
 		Number(snapshot.revision),
-		filters.q,
-		JSON.stringify(searchIds),
+		...searchBinds,
 		JSON.stringify(filters.author),
 		JSON.stringify(filters.author),
 		filters.draft,
@@ -1096,25 +1246,26 @@ async function readRepositoryPage(
 							"error",
 						].map((kind) => [
 							kind,
-							prs.filter((p) => {
-								const o = observationFor(
-									snapshot,
-									project,
-									makeWatchRef(project, p.repository, p.number),
-								);
-								return (
-									(o?.active || kind === "skipped") &&
-									evaluationOutput(
-										snapshot.evaluations.find(
-											(e) =>
-												e.observation_id === o?.id &&
-												e.generation === o.generation,
-										),
-										Boolean(o?.active),
-										p,
-									).kind === kind
-								);
-							}).length,
+							(kind === "skipped" ? (counts?.unwatched_skipped ?? 0) : 0) +
+								prs.filter((p) => {
+									const o = observationFor(
+										snapshot,
+										project,
+										makeWatchRef(project, p.repository, p.number),
+									);
+									return (
+										(o?.active || kind === "skipped") &&
+										evaluationOutput(
+											snapshot.evaluations.find(
+												(e) =>
+													e.observation_id === o?.id &&
+													e.generation === o.generation,
+											),
+											Boolean(o?.active),
+											p,
+										).kind === kind
+									);
+								}).length,
 						]),
 					) as Record<
 						| "skipped"
@@ -1268,7 +1419,14 @@ async function readObservationPage(
 		db
 			.prepare("SELECT revision FROM workbench_revisions WHERE source=?")
 			.bind(source),
-		db.prepare("SELECT * FROM ai_evaluations"),
+		db
+			.prepare(
+				`WITH selected_observations AS MATERIALIZED (
+      SELECT o.id, o.generation FROM pr_observations o WHERE ${where.join(" AND ")} ORDER BY o.identity LIMIT ? OFFSET ?
+    ) SELECT e.* FROM ai_evaluations e
+    JOIN selected_observations s ON s.id=e.observation_id AND s.generation=e.generation`,
+			)
+			.bind(...values, lookup ? 1 : filters.limit, position.offset),
 	]);
 	if (
 		String(
