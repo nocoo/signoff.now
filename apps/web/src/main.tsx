@@ -1,4 +1,6 @@
 import { createRoot } from "react-dom/client";
+import "@xyflow/react/dist/style.css";
+import "./views/state-machines/state-machines.css";
 import App from "./App.tsx";
 import "./index.css";
 

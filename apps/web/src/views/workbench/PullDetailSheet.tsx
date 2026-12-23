@@ -38,7 +38,15 @@ import {
 	type PullRequest,
 	pullUrl,
 } from "@signoff/domain/workbench";
-import { lazy, type RefObject, Suspense } from "react";
+import {
+	Component,
+	type ComponentType,
+	type ErrorInfo,
+	lazy,
+	type ReactNode,
+	type RefObject,
+	Suspense,
+} from "react";
 import { AlertBanner } from "@/components/AlertBanner";
 import { EmptyState } from "@/components/EmptyState";
 import { EntityAvatar, EntityLabel } from "@/components/EntityAvatar";
@@ -54,9 +62,53 @@ import {
 	StageLegend,
 } from "./WorkbenchStatus";
 
-const PullDescription = lazy(() =>
-	import("./PullDescription").then((m) => ({ default: m.PullDescription })),
-);
+function PlainPullDescription({ description }: { description: string }) {
+	return (
+		<p className="min-w-0 whitespace-pre-wrap break-words text-sm leading-6 text-basalt-muted-foreground">
+			{description || "No description provided."}
+		</p>
+	);
+}
+
+export function loadPullDescription(
+	importer: () => Promise<{
+		PullDescription: ComponentType<{ description: string; sourceUrl: string }>;
+	}> = () => import("./PullDescription"),
+) {
+	return importer()
+		.then((m) => ({ default: m.PullDescription }))
+		.catch(() => ({ default: PlainPullDescription }));
+}
+
+class DescriptionErrorBoundary extends Component<
+	{ description: string; children: ReactNode },
+	{ failed: boolean }
+> {
+	override state = { failed: false };
+
+	static getDerivedStateFromError() {
+		return { failed: true };
+	}
+
+	override componentDidUpdate(prevProps: { description: string }) {
+		if (prevProps.description !== this.props.description && this.state.failed) {
+			this.setState({ failed: false });
+		}
+	}
+
+	override componentDidCatch(_error: Error, _info: ErrorInfo) {
+		/* Fall back to plain-text description without unmounting the sheet. */
+	}
+
+	override render() {
+		if (this.state.failed) {
+			return <PlainPullDescription description={this.props.description} />;
+		}
+		return this.props.children;
+	}
+}
+
+const PullDescription = lazy(() => loadPullDescription());
 
 export function PullDetailSheet({
 	row,
@@ -488,12 +540,14 @@ function PullDetail({
 									<Skeleton className="h-3 w-3/4" />
 								</div>
 							) : (
-								<Suspense fallback={<Skeleton className="h-16 w-full" />}>
-									<PullDescription
-										description={pull.description}
-										sourceUrl={pullUrl(project, pull)}
-									/>
-								</Suspense>
+								<DescriptionErrorBoundary description={pull.description}>
+									<Suspense fallback={<Skeleton className="h-16 w-full" />}>
+										<PullDescription
+											description={pull.description}
+											sourceUrl={pullUrl(project, pull)}
+										/>
+									</Suspense>
+								</DescriptionErrorBoundary>
 							)}
 							<div className="mt-3 flex flex-wrap items-center gap-2">
 								{pull.labels.map((label) => (

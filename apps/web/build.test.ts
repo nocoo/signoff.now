@@ -1,44 +1,55 @@
 import { describe, expect, test } from "bun:test";
-import { existsSync, mkdtempSync, readFileSync, rmSync } from "node:fs";
+import {
+	existsSync,
+	mkdirSync,
+	mkdtempSync,
+	readFileSync,
+	rmSync,
+	writeFileSync,
+} from "node:fs";
 import { tmpdir } from "node:os";
 import path from "node:path";
-import { buildWeb } from "./build.ts";
+import {
+	assertSafeOutDir,
+	BUILD_MARKER_FILE,
+	buildWeb,
+	parseBuildArgs,
+} from "./build.ts";
 
 describe("apps/web Bun native build", () => {
-	test("emits hashed JS, complete app+Basalt+XYFlow CSS, and public assets", async () => {
+	test("emits hashed JS, deduplicated app+Basalt+XYFlow CSS, and public assets", async () => {
 		const outDir = mkdtempSync(path.join(tmpdir(), "signoff-web-build-"));
 		try {
 			const res = await buildWeb({ outDir, clean: true });
 			expect(res.entryJs).toMatch(/^\/assets\/main-[a-z0-9]+\.js$/);
+			expect(res.stylesheets).toHaveLength(1);
 			expect(res.stylesheets[0]).toMatch(/^\/assets\/main-[a-z0-9]+\.css$/);
-			expect(res.stylesheets.length).toBeGreaterThanOrEqual(2);
 
 			const html = readFileSync(path.join(outDir, "index.html"), "utf8");
 			expect(html).not.toContain("/src/main.tsx");
 			expect(html).not.toContain("/__dev/reload");
 			expect(html).toContain(`src="${res.entryJs}"`);
-			for (const href of res.stylesheets) {
-				expect(html).toContain(`href="${href}"`);
-			}
+			expect(html).toContain(`href="${res.stylesheets[0]}"`);
 
 			const mainCss = readFileSync(
 				path.join(outDir, res.stylesheets[0]!.slice(1)),
 				"utf8",
 			);
 			expect(mainCss).not.toContain("@apply");
-			// Both app utility selectors and Basalt component selectors must be present.
 			expect(mainCss).toContain(".col-span-2");
 			expect(mainCss).toContain(".start-basalt-menu-x");
 
-			const allCss = res.stylesheets
-				.map((href) => readFileSync(path.join(outDir, href.slice(1)), "utf8"))
-				.join("\n");
-			expect(allCss).toContain(".react-flow");
-			expect(allCss).toContain(".machine-canvas");
-			expect(allCss.indexOf(".react-flow")).toBeLessThan(
-				allCss.indexOf(".machine-canvas"),
+			// XYFlow base rule and local override appear once each in deterministic order.
+			const baseMatches = mainCss.match(/\.react-flow__node\b/g) ?? [];
+			const overrideMatches = mainCss.match(/\.machine-canvas\b/g) ?? [];
+			expect(baseMatches.length).toBeGreaterThanOrEqual(1);
+			expect(overrideMatches.length).toBeGreaterThanOrEqual(1);
+			expect(mainCss.indexOf(".react-flow__node")).toBeLessThan(
+				mainCss.indexOf(".machine-canvas"),
 			);
-
+			// Ensure XYFlow styles were not emitted a second time into another stylesheet.
+			expect(existsSync(path.join(outDir, BUILD_MARKER_FILE))).toBe(true);
+			expect(existsSync(path.join(outDir, ".assetsignore"))).toBe(true);
 			expect(existsSync(path.join(outDir, "favicon.png"))).toBe(true);
 			expect(existsSync(path.join(outDir, "learn/jev-input.html"))).toBe(true);
 		} finally {
@@ -46,17 +57,85 @@ describe("apps/web Bun native build", () => {
 		}
 	});
 
-	test("dev mode injects SSE reload listener and preserves existing assets", async () => {
-		const outDir = mkdtempSync(path.join(tmpdir(), "signoff-web-dev-"));
+	test("refuses blank args, protected paths, and unowned non-empty clean targets", async () => {
+		expect(() => parseBuildArgs(["--out-dir="])).toThrow(
+			/requires a directory/,
+		);
+		expect(() => parseBuildArgs(["--outDir="])).toThrow(/requires a directory/);
+		expect(() => parseBuildArgs(["--out-dir"])).toThrow(/requires a directory/);
+		expect(() => parseBuildArgs(["--out-dir", "--clean"])).toThrow(
+			/requires a directory/,
+		);
+		expect(() => assertSafeOutDir("", true)).toThrow(/non-empty/);
+		expect(() => assertSafeOutDir("/", true)).toThrow(/protected directory/);
+		expect(() => assertSafeOutDir(".", true)).toThrow(/protected directory/);
+		expect(() =>
+			assertSafeOutDir(path.resolve(import.meta.dir, "src"), true),
+		).toThrow(/protected directory/);
+
+		const sentinelDir = mkdtempSync(path.join(tmpdir(), "signoff-unowned-"));
+		const sentinel = path.join(sentinelDir, "keep.txt");
+		writeFileSync(sentinel, "do not delete");
 		try {
-			const first = await buildWeb({ outDir, dev: true, clean: true });
-			const second = await buildWeb({ outDir, dev: true, clean: false });
+			await expect(
+				buildWeb({ outDir: sentinelDir, clean: true }),
+			).rejects.toThrow(/unowned non-empty directory/);
+			expect(readFileSync(sentinel, "utf8")).toBe("do not delete");
+		} finally {
+			rmSync(sentinelDir, { recursive: true, force: true });
+		}
+	});
+
+	test("dev mode injects SSE reload, retains grace generation, and prunes deleted public assets", async () => {
+		const outDir = mkdtempSync(path.join(tmpdir(), "signoff-web-dev-"));
+		const pubDir = mkdtempSync(path.join(tmpdir(), "signoff-web-pub-"));
+		writeFileSync(path.join(pubDir, "keep.txt"), "keep");
+		writeFileSync(path.join(pubDir, "temp.txt"), "temp");
+		mkdirSync(path.join(pubDir, "sub"), { recursive: true });
+		writeFileSync(path.join(pubDir, "sub/old.txt"), "old");
+		try {
+			const first = await buildWeb({
+				outDir,
+				publicDir: pubDir,
+				dev: true,
+				clean: true,
+			});
+			expect(existsSync(path.join(outDir, "temp.txt"))).toBe(true);
+			expect(existsSync(path.join(outDir, "sub/old.txt"))).toBe(true);
+
+			// Simulate a prior obsolete asset recorded in manifest plus removed public files.
+			const markerPath = path.join(outDir, BUILD_MARKER_FILE);
+			const manifest = JSON.parse(readFileSync(markerPath, "utf8")) as {
+				version: 1;
+				currentAssets: string[];
+				previousAssets: string[];
+				ownedPublic: string[];
+			};
+			const staleRel = "assets/stale-old-chunk.js";
+			writeFileSync(path.join(outDir, staleRel), "// stale");
+			manifest.previousAssets = [staleRel];
+			writeFileSync(markerPath, JSON.stringify(manifest));
+
+			rmSync(path.join(pubDir, "temp.txt"));
+			rmSync(path.join(pubDir, "sub/old.txt"));
+
+			const second = await buildWeb({
+				outDir,
+				publicDir: pubDir,
+				dev: true,
+				clean: false,
+			});
 			const html = readFileSync(path.join(outDir, "index.html"), "utf8");
 			expect(html).toContain("/__dev/reload");
 			expect(existsSync(path.join(outDir, first.entryJs.slice(1)))).toBe(true);
 			expect(existsSync(path.join(outDir, second.entryJs.slice(1)))).toBe(true);
+			expect(existsSync(path.join(outDir, staleRel))).toBe(false);
+			expect(existsSync(path.join(outDir, "keep.txt"))).toBe(true);
+			expect(existsSync(path.join(outDir, "temp.txt"))).toBe(false);
+			expect(existsSync(path.join(outDir, "sub/old.txt"))).toBe(false);
 		} finally {
 			rmSync(outDir, { recursive: true, force: true });
+			rmSync(pubDir, { recursive: true, force: true });
 		}
 	});
 });

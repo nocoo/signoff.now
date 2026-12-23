@@ -1,4 +1,4 @@
-import { existsSync, readFileSync } from "node:fs";
+import { existsSync, readdirSync, readFileSync, statSync } from "node:fs";
 import { cp, mkdir, rename, rm, writeFile } from "node:fs/promises";
 import path from "node:path";
 import { compile } from "@tailwindcss/node";
@@ -7,7 +7,102 @@ import type { BunPlugin } from "bun";
 
 const webDir = import.meta.dir;
 const repoRoot = path.resolve(webDir, "../..");
+const defaultOutDir = path.join(webDir, "dist");
 const indexCssPath = path.join(webDir, "src/index.css");
+export const BUILD_MARKER_FILE = ".signoff-web-dist";
+
+type BuildManifest = {
+	version: 1;
+	currentAssets: string[];
+	previousAssets: string[];
+	ownedPublic: string[];
+};
+
+function isSameOrParent(candidate: string, target: string): boolean {
+	const rel = path.relative(candidate, target);
+	return rel === "" || (!rel.startsWith("..") && !path.isAbsolute(rel));
+}
+
+function listRelativeFiles(dir: string, prefix = ""): string[] {
+	if (!existsSync(dir)) return [];
+	const out: string[] = [];
+	for (const entry of readdirSync(dir, { withFileTypes: true })) {
+		const rel = prefix ? `${prefix}/${entry.name}` : entry.name;
+		const abs = path.join(dir, entry.name);
+		if (entry.isDirectory()) {
+			out.push(...listRelativeFiles(abs, rel));
+		} else if (entry.isFile()) {
+			out.push(rel);
+		}
+	}
+	return out.sort();
+}
+
+function readManifest(outDir: string): BuildManifest | null {
+	const markerPath = path.join(outDir, BUILD_MARKER_FILE);
+	if (!existsSync(markerPath)) return null;
+	try {
+		const parsed = JSON.parse(
+			readFileSync(markerPath, "utf8"),
+		) as Partial<BuildManifest>;
+		if (parsed.version !== 1) return null;
+		return {
+			version: 1,
+			currentAssets: Array.isArray(parsed.currentAssets)
+				? parsed.currentAssets
+				: [],
+			previousAssets: Array.isArray(parsed.previousAssets)
+				? parsed.previousAssets
+				: [],
+			ownedPublic: Array.isArray(parsed.ownedPublic) ? parsed.ownedPublic : [],
+		};
+	} catch {
+		return null;
+	}
+}
+
+export function assertSafeOutDir(rawOutDir: string, clean: boolean): string {
+	if (!rawOutDir || !rawOutDir.trim()) {
+		throw new Error("Web build outDir must be a non-empty directory path");
+	}
+	const resolved = path.resolve(rawOutDir);
+	const fsRoot = path.parse(resolved).root;
+	const forbiddenExact = [
+		fsRoot,
+		repoRoot,
+		webDir,
+		path.join(webDir, "src"),
+		path.join(webDir, "public"),
+		path.join(repoRoot, ".data"),
+	];
+	if (
+		forbiddenExact.includes(resolved) ||
+		isSameOrParent(resolved, repoRoot) ||
+		isSameOrParent(resolved, path.join(webDir, "src"))
+	) {
+		throw new Error(
+			`Refusing to use protected directory as web build output: ${resolved}`,
+		);
+	}
+	if (clean && existsSync(resolved) && resolved !== defaultOutDir) {
+		const st = statSync(resolved);
+		if (!st.isDirectory()) {
+			throw new Error(
+				`Refusing to clean non-directory web build output: ${resolved}`,
+			);
+		}
+		const entries = readdirSync(resolved);
+		if (
+			entries.length > 0 &&
+			!existsSync(path.join(resolved, BUILD_MARKER_FILE))
+		) {
+			throw new Error(
+				`Refusing to recursively clean unowned non-empty directory: ${resolved}`,
+			);
+		}
+	}
+	return resolved;
+}
 
 function readAppVersion(): string {
 	const pkg = JSON.parse(
@@ -70,6 +165,7 @@ const DEV_RELOAD_SNIPPET = `<script type="module">
 
 export type BuildWebOptions = {
 	outDir?: string;
+	publicDir?: string;
 	dev?: boolean;
 	clean?: boolean;
 };
@@ -85,9 +181,13 @@ export async function buildWeb(
 	opts: BuildWebOptions = {},
 ): Promise<BuildWebResult> {
 	const started = performance.now();
-	const outDir = path.resolve(opts.outDir ?? path.join(webDir, "dist"));
 	const dev = Boolean(opts.dev);
 	const clean = opts.clean ?? !dev;
+	const outDir = assertSafeOutDir(
+		opts.outDir === undefined ? defaultOutDir : opts.outDir,
+		clean,
+	);
+	const priorManifest = clean ? null : readManifest(outDir);
 
 	if (clean) {
 		await rm(outDir, { recursive: true, force: true });
@@ -143,10 +243,51 @@ export async function buildWeb(
 			return aMain - bMain || a.localeCompare(b);
 		});
 
-	const publicDir = path.join(webDir, "public");
+	const publicDir = opts.publicDir ?? path.join(webDir, "public");
+	const ownedPublic = existsSync(publicDir) ? listRelativeFiles(publicDir) : [];
 	if (existsSync(publicDir)) {
 		await cp(publicDir, outDir, { recursive: true });
 	}
+
+	const currentAssets = result.outputs
+		.map((o) => path.relative(outDir, o.path).split(path.sep).join("/"))
+		.sort();
+	const previousAssets = priorManifest?.currentAssets ?? [];
+
+	if (!clean && priorManifest) {
+		const keepAssets = new Set([...currentAssets, ...previousAssets]);
+		for (const stale of [
+			...priorManifest.previousAssets,
+			...priorManifest.currentAssets,
+		]) {
+			if (!keepAssets.has(stale)) {
+				await rm(path.join(outDir, stale), { force: true });
+			}
+		}
+		const currentPublicSet = new Set(ownedPublic);
+		for (const stalePub of priorManifest.ownedPublic) {
+			if (!currentPublicSet.has(stalePub)) {
+				await rm(path.join(outDir, stalePub), { force: true });
+			}
+		}
+	}
+
+	const manifest: BuildManifest = {
+		version: 1,
+		currentAssets,
+		previousAssets: clean ? [] : previousAssets,
+		ownedPublic,
+	};
+	await writeFile(
+		path.join(outDir, BUILD_MARKER_FILE),
+		`${JSON.stringify(manifest, null, "\t")}\n`,
+		"utf8",
+	);
+	await writeFile(
+		path.join(outDir, ".assetsignore"),
+		`${BUILD_MARKER_FILE}\n.index.*.html\n`,
+		"utf8",
+	);
 
 	const template = readFileSync(path.join(webDir, "index.html"), "utf8");
 	const cssLinks = cssFiles
@@ -176,7 +317,7 @@ export async function buildWeb(
 	};
 }
 
-function parseArgs(argv: string[]): BuildWebOptions {
+export function parseBuildArgs(argv: string[]): BuildWebOptions {
 	const opts: BuildWebOptions = {};
 	for (let i = 0; i < argv.length; i++) {
 		const arg = argv[i];
@@ -188,12 +329,19 @@ function parseArgs(argv: string[]): BuildWebOptions {
 			opts.clean = true;
 		} else if (arg === "--out-dir" || arg === "--outDir") {
 			const value = argv[++i];
-			if (!value) throw new Error(`${arg} requires a directory path`);
+			if (!value || !value.trim() || value.startsWith("-")) {
+				throw new Error(`${arg} requires a directory path`);
+			}
 			opts.outDir = value;
 		} else if (arg?.startsWith("--out-dir=")) {
-			opts.outDir = arg.slice("--out-dir=".length);
+			const value = arg.slice("--out-dir=".length);
+			if (!value.trim())
+				throw new Error("--out-dir= requires a directory path");
+			opts.outDir = value;
 		} else if (arg?.startsWith("--outDir=")) {
-			opts.outDir = arg.slice("--outDir=".length);
+			const value = arg.slice("--outDir=".length);
+			if (!value.trim()) throw new Error("--outDir= requires a directory path");
+			opts.outDir = value;
 		}
 	}
 	return opts;
@@ -203,7 +351,7 @@ if (import.meta.main) {
 	if (!existsSync(indexCssPath)) {
 		throw new Error(`Missing ${indexCssPath}`);
 	}
-	const result = await buildWeb(parseArgs(process.argv.slice(2)));
+	const result = await buildWeb(parseBuildArgs(process.argv.slice(2)));
 	process.stdout.write(
 		`Built web → ${path.relative(repoRoot, result.outDir)} (${result.entryJs}, ${result.stylesheets.length} css) in ${result.durationMs}ms\n`,
 	);

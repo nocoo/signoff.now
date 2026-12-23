@@ -33,8 +33,6 @@ import {
 	type MachineNode,
 	type MachineSelection,
 } from "@/models/stateMachineGraph";
-import "@xyflow/react/dist/style.css";
-import "./state-machines.css";
 
 function FactNode({ data, selected }: NodeProps<MachineNode>) {
 	const Icon =
