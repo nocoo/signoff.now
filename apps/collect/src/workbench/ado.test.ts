@@ -7,8 +7,6 @@ import {
 	discoverMergeRequirements,
 	discoverRepositories,
 	discoverRepositoryPulls,
-	enumerateActivePullRequests,
-	enumerateRecentHistory,
 	importRepositoryPull,
 	policyArtifactId,
 	policyEvaluationsUrl,
@@ -145,98 +143,6 @@ describe("collectProjectPulls", () => {
 			);
 		},
 	);
-	test("reconciles known open PRs beyond the recent history window using summaries only", async () => {
-		const project = makeMockProject();
-		const repository = {
-			id: "repo",
-			name: "app",
-			project: { id: "guid", name: "Project" },
-		};
-		const raw = (number: number, status = "active") => ({
-			pullRequestId: number,
-			status,
-			title: `PR ${number}`,
-			sourceRefName: "refs/heads/feature",
-			targetRefName: "refs/heads/main",
-			repository,
-		});
-		const knownOpenPulls = Array.from({ length: 25 }, (_, i) =>
-			normalizePullRequest({
-				projectId: project.id,
-				rawPr: raw(i + 1),
-				now: 1_789_632_000,
-			}),
-		);
-		const lookups: number[] = [];
-		let lookupError: AdoError | undefined;
-		const client: AdoPagedClient = {
-			checkAuth: async () => {},
-			invalidateToken: () => {},
-			post: async () => ({}),
-			get: async (url) => {
-				if (url.includes("status=completed"))
-					return {
-						value: knownOpenPulls
-							.slice(0, 20)
-							.map((p) => raw(p.number, "completed")),
-					};
-				if (url.includes("status=abandoned")) return { value: [] };
-				const number = Number(new URL(url).pathname.split("/").at(-1));
-				lookups.push(number);
-				if (lookupError) throw lookupError;
-				return raw(number, number === 25 ? "abandoned" : "completed");
-			},
-			getPage: async (url) => ({
-				data: {
-					value: url.includes("/_apis/git/repositories?")
-						? [repository]
-						: url.includes("status=active")
-							? [raw(26)]
-							: url.includes("status=completed")
-								? knownOpenPulls
-										.slice(0, 20)
-										.map((p) => raw(p.number, "completed"))
-								: [],
-				},
-				continuationToken: null,
-			}),
-		};
-		const result = await collectProjectPulls({
-			project,
-			client,
-			targets: [],
-			knownOpenPulls,
-			now: 1_789_632_000,
-		});
-		expect(result.state).toBe("complete");
-		expect(result.pulls).toHaveLength(26);
-		expect(
-			result.pulls.filter((p) => p.state === "open").map((p) => p.number),
-		).toEqual([26]);
-		expect(result.pulls.find((p) => p.number === 25)?.state).toBe("closed");
-		expect(lookups).toEqual([21, 22, 23, 24, 25]);
-		expect(result.pulls.every((p) => p.checksObservedAt === null)).toBe(true);
-		lookupError = new AdoError("server", "Summary temporarily unavailable");
-		const partial = await collectProjectPulls({
-			project,
-			client,
-			targets: [],
-			knownOpenPulls,
-			now: 1_789_632_000,
-		});
-		expect(partial.state).toBe("partial");
-		expect(partial.pulls).toHaveLength(21);
-		lookupError = new AdoError("unauthenticated", "Login expired");
-		await expect(
-			collectProjectPulls({
-				project,
-				client,
-				targets: [],
-				knownOpenPulls,
-				now: 1_789_632_000,
-			}),
-		).rejects.toMatchObject({ kind: "unauthenticated" });
-	});
 	test("discovers enabled blocking requirements across policy pages and only within monitored repositories", async () => {
 		const seen: string[] = [];
 		const config = (id: number, repositoryId: string | null, extra = {}) => ({
@@ -352,73 +258,6 @@ describe("collectProjectPulls", () => {
 			),
 		).toBe(false);
 	});
-	test("automatic discovery lists PR facts without fetching any checks or build timelines", async () => {
-		const calls: string[] = [];
-		const progress: number[][] = [];
-		const client: AdoPagedClient = {
-			checkAuth: async () => {},
-			invalidateToken: () => {},
-			post: async () => ({}),
-			get: async (url) => {
-				calls.push(url);
-				return { value: [] };
-			},
-			getPage: async (url) => {
-				calls.push(url);
-				return {
-					data: {
-						value: url.includes("/_apis/git/repositories?")
-							? [
-									{
-										id: "repo",
-										name: "app",
-										project: { id: "guid", name: "Project" },
-									},
-								]
-							: url.includes("status=active")
-								? [101, 102].map((pullRequestId) => ({
-										pullRequestId,
-										status: "active",
-										title: "PR",
-										sourceRefName: "refs/heads/feature",
-										targetRefName: "refs/heads/main",
-										repository: { id: "repo", name: "app" },
-									}))
-								: [],
-					},
-					continuationToken: null,
-				};
-			},
-		};
-		const result = await collectProjectPulls({
-			project: makeMockProject(),
-			client,
-			now: 1_789_632_000,
-			targets: [],
-			onProgress: async (done, total) => {
-				progress.push([done, total]);
-			},
-		});
-		expect(progress).toEqual([
-			[0, 2],
-			[2, 2],
-		]);
-		expect(result.pulls).toHaveLength(2);
-		expect(result.state).toBe("complete");
-		expect(result.pulls[0]).toMatchObject({
-			coverage: "partial",
-			checksObservedAt: null,
-			policies: [],
-			builds: [],
-		});
-		expect(
-			calls.some((url) =>
-				/policy\/evaluations|statuses|builds|timeline|threads|iterations/.test(
-					url,
-				),
-			),
-		).toBe(false);
-	});
 	test("keeps stages when Azure timeline tasks have null identifiers", async () => {
 		const client: AdoPagedClient = {
 			get: async (url) =>
@@ -468,7 +307,7 @@ describe("collectProjectPulls", () => {
 		);
 	});
 
-	test("discovers repositories and collects active and recent PRs with builds and metrics", async () => {
+	test("collects targeted PR with builds and metrics", async () => {
 		const repoId = "repo-guid-1";
 		const projectGuid = "proj-guid-1";
 		const project = makeMockProject();
@@ -477,15 +316,17 @@ describe("collectProjectPulls", () => {
 		const client: AdoPagedClient = {
 			get: async (url) => {
 				urlsCalled.push(url);
-				if (url.includes("/_apis/git/repositories?")) {
+				if (url.includes("/pullrequests/101?")) {
 					return {
-						value: [
-							{
-								id: repoId,
-								name: "repo-alpha",
-								project: { id: projectGuid, name: project.name },
-							},
-						],
+						pullRequestId: 101,
+						status: "active",
+						title: "Active PR",
+						creationDate: "2026-09-17T01:00:00Z",
+						repository: {
+							id: repoId,
+							name: "repo-alpha",
+							project: { id: projectGuid, name: project.name },
+						},
 					};
 				}
 				if (url.toLowerCase().includes("/pullrequests/101/threads")) {
@@ -555,59 +396,11 @@ describe("collectProjectPulls", () => {
 						definition: { id: 10, name: "CI Build" },
 					};
 				}
-				if (url.includes("/_apis/build/builds?")) {
-					return { value: [] };
-				}
-				if (url.includes("/statuses")) {
-					return { value: [] };
-				}
 				return { value: [] };
 			},
 			post: async () => ({ value: [] }),
 			getPage: async (url) => {
 				urlsCalled.push(url);
-				if (url.includes("/_apis/git/repositories?")) {
-					return {
-						data: {
-							value: [
-								{
-									id: repoId,
-									name: "repo-alpha",
-									project: { id: projectGuid, name: project.name },
-								},
-							],
-						},
-						continuationToken: null,
-					};
-				}
-				if (url.includes("searchCriteria.status=active")) {
-					return {
-						data: {
-							value: [
-								{
-									pullRequestId: 101,
-									status: "active",
-									title: "Active PR",
-									creationDate: "2026-09-17T01:00:00Z",
-									repository: { id: repoId, name: "repo-alpha" },
-								},
-							],
-						},
-						continuationToken: null,
-					};
-				}
-				if (url.includes("searchCriteria.status=completed")) {
-					return {
-						data: { value: [] },
-						continuationToken: null,
-					};
-				}
-				if (url.includes("searchCriteria.status=abandoned")) {
-					return {
-						data: { value: [] },
-						continuationToken: null,
-					};
-				}
 				return { data: { value: [] }, continuationToken: null };
 			},
 			checkAuth: async () => {},
@@ -618,6 +411,13 @@ describe("collectProjectPulls", () => {
 			project,
 			client,
 			now: 1_789_632_000,
+			targets: [
+				{
+					id: "pr-101",
+					number: 101,
+					repository: { id: repoId, name: "repo-alpha" },
+				},
+			],
 		});
 
 		expect(result.state).toBe("complete");
@@ -634,37 +434,24 @@ describe("collectProjectPulls", () => {
 
 	test("respects scoped project.repositories and reports error if scoped repo not found", async () => {
 		const project = makeMockProject({ repositories: ["missing-repo"] });
-		const client: AdoPagedClient = {
-			get: async () => ({ value: [] }),
-			post: async () => ({}),
-			getPage: async (url) => {
-				if (url.includes("/_apis/git/repositories?")) {
-					return {
-						data: {
-							value: [
-								{
-									id: "guid-1",
-									name: "actual-repo",
-									project: { id: "p-guid", name: project.name },
-								},
-							],
+		const client: Pick<AdoPagedClient, "getPage"> = {
+			getPage: async () => ({
+				data: {
+					value: [
+						{
+							id: "guid-1",
+							name: "actual-repo",
+							project: { id: "p-guid", name: project.name },
 						},
-						continuationToken: null,
-					};
-				}
-				return { data: { value: [] }, continuationToken: null };
-			},
-			checkAuth: async () => {},
-			invalidateToken: () => {},
+					],
+				},
+				continuationToken: null,
+			}),
 		};
 
-		await expect(
-			collectProjectPulls({
-				project,
-				client,
-				now: 1_789_632_000,
-			}),
-		).rejects.toThrow(/missing-repo/i);
+		await expect(discoverRepositories(client, project)).rejects.toThrow(
+			/missing-repo/i,
+		);
 	});
 
 	test("handles per-PR detail failures gracefully as partial coverage", async () => {
@@ -672,15 +459,16 @@ describe("collectProjectPulls", () => {
 		const project = makeMockProject();
 		const client: AdoPagedClient = {
 			get: async (url) => {
-				if (url.includes("/_apis/git/repositories?")) {
+				if (url.includes("/pullrequests/202?")) {
 					return {
-						value: [
-							{
-								id: repoId,
-								name: "repo-alpha",
-								project: { id: "proj-guid", name: project.name },
-							},
-						],
+						pullRequestId: 202,
+						status: "active",
+						title: "PR with failing details",
+						repository: {
+							id: repoId,
+							name: "repo-alpha",
+							project: { id: "proj-guid", name: project.name },
+						},
 					};
 				}
 				if (url.includes("/policy/evaluations")) {
@@ -693,38 +481,7 @@ describe("collectProjectPulls", () => {
 				return { value: [] };
 			},
 			post: async () => ({}),
-			getPage: async (url) => {
-				if (url.includes("/_apis/git/repositories?")) {
-					return {
-						data: {
-							value: [
-								{
-									id: repoId,
-									name: "repo-alpha",
-									project: { id: "proj-guid", name: project.name },
-								},
-							],
-						},
-						continuationToken: null,
-					};
-				}
-				if (url.includes("searchCriteria.status=active")) {
-					return {
-						data: {
-							value: [
-								{
-									pullRequestId: 202,
-									status: "active",
-									title: "PR with failing details",
-									repository: { id: repoId, name: "repo-alpha" },
-								},
-							],
-						},
-						continuationToken: null,
-					};
-				}
-				return { data: { value: [] }, continuationToken: null };
-			},
+			getPage: async () => ({ data: { value: [] }, continuationToken: null }),
 			checkAuth: async () => {},
 			invalidateToken: () => {},
 		};
@@ -733,6 +490,13 @@ describe("collectProjectPulls", () => {
 			project,
 			client,
 			now: 1_789_632_000,
+			targets: [
+				{
+					id: "pr-202",
+					number: 202,
+					repository: { id: repoId, name: "repo-alpha" },
+				},
+			],
 		});
 
 		expect(result.state).toBe("partial");
@@ -743,145 +507,6 @@ describe("collectProjectPulls", () => {
 		expect(result.message).toContain("#202:");
 		expect(result.message).toContain("policy");
 		expect(result.message).toContain("Collected 1 PR with partial coverage.");
-	});
-
-	test("handles pagination with continuationToken", async () => {
-		const repoId = "repo-guid-1";
-		const project = makeMockProject();
-		let pageCount = 0;
-		const client: AdoPagedClient = {
-			get: async (url) => {
-				if (url.includes("/_apis/git/repositories?")) {
-					return {
-						value: [
-							{
-								id: repoId,
-								name: "repo-alpha",
-								project: { id: "proj-guid", name: project.name },
-							},
-						],
-					};
-				}
-				return { value: [] };
-			},
-			post: async () => ({}),
-			getPage: async (url) => {
-				if (url.includes("/_apis/git/repositories?")) {
-					return {
-						data: {
-							value: [
-								{
-									id: repoId,
-									name: "repo-alpha",
-									project: { id: "proj-guid", name: project.name },
-								},
-							],
-						},
-						continuationToken: null,
-					};
-				}
-				if (url.includes("searchCriteria.status=active")) {
-					pageCount++;
-					if (pageCount === 1) {
-						return {
-							data: {
-								value: [
-									{
-										pullRequestId: 1,
-										status: "active",
-										title: "PR 1",
-										repository: { id: repoId, name: "repo-alpha" },
-									},
-								],
-							},
-							continuationToken: "token-page-2",
-						};
-					}
-					expect(url).toContain("continuationToken=token-page-2");
-					return {
-						data: {
-							value: [
-								{
-									pullRequestId: 2,
-									status: "active",
-									title: "PR 2",
-									repository: { id: repoId, name: "repo-alpha" },
-								},
-							],
-						},
-						continuationToken: null,
-					};
-				}
-				return { data: { value: [] }, continuationToken: null };
-			},
-			checkAuth: async () => {},
-			invalidateToken: () => {},
-		};
-
-		const result = await collectProjectPulls({
-			project,
-			client,
-			now: 1_789_632_000,
-		});
-
-		expect(result.pulls).toHaveLength(2);
-		expect(pageCount).toBe(2);
-	});
-
-	test("detects cyclic or duplicate PR across pages and fails fatal", async () => {
-		const repoId = "repo-guid-1";
-		const project = makeMockProject();
-		let callCount = 0;
-		const client: AdoPagedClient = {
-			get: async () => ({
-				value: [
-					{
-						id: repoId,
-						name: "repo-alpha",
-						project: { id: "proj-guid", name: project.name },
-					},
-				],
-			}),
-			post: async () => ({}),
-			getPage: async (url) => {
-				if (url.includes("/_apis/git/repositories?")) {
-					return {
-						data: {
-							value: [
-								{
-									id: repoId,
-									name: "repo-alpha",
-									project: { id: "proj-guid", name: project.name },
-								},
-							],
-						},
-						continuationToken: null,
-					};
-				}
-				callCount++;
-				return {
-					data: {
-						value: Array.from({ length: 100 }, (_, i) => ({
-							pullRequestId: callCount === 1 ? i + 1 : 1,
-							status: "active",
-							title: `PR ${i + 1}`,
-							repository: { id: repoId, name: "repo-alpha" },
-						})),
-					},
-					continuationToken: null,
-				};
-			},
-			checkAuth: async () => {},
-			invalidateToken: () => {},
-		};
-
-		await expect(
-			collectProjectPulls({
-				project,
-				client,
-				now: 1_789_632_000,
-			}),
-		).rejects.toThrow(/Repeated or cyclic PR/);
 	});
 
 	test("propagates unauthenticated failure immediately", async () => {
@@ -905,6 +530,7 @@ describe("collectProjectPulls", () => {
 				project,
 				client,
 				now: 1_789_632_000,
+				targets: [],
 			}),
 		).rejects.toThrow("az login required");
 	});
@@ -912,46 +538,24 @@ describe("collectProjectPulls", () => {
 	test("keeps PRs with the same id in different repositories", async () => {
 		const project = makeMockProject();
 		const client: AdoPagedClient = {
-			get: async () => ({ value: [] }),
-			post: async () => ({}),
-			getPage: async (url) => {
-				if (url.includes("/_apis/git/repositories?")) {
-					return {
-						data: {
-							value: [
-								{
-									id: "repo-a",
-									name: "alpha",
-									project: { id: "proj-guid", name: project.name },
-								},
-								{
-									id: "repo-b",
-									name: "beta",
-									project: { id: "proj-guid", name: project.name },
-								},
-							],
-						},
-						continuationToken: null,
-					};
-				}
-				if (url.includes("searchCriteria.status=active")) {
+			get: async (url) => {
+				if (url.includes("/pullrequests/1?")) {
 					const repoId = url.includes("repo-a") ? "repo-a" : "repo-b";
 					return {
-						data: {
-							value: [
-								{
-									pullRequestId: 1,
-									status: "active",
-									title: `PR in ${repoId}`,
-									repository: { id: repoId, name: repoId },
-								},
-							],
+						pullRequestId: 1,
+						status: "active",
+						title: `PR in ${repoId}`,
+						repository: {
+							id: repoId,
+							name: repoId,
+							project: { id: "proj-guid", name: project.name },
 						},
-						continuationToken: null,
 					};
 				}
-				return { data: { value: [] }, continuationToken: null };
+				return { value: [] };
 			},
+			post: async () => ({}),
+			getPage: async () => ({ data: { value: [] }, continuationToken: null }),
 			checkAuth: async () => {},
 			invalidateToken: () => {},
 		};
@@ -959,6 +563,10 @@ describe("collectProjectPulls", () => {
 			project,
 			client,
 			now: 1_789_632_000,
+			targets: [
+				{ id: "a", number: 1, repository: { id: "repo-a", name: "repo-a" } },
+				{ id: "b", number: 1, repository: { id: "repo-b", name: "repo-b" } },
+			],
 		});
 		expect(result.pulls).toHaveLength(2);
 		expect(new Set(result.pulls.map((p) => p.repository.id))).toEqual(
@@ -970,53 +578,11 @@ describe("collectProjectPulls", () => {
 		const project = makeMockProject();
 		const repoUrls: string[] = [];
 		let repoPages = 0;
-		const client: AdoPagedClient = {
-			get: async () => ({ value: [] }),
-			post: async () => ({}),
+		const client: Pick<AdoPagedClient, "getPage"> = {
 			getPage: async (url) => {
-				if (url.includes("/_apis/git/repositories?")) {
-					repoUrls.push(url);
-					repoPages++;
-					if (repoPages === 1) {
-						return {
-							data: {
-								value: [
-									{
-										id: "repo-a",
-										name: "alpha",
-										project: { id: "proj-guid", name: project.name },
-									},
-								],
-							},
-							continuationToken: "repos-2",
-						};
-					}
-					expect(url).toContain("continuationToken=repos-2");
-					return {
-						data: {
-							value: [
-								{
-									id: "repo-b",
-									name: "beta",
-									project: { id: "proj-guid", name: project.name },
-								},
-							],
-						},
-						continuationToken: null,
-					};
-				}
-				return { data: { value: [] }, continuationToken: null };
-			},
-			checkAuth: async () => {},
-			invalidateToken: () => {},
-		};
-		await collectProjectPulls({ project, client, now: 1_789_632_000 });
-		expect(repoPages).toBe(2);
-
-		const looping: AdoPagedClient = {
-			...client,
-			getPage: async (url) => {
-				if (url.includes("/_apis/git/repositories?")) {
+				repoUrls.push(url);
+				repoPages++;
+				if (repoPages === 1) {
 					return {
 						data: {
 							value: [
@@ -1027,62 +593,45 @@ describe("collectProjectPulls", () => {
 								},
 							],
 						},
-						continuationToken: "loop",
+						continuationToken: "repos-2",
 					};
 				}
-				return { data: { value: [] }, continuationToken: null };
+				expect(url).toContain("continuationToken=repos-2");
+				return {
+					data: {
+						value: [
+							{
+								id: "repo-b",
+								name: "beta",
+								project: { id: "proj-guid", name: project.name },
+							},
+						],
+					},
+					continuationToken: null,
+				};
 			},
 		};
-		await expect(
-			collectProjectPulls({ project, client: looping, now: 1_789_632_000 }),
-		).rejects.toThrow(/Repeated continuation token/);
-	});
+		const repos = await discoverRepositories(client, project);
+		expect(repoPages).toBe(2);
+		expect(repos.map((r) => r.id)).toEqual(["repo-a", "repo-b"]);
 
-	test("rejects repeated active PR continuation tokens", async () => {
-		const project = makeMockProject();
-		let activePages = 0;
-		const client: AdoPagedClient = {
-			get: async () => ({ value: [] }),
-			post: async () => ({}),
-			getPage: async (url) => {
-				if (url.includes("/_apis/git/repositories?")) {
-					return {
-						data: {
-							value: [
-								{
-									id: "repo-guid-1",
-									name: "repo-alpha",
-									project: { id: "proj-guid", name: project.name },
-								},
-							],
+		const looping: Pick<AdoPagedClient, "getPage"> = {
+			getPage: async () => ({
+				data: {
+					value: [
+						{
+							id: "repo-a",
+							name: "alpha",
+							project: { id: "proj-guid", name: project.name },
 						},
-						continuationToken: null,
-					};
-				}
-				if (url.includes("searchCriteria.status=active")) {
-					activePages++;
-					return {
-						data: {
-							value: [
-								{
-									pullRequestId: activePages,
-									status: "active",
-									title: "PR",
-									repository: { id: "repo-guid-1", name: "repo-alpha" },
-								},
-							],
-						},
-						continuationToken: "same-token",
-					};
-				}
-				return { data: { value: [] }, continuationToken: null };
-			},
-			checkAuth: async () => {},
-			invalidateToken: () => {},
+					],
+				},
+				continuationToken: "loop",
+			}),
 		};
-		await expect(
-			collectProjectPulls({ project, client, now: 1_789_632_000 }),
-		).rejects.toThrow(/Repeated continuation token/);
+		await expect(discoverRepositories(looping, project)).rejects.toThrow(
+			/Repeated continuation token/,
+		);
 	});
 
 	test("replaces an older policy build with a newer merge build and keeps required", async () => {
@@ -1092,6 +641,19 @@ describe("collectProjectPulls", () => {
 		const project = makeMockProject();
 		const client: AdoPagedClient = {
 			get: async (url) => {
+				if (url.includes("/pullrequests/101?")) {
+					return {
+						pullRequestId: 101,
+						status: "active",
+						title: "PR",
+						lastMergeCommit: { commitId: commit },
+						repository: {
+							id: repoId,
+							name: "repo-alpha",
+							project: { id: projectGuid, name: project.name },
+						},
+					};
+				}
 				if (url.includes("/policy/evaluations")) {
 					return {
 						value: [
@@ -1178,36 +740,6 @@ describe("collectProjectPulls", () => {
 			},
 			post: async () => ({}),
 			getPage: async (url) => {
-				if (url.includes("/_apis/git/repositories?")) {
-					return {
-						data: {
-							value: [
-								{
-									id: repoId,
-									name: "repo-alpha",
-									project: { id: projectGuid, name: project.name },
-								},
-							],
-						},
-						continuationToken: null,
-					};
-				}
-				if (url.includes("searchCriteria.status=active")) {
-					return {
-						data: {
-							value: [
-								{
-									pullRequestId: 101,
-									status: "active",
-									title: "PR",
-									lastMergeCommit: { commitId: commit },
-									repository: { id: repoId, name: "repo-alpha" },
-								},
-							],
-						},
-						continuationToken: null,
-					};
-				}
 				if (url.includes("/_apis/build/builds?")) {
 					expect(url).toContain("maxBuildsPerDefinition=1");
 					expect(url).toContain("queryOrder=queueTimeDescending");
@@ -1250,6 +782,13 @@ describe("collectProjectPulls", () => {
 			project,
 			client,
 			now: 1_789_632_000,
+			targets: [
+				{
+					id: "pr-101",
+					number: 101,
+					repository: { id: repoId, name: "repo-alpha" },
+				},
+			],
 		});
 		expect(result.pulls[0]?.builds).toHaveLength(1);
 		expect(result.pulls[0]?.builds[0]?.id).toBe("20");
@@ -1264,6 +803,18 @@ describe("collectProjectPulls", () => {
 			const project = makeMockProject();
 			const client: AdoPagedClient = {
 				get: async (url) => {
+					if (url.includes("/pullrequests/101?")) {
+						return {
+							pullRequestId: 101,
+							status: "active",
+							title: "PR",
+							repository: {
+								id: repoId,
+								name: "repo-alpha",
+								project: { id: "proj-guid", name: project.name },
+							},
+						};
+					}
 					if (url.includes("/policy/evaluations")) {
 						return {
 							value: [
@@ -1292,38 +843,7 @@ describe("collectProjectPulls", () => {
 					return { value: [] };
 				},
 				post: async () => ({}),
-				getPage: async (url) => {
-					if (url.includes("/_apis/git/repositories?")) {
-						return {
-							data: {
-								value: [
-									{
-										id: repoId,
-										name: "repo-alpha",
-										project: { id: "proj-guid", name: project.name },
-									},
-								],
-							},
-							continuationToken: null,
-						};
-					}
-					if (url.includes("searchCriteria.status=active")) {
-						return {
-							data: {
-								value: [
-									{
-										pullRequestId: 101,
-										status: "active",
-										title: "PR",
-										repository: { id: repoId, name: "repo-alpha" },
-									},
-								],
-							},
-							continuationToken: null,
-						};
-					}
-					return { data: { value: [] }, continuationToken: null };
-				},
+				getPage: async () => ({ data: { value: [] }, continuationToken: null }),
 				checkAuth: async () => {},
 				invalidateToken: () => {},
 			};
@@ -1331,6 +851,13 @@ describe("collectProjectPulls", () => {
 				project,
 				client,
 				now: 1_789_632_000,
+				targets: [
+					{
+						id: "pr-101",
+						number: 101,
+						repository: { id: repoId, name: "repo-alpha" },
+					},
+				],
 			});
 			expect(result.state).toBe(buildId === 0 ? "complete" : "partial");
 			expect(result.pulls[0]?.builds).toEqual([]);
@@ -1347,8 +874,24 @@ describe("collectProjectPulls", () => {
 	test("records timeline failures except expected 404s on queued builds", async () => {
 		const repoId = "repo-guid-1";
 		const project = makeMockProject();
+		const target = {
+			id: "pr-101",
+			number: 101,
+			repository: { id: repoId, name: "repo-alpha" },
+		};
+		const prSummary = {
+			pullRequestId: 101,
+			status: "active",
+			title: "PR",
+			repository: {
+				id: repoId,
+				name: "repo-alpha",
+				project: { id: "proj-guid", name: project.name },
+			},
+		};
 		const client: AdoPagedClient = {
 			get: async (url) => {
+				if (url.includes("/pullrequests/101?")) return prSummary;
 				if (url.includes("/policy/evaluations")) {
 					return {
 						value: [
@@ -1382,35 +925,6 @@ describe("collectProjectPulls", () => {
 			},
 			post: async () => ({}),
 			getPage: async (url) => {
-				if (url.includes("/_apis/git/repositories?")) {
-					return {
-						data: {
-							value: [
-								{
-									id: repoId,
-									name: "repo-alpha",
-									project: { id: "proj-guid", name: project.name },
-								},
-							],
-						},
-						continuationToken: null,
-					};
-				}
-				if (url.includes("searchCriteria.status=active")) {
-					return {
-						data: {
-							value: [
-								{
-									pullRequestId: 101,
-									status: "active",
-									title: "PR",
-									repository: { id: repoId, name: "repo-alpha" },
-								},
-							],
-						},
-						continuationToken: null,
-					};
-				}
 				if (url.includes("/_apis/build/builds?")) {
 					throw new AdoError("bad_request", "merge list failed", 400);
 				}
@@ -1423,6 +937,7 @@ describe("collectProjectPulls", () => {
 			project,
 			client,
 			now: 1_789_632_000,
+			targets: [target],
 		});
 		expect(failed.state).toBe("partial");
 		expect(
@@ -1437,6 +952,7 @@ describe("collectProjectPulls", () => {
 		const queued: AdoPagedClient = {
 			...client,
 			get: async (url) => {
+				if (url.includes("/pullrequests/101?")) return prSummary;
 				if (url.includes("/policy/evaluations")) {
 					return {
 						value: [
@@ -1467,43 +983,13 @@ describe("collectProjectPulls", () => {
 				}
 				return { value: [] };
 			},
-			getPage: async (url) => {
-				if (url.includes("/_apis/git/repositories?")) {
-					return {
-						data: {
-							value: [
-								{
-									id: repoId,
-									name: "repo-alpha",
-									project: { id: "proj-guid", name: project.name },
-								},
-							],
-						},
-						continuationToken: null,
-					};
-				}
-				if (url.includes("searchCriteria.status=active")) {
-					return {
-						data: {
-							value: [
-								{
-									pullRequestId: 101,
-									status: "active",
-									title: "PR",
-									repository: { id: repoId, name: "repo-alpha" },
-								},
-							],
-						},
-						continuationToken: null,
-					};
-				}
-				return { data: { value: [] }, continuationToken: null };
-			},
+			getPage: async () => ({ data: { value: [] }, continuationToken: null }),
 		};
 		const waiting = await collectProjectPulls({
 			project,
 			client: queued,
 			now: 1_789_632_000,
+			targets: [target],
 		});
 		expect(
 			waiting.pulls[0]?.collectionIssues?.some((i) => i.includes("timeline")),
@@ -1520,44 +1006,25 @@ describe("collectProjectPulls", () => {
 		try {
 			const client: AdoPagedClient = {
 				get: async (url) => {
+					if (url.includes("/pullrequests/101?")) {
+						nowMs += 10000;
+						return {
+							pullRequestId: 101,
+							status: "active",
+							title: "PR",
+							creationDate: "2026-09-17T01:00:00Z",
+							repository: {
+								id: repoId,
+								name: "repo-alpha",
+								project: { id: "proj-guid", name: project.name },
+							},
+						};
+					}
 					if (url.includes("/policy/evaluations")) nowMs += 5000;
 					return { value: [] };
 				},
 				post: async () => ({}),
-				getPage: async (url) => {
-					if (url.includes("/_apis/git/repositories?")) {
-						nowMs += 10000;
-						return {
-							data: {
-								value: [
-									{
-										id: repoId,
-										name: "repo-alpha",
-										project: { id: "proj-guid", name: project.name },
-									},
-								],
-							},
-							continuationToken: null,
-						};
-					}
-					if (url.includes("searchCriteria.status=active")) {
-						return {
-							data: {
-								value: [
-									{
-										pullRequestId: 101,
-										status: "active",
-										title: "PR",
-										creationDate: "2026-09-17T01:00:00Z",
-										repository: { id: repoId, name: "repo-alpha" },
-									},
-								],
-							},
-							continuationToken: null,
-						};
-					}
-					return { data: { value: [] }, continuationToken: null };
-				},
+				getPage: async () => ({ data: { value: [] }, continuationToken: null }),
 				checkAuth: async () => {
 					nowMs += 60000;
 				},
@@ -1567,6 +1034,13 @@ describe("collectProjectPulls", () => {
 				project,
 				client,
 				now: 1_789_632_000,
+				targets: [
+					{
+						id: "pr-101",
+						number: 101,
+						repository: { id: repoId, name: "repo-alpha" },
+					},
+				],
 				onProgress: async (done, total) => {
 					progress.push([done, total]);
 				},
@@ -1749,8 +1223,7 @@ describe("collectProjectPulls", () => {
 		).rejects.toThrow("Selected PR identity changed during collection");
 	});
 
-	test("wraps unexpected repository and active-PR listing errors and enforces active-PR cap", async () => {
-		const repo = { id: "repo-1", name: "app", projectGuid: "proj-1" };
+	test("wraps unexpected repository listing errors", async () => {
 		await expect(
 			discoverRepositories(
 				{
@@ -1761,56 +1234,6 @@ describe("collectProjectPulls", () => {
 				makeMockProject(),
 			),
 		).rejects.toMatchObject({ kind: "bad_request" });
-
-		const baseClient: AdoPagedClient = {
-			checkAuth: async () => {},
-			invalidateToken: () => {},
-			get: async () => ({ value: [] }),
-			post: async () => ({}),
-			getPage: async () => {
-				throw new Error("network down");
-			},
-		};
-		await expect(
-			enumerateActivePullRequests(baseClient, "test-org", repo),
-		).rejects.toMatchObject({ kind: "bad_request" });
-		await expect(
-			enumerateActivePullRequests(
-				{
-					...baseClient,
-					getPage: async () => {
-						throw new AdoError("server", "ado 503", 503);
-					},
-				},
-				"test-org",
-				repo,
-			),
-		).rejects.toMatchObject({ kind: "server" });
-
-		let page = 0;
-		await expect(
-			enumerateActivePullRequests(
-				{
-					...baseClient,
-					getPage: async () => {
-						const start = page++ * 100;
-						return {
-							data: {
-								value: Array.from({ length: 100 }, (_, i) => ({
-									pullRequestId: start + i + 1,
-									status: "active",
-									title: `PR ${start + i + 1}`,
-									repository: { id: repo.id, name: repo.name },
-								})),
-							},
-							continuationToken: null,
-						};
-					},
-				},
-				"test-org",
-				repo,
-			),
-		).rejects.toThrow(/10,000/);
 	});
 
 	test("handles policy scope fallbacks, repeated tokens, and >1,000 merge requirements", async () => {
@@ -1881,53 +1304,6 @@ describe("collectProjectPulls", () => {
 				[repo],
 			),
 		).rejects.toThrow(/1,000 merge requirements/i);
-	});
-
-	test("enumerateRecentHistory records partial issues on errors and rethrows unauthenticated", async () => {
-		const repo = { id: "repo-1", name: "app", projectGuid: "proj-1" };
-		const failingClient = (err: Error): AdoPagedClient => ({
-			checkAuth: async () => {},
-			invalidateToken: () => {},
-			post: async () => ({}),
-			getPage: async () => ({ data: { value: [] }, continuationToken: null }),
-			get: async () => {
-				throw err;
-			},
-		});
-		const partial = await enumerateRecentHistory(
-			failingClient(new Error("timeout")),
-			"test-org",
-			repo,
-		);
-		expect(partial.completed).toEqual([]);
-		expect(partial.abandoned).toEqual([]);
-		expect(partial.issues).toHaveLength(2);
-		expect(partial.issues[0]).toContain("Recent completed PRs unavailable");
-		expect(partial.issues[1]).toContain("Recent abandoned PRs unavailable");
-
-		await expect(
-			enumerateRecentHistory(
-				failingClient(new AdoError("unauthenticated", "expired", 401)),
-				"test-org",
-				repo,
-			),
-		).rejects.toMatchObject({ kind: "unauthenticated" });
-
-		await expect(
-			enumerateRecentHistory(
-				{
-					...failingClient(new Error("unused")),
-					get: async (url) => {
-						if (url.includes("status=abandoned")) {
-							throw new AdoError("unauthenticated", "expired", 401);
-						}
-						return { value: [] };
-					},
-				},
-				"test-org",
-				repo,
-			),
-		).rejects.toMatchObject({ kind: "unauthenticated" });
 	});
 
 	test("BuildService reuses cached timeline while preserving caller required flag", async () => {

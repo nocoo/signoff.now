@@ -64,7 +64,6 @@ export const collectorClaimSchema = z
 		targets: z.array(pullRequestSchema).max(20).optional(),
 		/** Present once a discovery's repository plan has been resolved, including an empty plan. */
 		repositories: z.array(repositoryIdentitySchema).max(1000).optional(),
-		knownOpenPulls: z.array(knownOpenPullSchema).optional(),
 		discoverySince: z.number().nonnegative().optional(),
 	})
 	.refine(({ job, project, targets, observation }) => {

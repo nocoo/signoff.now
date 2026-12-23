@@ -686,10 +686,6 @@ test("repo registration creates and extends scopes without discovery; aliases qu
 	await cli("repo", "add", repositoryUrl.replace(/[^/]+$/, "additional"));
 	expect(calls.at(-1)?.method).toBe("PATCH");
 	await cli("repo", "list");
-	await cli("workbench", "sync", "--repo", repositoryUrl);
-	expect(calls.at(-1)?.body).toEqual({ source: "live", repositoryUrl });
-	await cli("workbench", "sync");
-	expect(calls.at(-1)?.body).toEqual({ source: "live", projectId: project.id });
 });
 test("table output escapes control characters and includes readable PR data", async () => {
 	reply = () =>
@@ -865,7 +861,7 @@ test("repo registration matches existing catalog repositories and rejects ambigu
 		exitCode: 3,
 	});
 });
-test("daemon and its compatibility alias shut down cleanly while an empty watch list stays idle", async () => {
+test("daemon shuts down cleanly while an empty watch list stays idle", async () => {
 	const listeners = process.listenerCount("SIGTERM");
 	reply = (url) => {
 		if (url.pathname === "/api/collector/avatars/claim")
@@ -888,7 +884,6 @@ test("daemon and its compatibility alias shut down cleanly while an empty watch 
 		return Response.json({});
 	};
 	await cli("daemon");
-	await cli("workbench", "watch");
 	expect(process.listenerCount("SIGTERM")).toBe(listeners);
 	expect(
 		calls.every(
@@ -898,7 +893,7 @@ test("daemon and its compatibility alias shut down cleanly while an empty watch 
 		),
 	).toBe(true);
 	expect(calls.filter((c) => c.url.pathname === "/api/ai/tick")).toHaveLength(
-		2,
+		1,
 	);
 	// A shutdown arriving with a claim constructs no Azure process and exits after recording failure.
 	const idleReply = reply;

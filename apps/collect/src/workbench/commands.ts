@@ -730,46 +730,4 @@ export function registerWorkbenchCommands(program: Command) {
 		)
 		.action(async (_opts, command) => daemon(command));
 	registerConnectorCommands(program, print);
-	const legacy = program
-		.command("workbench")
-		.description("Compatibility aliases for the watch-list architecture");
-	legacy
-		.command("watch")
-		.description("Alias for daemon")
-		.action(async (_opts, command) => daemon(command));
-	legacy
-		.command("sync")
-		.description(
-			"Queue explicit discovery; use job get for completion (never watches PRs)",
-		)
-		.option("--repo <urls...>", "Repository URLs to register and discover")
-		.action(async (_opts, command) => {
-			const urls = command.opts().repo as string[] | undefined;
-			if (urls) await registerRepos(command, urls);
-			const projects = repoListSchema.parse(
-				await request(command, "GET", `/api/query/v1/repos?${scope(command)}`),
-			).projects;
-			const receipts = [];
-			if (urls)
-				for (const repositoryUrl of urls)
-					receipts.push(
-						commandReceiptSchema.parse(
-							await request(command, "POST", "/api/commands/v1/discover", {
-								source: options(command).source,
-								repositoryUrl,
-							}),
-						),
-					);
-			else
-				for (const project of projects)
-					receipts.push(
-						commandReceiptSchema.parse(
-							await request(command, "POST", "/api/commands/v1/discover", {
-								source: options(command).source,
-								projectId: project.id,
-							}),
-						),
-					);
-			print({ jobs: receipts.flatMap((receipt) => receipt.jobs) }, command);
-		});
 }

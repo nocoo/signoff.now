@@ -301,89 +301,6 @@ export async function discoverRepositories(
 	return targetRepos;
 }
 
-export async function enumerateActivePullRequests(
-	client: AdoPagedClient,
-	org: string,
-	repo: RepoMeta,
-): Promise<AdoPullRequestSummary[]> {
-	const activePrs: AdoPullRequestSummary[] = [];
-	let skip = 0;
-	const top = 100;
-	const seenActiveIds = new Set<number>();
-	const seenTokens = new Set<string>();
-	let token: string | null = null;
-	let activeFinished = false;
-
-	while (!activeFinished) {
-		const activeUrl = adoUrl(
-			`${BASE_URL}/${org}/${repo.projectGuid}`,
-			`_apis/git/repositories/${repo.id}/pullrequests`,
-			{
-				"searchCriteria.status": "active",
-				$top: top,
-				$skip: skip,
-				continuationToken: token ?? undefined,
-			},
-		);
-		let page: Awaited<ReturnType<typeof client.getPage>>;
-		try {
-			page = await client.getPage(activeUrl);
-		} catch (e) {
-			if (e instanceof AdoError) throw e;
-			throw new AdoError(
-				"bad_request",
-				`Failed to enumerate active PRs for repo ${repo.name}: ${e instanceof Error ? e.message : String(e)}`,
-			);
-		}
-
-		const parsedPage = parseRaw(
-			adoPullRequestsSchema,
-			page.data,
-			"active PRs page",
-		);
-		if (parsedPage.value.length === 0) {
-			break;
-		}
-
-		for (const pr of parsedPage.value) {
-			if (seenActiveIds.has(pr.pullRequestId)) {
-				throw new AdoError(
-					"bad_response",
-					`Repeated or cyclic PR ${pr.pullRequestId} detected while enumerating active PRs for ${repo.name}`,
-				);
-			}
-			seenActiveIds.add(pr.pullRequestId);
-			activePrs.push(pr);
-		}
-
-		if (page.continuationToken) {
-			if (seenTokens.has(page.continuationToken)) {
-				throw new AdoError(
-					"bad_response",
-					`Repeated continuation token while enumerating active PRs for ${repo.name}`,
-				);
-			}
-			seenTokens.add(page.continuationToken);
-			token = page.continuationToken;
-			skip += parsedPage.value.length;
-		} else if (parsedPage.value.length < top) {
-			activeFinished = true;
-		} else {
-			token = null;
-			skip += top;
-		}
-
-		if (skip > 10_000) {
-			throw new AdoError(
-				"bad_response",
-				`Active PR list exceeded 10,000 items in ${repo.name}`,
-			);
-		}
-	}
-
-	return activePrs;
-}
-
 /** Project policy configurations include requirements absent from the currently open page. */
 export async function discoverMergeRequirements(
 	client: AdoPagedClient,
@@ -464,60 +381,6 @@ export async function discoverMergeRequirements(
 		token = page.continuationToken;
 	}
 	return [...gates.values()];
-}
-
-export async function enumerateRecentHistory(
-	client: AdoPagedClient,
-	org: string,
-	repo: RepoMeta,
-): Promise<{
-	completed: AdoPullRequestSummary[];
-	abandoned: AdoPullRequestSummary[];
-	issues: string[];
-}> {
-	const issues: string[] = [];
-	const completed: AdoPullRequestSummary[] = [];
-	const abandoned: AdoPullRequestSummary[] = [];
-
-	const completedUrl = adoUrl(
-		`${BASE_URL}/${org}/${repo.projectGuid}`,
-		`_apis/git/repositories/${repo.id}/pullrequests`,
-		{
-			"searchCriteria.status": "completed",
-			$top: 20,
-		},
-	);
-	try {
-		const res = await client.get(completedUrl);
-		const parsed = parseRaw(adoPullRequestsSchema, res, "completed PRs");
-		completed.push(...parsed.value.slice(0, 20));
-	} catch (e) {
-		if (e instanceof AdoError && e.kind === "unauthenticated") throw e;
-		issues.push(
-			`Recent completed PRs unavailable: ${e instanceof Error ? e.message : String(e)}`,
-		);
-	}
-
-	const abandonedUrl = adoUrl(
-		`${BASE_URL}/${org}/${repo.projectGuid}`,
-		`_apis/git/repositories/${repo.id}/pullrequests`,
-		{
-			"searchCriteria.status": "abandoned",
-			$top: 10,
-		},
-	);
-	try {
-		const res = await client.get(abandonedUrl);
-		const parsed = parseRaw(adoPullRequestsSchema, res, "abandoned PRs");
-		abandoned.push(...parsed.value.slice(0, 10));
-	} catch (e) {
-		if (e instanceof AdoError && e.kind === "unauthenticated") throw e;
-		issues.push(
-			`Recent abandoned PRs unavailable: ${e instanceof Error ? e.message : String(e)}`,
-		);
-	}
-
-	return { completed, abandoned, issues };
 }
 
 export class BuildService {
@@ -885,28 +748,11 @@ async function fetchPrMetrics(
 	return { comments, filesChanged, latestIterationSec };
 }
 
-function indexPullSummaries(
-	active: AdoPullRequestSummary[],
-	completed: AdoPullRequestSummary[],
-	abandoned: AdoPullRequestSummary[],
-) {
-	const key = (pr: AdoPullRequestSummary) =>
-		`${pr.repository.id}:${pr.pullRequestId}`;
-	const summaries = new Map(active.map((pr) => [key(pr), pr]));
-	for (const pr of [...completed, ...abandoned]) {
-		if (!summaries.has(key(pr))) summaries.set(key(pr), pr);
-	}
-	return summaries;
-}
-
 function collectionMessage(
 	pulls: PullRequest[],
 	issues: string[],
-	listOnly: boolean,
 	partial: boolean,
 ) {
-	if (listOnly && !partial)
-		return `Refreshed ${pulls.length} PR summaries. Add PRs to the watch list to collect their checks.`;
 	if (!partial) return `Collected ${pulls.length} PRs completely.`;
 	const reasons = [
 		...new Set([
@@ -927,13 +773,11 @@ export async function collectProjectPulls(opts: {
 	project: Project;
 	client: AdoPagedClient;
 	now: number;
-	targets?: KnownOpenPull[];
-	/** Targeted lifecycle facts only; never enumerate repositories or fetch checks. */
+	targets: KnownOpenPull[];
 	onPhase?: (
 		phase: import("@signoff/domain/collection").CollectionPhase,
 		message: string,
 	) => Promise<void>;
-	knownOpenPulls?: KnownOpenPull[];
 	onProgress?: (done: number, total: number) => Promise<void>;
 }): Promise<{
 	pulls: PullRequest[];
@@ -950,14 +794,10 @@ export async function collectProjectPulls(opts: {
 
 	await client.checkAuth(org);
 
-	const targetRepos = opts.targets?.length
-		? []
-		: await discoverRepositories(client, project);
-	const activePrs: AdoPullRequestSummary[] = [];
-	const completedPrs: AdoPullRequestSummary[] = [];
-	const abandonedPrs: AdoPullRequestSummary[] = [];
 	const globalIssues: string[] = [];
-	async function summary(target: KnownOpenPull) {
+	const allPrs: AdoPullRequestSummary[] = [];
+	await opts.onPhase?.("state", "Reading PR state");
+	for (const target of opts.targets) {
 		const summaryObservedAt = summaryClock();
 		const url = adoUrl(
 			`${BASE_URL}/${org}/${encodeURIComponent(projectKey)}`,
@@ -977,53 +817,12 @@ export async function collectProjectPulls(opts: {
 				"Selected PR identity changed during collection",
 			);
 		summaryTimes.set(raw, summaryObservedAt);
-		return raw;
-	}
-	await opts.onPhase?.("state", "Reading PR state");
-	for (const target of opts.targets ?? [])
-		activePrs.push(await summary(target));
-
-	for (const repo of targetRepos) {
-		const active = await enumerateActivePullRequests(client, org, repo);
-		activePrs.push(...active);
-
-		const recent = await enumerateRecentHistory(client, org, repo);
-		completedPrs.push(...recent.completed);
-		abandonedPrs.push(...recent.abandoned);
-		globalIssues.push(...recent.issues);
+		allPrs.push(raw);
 	}
 
-	const combinedPrMap = indexPullSummaries(
-		activePrs,
-		completedPrs,
-		abandonedPrs,
-	);
-	// A busy repository may merge more PRs than the recent-history window between scans.
-	// Explicitly resolve any previously open PR that disappeared from those lists.
-	for (const known of opts.knownOpenPulls ?? []) {
-		const key = `${known.repository.id}:${known.number}`;
-		if (
-			combinedPrMap.has(key) ||
-			!targetRepos.some((repo) => repo.id === known.repository.id)
-		)
-			continue;
-		try {
-			combinedPrMap.set(key, await summary(known));
-		} catch (error) {
-			if (error instanceof AdoError && error.kind === "unauthenticated")
-				throw error;
-			globalIssues.push(
-				`PR #${known.number}: ${issueMessage(error, "Could not confirm its current state")}`,
-			);
-		}
-	}
-
-	const allPrs = Array.from(combinedPrMap.values());
-	for (const raw of allPrs)
-		if (!summaryTimes.has(raw)) summaryTimes.set(raw, summaryClock());
 	const totalPulls = allPrs.length;
 	let completedCount = 0;
-	let hasPartialDetails = globalIssues.length > 0;
+	let hasPartialDetails = false;
 	await opts.onProgress?.(0, totalPulls);
 
 	const buildService = new BuildService(client, org);
@@ -1031,7 +830,7 @@ export async function collectProjectPulls(opts: {
 	async function enrichPullRequest(
 		rawPr: AdoPullRequestSummary,
 	): Promise<PullRequest> {
-		const repoMeta = targetRepos.find((r) => r.id === rawPr.repository.id) || {
+		const repoMeta = {
 			id: rawPr.repository.id,
 			name: rawPr.repository.name,
 			projectGuid: rawPr.repository.project?.id || projectKey,
@@ -1104,10 +903,8 @@ export async function collectProjectPulls(opts: {
 
 	const normalizedPulls: PullRequest[] = [];
 	const queue = [...allPrs];
-	const listOnly = opts.targets?.length === 0;
 	let mergeRequirements: MergeRequirement[] | undefined;
 	if (
-		(listOnly || opts.targets?.length) &&
 		allPrs.some(
 			(pr) =>
 				!["completed", "abandoned"].includes(pr.status?.toLowerCase() ?? ""),
@@ -1117,13 +914,11 @@ export async function collectProjectPulls(opts: {
 			mergeRequirements = await discoverMergeRequirements(
 				client,
 				project,
-				listOnly
-					? targetRepos
-					: allPrs.map((pr) => ({
-							id: pr.repository.id,
-							name: pr.repository.name,
-							projectGuid: pr.repository.project?.id ?? projectKey,
-						})),
+				allPrs.map((pr) => ({
+					id: pr.repository.id,
+					name: pr.repository.name,
+					projectGuid: pr.repository.project?.id ?? projectKey,
+				})),
 			);
 		} catch (error) {
 			if (error instanceof AdoError && error.kind === "unauthenticated")
@@ -1139,32 +934,15 @@ export async function collectProjectPulls(opts: {
 		while (queue.length > 0) {
 			const item = queue.shift();
 			if (!item) break;
-			const terminal = ["completed", "abandoned"].includes(
-				item.status?.toLowerCase() ?? "",
-			);
-			const normalized = listOnly
-				? normalizePullRequest({
-						projectId: project.id,
-						rawPr: item,
-						now: summaryClock(),
-						checksObservedAt: null,
-						summaryObservedAt: summaryTimes.get(item),
-						collectionIssues: terminal
-							? undefined
-							: ["Add this PR to the watch list to collect its checks."],
-					})
-				: await enrichPullRequest(item);
+			const normalized = await enrichPullRequest(item);
 			normalizedPulls.push(normalized);
 			completedCount++;
-			if (opts.onProgress && !listOnly) {
-				await opts.onProgress(completedCount, totalPulls);
-			}
+			await opts.onProgress?.(completedCount, totalPulls);
 		}
 	}
 
 	const workerCount = Math.min(DEFAULT_CONCURRENCY, allPrs.length || 1);
 	await Promise.all(Array.from({ length: workerCount }, () => worker()));
-	if (listOnly) await opts.onProgress?.(completedCount, totalPulls);
 
 	normalizedPulls.sort((a, b) => b.number - a.number);
 
@@ -1172,7 +950,6 @@ export async function collectProjectPulls(opts: {
 	const message = collectionMessage(
 		normalizedPulls,
 		globalIssues,
-		listOnly,
 		hasPartialDetails,
 	);
 
