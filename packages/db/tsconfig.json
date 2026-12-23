@@ -2,11 +2,11 @@
 	"extends": "@signoff/typescript/internal-package.json",
 	"compilerOptions": {
 		"lib": ["ES2022"],
-		"types": ["bun"],
+		"types": ["bun", "@cloudflare/workers-types"],
 		"noEmit": true,
 		"emitDeclarationOnly": false,
 		"skipLibCheck": true
 	},
-	"include": ["src/index.ts", "src/migrate.ts", "src/migrate.test.ts"],
+	"include": ["src/**/*.ts"],
 	"exclude": ["node_modules", "src/worker-placeholder.ts"]
 }

@@ -59,7 +59,7 @@ describe("D1 migrations", () => {
 			"unmatched_identities",
 			"ingest_runs",
 			"ingest_chunks",
-			"schema_migrations",
+			"d1_migrations",
 		]) {
 			expect(tables).toContain(required);
 		}
