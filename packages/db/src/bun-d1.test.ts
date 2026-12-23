@@ -53,6 +53,12 @@ describe("bun-d1 D1 contract", () => {
 			await expect(
 				db.prepare("SELECT id FROM items WHERE id = ?").bind("a").first("nope"),
 			).rejects.toThrow("D1_COLUMN_NOTFOUND");
+			await expect(
+				db
+					.prepare("SELECT id FROM items WHERE id = ?")
+					.bind("a")
+					.first("toString"),
+			).rejects.toThrow("D1_COLUMN_NOTFOUND");
 
 			const blobRow = await db
 				.prepare("SELECT data FROM items WHERE id = ?")
@@ -73,6 +79,11 @@ describe("bun-d1 D1 contract", () => {
 				["id", "count"],
 				["a", 7],
 			]);
+			const emptyRawWithCols = await db
+				.prepare("SELECT id, count FROM items WHERE id = ?")
+				.bind("missing")
+				.raw({ columnNames: true });
+			expect(emptyRawWithCols).toEqual([["id", "count"]]);
 		} finally {
 			close();
 		}
@@ -201,6 +212,42 @@ describe("bun-d1 D1 contract", () => {
 		} finally {
 			concurrent.close();
 		}
+	});
+
+	test("surfaces SQLITE_BUSY when a competing connection holds BEGIN IMMEDIATE and closes handle on init failure", async () => {
+		const dir = mkdtempSync(path.join(tmpdir(), "signoff-lock-"));
+		const file = path.join(dir, "locked.sqlite");
+		const h1 = openBunD1(file, { busyTimeoutMs: 50 });
+		const h2 = openBunD1(file, { busyTimeoutMs: 50 });
+		try {
+			h1.raw.exec("CREATE TABLE k (id TEXT PRIMARY KEY)");
+			h1.raw.exec("BEGIN IMMEDIATE");
+			h1.raw.query("INSERT INTO k VALUES (?)").run("row-1");
+			await expect(
+				h2.db.batch([h2.db.prepare("INSERT INTO k VALUES (?)").bind("row-2")]),
+			).rejects.toThrow(/busy|locked/i);
+			h1.raw.exec("COMMIT");
+			await h2.db.batch([
+				h2.db.prepare("INSERT INTO k VALUES (?)").bind("row-2"),
+			]);
+			const rows = await h1.db
+				.prepare("SELECT id FROM k ORDER BY id")
+				.all<{ id: string }>();
+			expect(rows.results).toEqual([{ id: "row-1" }, { id: "row-2" }]);
+		} finally {
+			h1.close();
+			h2.close();
+		}
+
+		const badMigDir = path.join(dir, "bad-migs");
+		writeFileSync(path.join(dir, "init-fail.sqlite"), "");
+		expect(() =>
+			openBunD1(path.join(dir, "init-fail.sqlite"), {
+				migrate: true,
+				migrationsDir: badMigDir,
+			}),
+		).toThrow();
+		rmSync(dir, { recursive: true, force: true });
 	});
 
 	test("handles exec, boolean/view bindings, and cached memory templates", async () => {

@@ -119,7 +119,7 @@ function makeStatement(
 			> | null;
 			if (row === null) return null;
 			if (colName !== undefined) {
-				if (!(colName in row)) {
+				if (!Object.hasOwn(row, colName)) {
 					throw new Error(`D1_COLUMN_NOTFOUND: Column not found: ${colName}`);
 				}
 				return row[colName] as T;
@@ -201,15 +201,24 @@ export function openBunD1(
 	} = {},
 ): BunD1Handle {
 	const raw = new Database(filePath, { create: true });
-	configureSqlite(raw, {
-		wal: filePath !== ":memory:" && (opts.wal ?? true),
-		busyTimeoutMs: opts.busyTimeoutMs,
-		cacheSizeKib: opts.cacheSizeKib,
-	});
-	if (opts.migrate) {
-		applyMigrations(raw, opts.migrationsDir ?? defaultMigrationsDir());
+	try {
+		configureSqlite(raw, {
+			wal: filePath !== ":memory:" && (opts.wal ?? true),
+			busyTimeoutMs: opts.busyTimeoutMs,
+			cacheSizeKib: opts.cacheSizeKib,
+		});
+		if (opts.migrate) {
+			applyMigrations(raw, opts.migrationsDir ?? defaultMigrationsDir());
+		}
+		return wrapSqliteAsD1(raw);
+	} catch (err) {
+		try {
+			raw.close();
+		} catch {
+			/* Keep original initialization error. */
+		}
+		throw err;
 	}
-	return wrapSqliteAsD1(raw);
 }
 
 const templateCache = new Map<string, Uint8Array>();
