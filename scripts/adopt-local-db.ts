@@ -1,6 +1,7 @@
 import { Database } from "bun:sqlite";
 import { createHash } from "node:crypto";
 import {
+	chmodSync,
 	copyFileSync,
 	existsSync,
 	linkSync,
@@ -21,7 +22,6 @@ import {
 import { D1_DATABASE_ID } from "../packages/worker/cloudflare.config.ts";
 import { openKey } from "../packages/worker/src/ai/secrets.ts";
 import {
-	acquireExclusiveLock,
 	DEFAULT_MINIFLARE_D1_DIR,
 	expectedMiniflareD1Path,
 	resolveLocalDbPath,
@@ -184,6 +184,61 @@ function assertFileNotOpen(sqlitePath: string): void {
 	}
 }
 
+/**
+ * Freezes the source SQLite triplet and its parent directory read-only so no
+ * legacy workerd/SQLite writer can open, create WAL sidecars, or commit during
+ * copy, rehearsal, verification, or final publication — without touching a byte
+ * of the rollback source.
+ */
+function freezeSourceReadOnly(sqlitePath: string): () => void {
+	const parentDir = path.dirname(sqlitePath);
+	const parentMode = statSync(parentDir).mode & 0o777;
+	const fileModes: { filePath: string; mode: number }[] = [];
+	for (const p of [sqlitePath, `${sqlitePath}-wal`, `${sqlitePath}-shm`]) {
+		if (existsSync(p)) {
+			fileModes.push({ filePath: p, mode: statSync(p).mode & 0o777 });
+		}
+	}
+	try {
+		for (const entry of fileModes) {
+			chmodSync(entry.filePath, entry.mode & ~0o222);
+		}
+		chmodSync(parentDir, parentMode & ~0o222);
+	} catch (err) {
+		try {
+			chmodSync(parentDir, parentMode);
+		} catch {
+			/* Best-effort restore. */
+		}
+		for (const entry of fileModes) {
+			try {
+				chmodSync(entry.filePath, entry.mode);
+			} catch {
+				/* Best-effort restore. */
+			}
+		}
+		throw err;
+	}
+	let restored = false;
+	return () => {
+		if (restored) return;
+		restored = true;
+		// Restore directory writability first, then file modes.
+		try {
+			chmodSync(parentDir, parentMode);
+		} catch {
+			/* Best-effort restore. */
+		}
+		for (const entry of fileModes) {
+			try {
+				if (existsSync(entry.filePath)) chmodSync(entry.filePath, entry.mode);
+			} catch {
+				/* Best-effort restore. */
+			}
+		}
+	};
+}
+
 function defaultGetFreeBytes(dirPath: string): number {
 	const fsStat = statfsSync(dirPath);
 	return Number(fsStat.bavail) * Number(fsStat.bsize);
@@ -204,12 +259,19 @@ function countActiveRows(db: Database): Record<string, number> {
 	return counts;
 }
 
-function copyWalTriplet(srcSqlite: string, dstSqlite: string): void {
+function copyWalTriplet(
+	srcSqlite: string,
+	dstSqlite: string,
+	writable = false,
+): void {
 	copyFileSync(srcSqlite, dstSqlite);
+	if (writable) chmodSync(dstSqlite, 0o600);
 	for (const suffix of ["-wal", "-shm"]) {
 		const srcSide = `${srcSqlite}${suffix}`;
 		if (existsSync(srcSide)) {
-			copyFileSync(srcSide, `${dstSqlite}${suffix}`);
+			const dstSide = `${dstSqlite}${suffix}`;
+			copyFileSync(srcSide, dstSide);
+			if (writable) chmodSync(dstSide, 0o600);
 		}
 	}
 }
@@ -274,10 +336,12 @@ export async function adoptLocalDb(
 			sourceDir,
 			opts.databaseId ?? D1_DATABASE_ID,
 		);
-		const releaseSourceLock = acquireExclusiveLock(
-			`${sourcePath}.adopt-source.lock`,
-			"Source DB adoption",
-		);
+		if (!opts.skipProcessCheck) {
+			assertFileNotOpen(sourcePath);
+		}
+
+		// Freeze source triplet + directory read-only, then re-verify lsof to close TOCTOU window.
+		const unfreezeSource = freezeSourceReadOnly(sourcePath);
 		const tmpTarget = `${targetPath}.tmp.${process.pid}`;
 		let rehearsalDir: string | undefined;
 
@@ -322,7 +386,7 @@ export async function adoptLocalDb(
 			const backupDir = path.join(backupRoot, `pre-adopt-${stamp}`);
 			mkdirSync(backupDir, { recursive: true });
 			const backupSqlite = path.join(backupDir, path.basename(sourcePath));
-			copyWalTriplet(sourcePath, backupSqlite);
+			copyWalTriplet(sourcePath, backupSqlite, false);
 
 			const backupFp = fingerprintTriplet(backupSqlite);
 			if (!sameTriplet(beforeFp, backupFp, false)) {
@@ -331,11 +395,11 @@ export async function adoptLocalDb(
 				);
 			}
 
-			// Restore rehearsal on a separate copy so neither source nor backup is mutated.
+			// Restore rehearsal on a separate writable copy so neither source nor backup is mutated.
 			rehearsalDir = path.join(backupRoot, `.rehearsal-${process.pid}`);
 			mkdirSync(rehearsalDir, { recursive: true });
 			const rehearsalSqlite = path.join(rehearsalDir, "rehearsal.sqlite");
-			copyWalTriplet(backupSqlite, rehearsalSqlite);
+			copyWalTriplet(backupSqlite, rehearsalSqlite, true);
 
 			let expectedCounts: Record<string, number>;
 			const rehearsalDb = new Database(rehearsalSqlite);
@@ -430,7 +494,7 @@ export async function adoptLocalDb(
 
 			await opts.onBeforeInstall?.({ sourcePath, targetPath, tmpTarget });
 
-			// Verify source triplet stayed byte-identical throughout the entire adoption.
+			// Verify source triplet stayed byte-identical throughout the entire frozen cutover.
 			const afterFp = fingerprintTriplet(sourcePath);
 			if (!sameTriplet(beforeFp, afterFp, true)) {
 				throw new Error(
@@ -451,9 +515,9 @@ export async function adoptLocalDb(
 				verifiedAiCiphertext,
 			};
 		} finally {
+			unfreezeSource();
 			if (rehearsalDir) rmSync(rehearsalDir, { recursive: true, force: true });
 			if (existsSync(tmpTarget)) rmSync(tmpTarget, { force: true });
-			releaseSourceLock();
 		}
 	});
 }

@@ -708,6 +708,7 @@ export function registerWorkbenchCommands(program: Command) {
 					(ado ??= createAdoClient({
 						exec: defaultExec,
 						fetchFn: measuredAdoFetch(fetch, api.recordNetwork, log.warn),
+						signal: stop.signal,
 					})),
 				log,
 				signal: stop.signal,

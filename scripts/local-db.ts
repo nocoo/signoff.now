@@ -4,6 +4,7 @@ import {
 	existsSync,
 	mkdirSync,
 	openSync,
+	realpathSync,
 	unlinkSync,
 	writeSync,
 } from "node:fs";
@@ -49,6 +50,43 @@ export function expectedMiniflareD1Path(
 	return path.join(resolved, MINIFLARE_D1_OBJECT_DIR, filename);
 }
 
+/** Canonicalize path (including symlinked parents like /var -> /private/var) for identity comparisons. */
+export function canonicalFilePath(filePath: string): string {
+	if (filePath === ":memory:") return ":memory:";
+	const resolved = path.resolve(filePath);
+	try {
+		return realpathSync(resolved);
+	} catch {
+		// Target does not exist yet: canonicalize deepest existing ancestor.
+		const parts: string[] = [];
+		let cur = resolved;
+		while (!existsSync(cur)) {
+			const parent = path.dirname(cur);
+			if (parent === cur) break;
+			parts.unshift(path.basename(cur));
+			cur = parent;
+		}
+		try {
+			return path.join(realpathSync(cur), ...parts);
+		} catch {
+			return resolved;
+		}
+	}
+}
+
+export function resolveConfiguredDailyDbPath(
+	processEnv: NodeJS.ProcessEnv = process.env,
+): string {
+	const raw = processEnv.SIGNOFF_LOCAL_DB_PATH ?? DEFAULT_LOCAL_DB_PATH;
+	if (!raw || !raw.trim()) {
+		throw new Error(
+			"SIGNOFF_LOCAL_DB_PATH must be a non-empty path or :memory:",
+		);
+	}
+	if (raw.trim() === ":memory:") return ":memory:";
+	return path.resolve(raw);
+}
+
 export function resolveLocalDbPath(
 	explicitPath?: string,
 	processEnv: NodeJS.ProcessEnv = process.env,
@@ -62,6 +100,22 @@ export function resolveLocalDbPath(
 	}
 	if (raw.trim() === ":memory:") return ":memory:";
 	return path.resolve(raw);
+}
+
+export function isProtectedDailyDbPath(
+	candidatePath: string,
+	processEnv: NodeJS.ProcessEnv = process.env,
+): boolean {
+	if (candidatePath === ":memory:") return false;
+	const targetCanon = canonicalFilePath(candidatePath);
+	if (targetCanon === canonicalFilePath(DEFAULT_LOCAL_DB_PATH)) return true;
+	const configured = resolveConfiguredDailyDbPath(processEnv);
+	if (
+		configured !== ":memory:" &&
+		targetCanon === canonicalFilePath(configured)
+	)
+		return true;
+	return false;
 }
 
 export function cutoverLockPathFor(targetPath: string): string {
@@ -126,6 +180,7 @@ export type OpenLocalDbOptions = {
 	migrationsDir?: string;
 	allowFresh?: boolean;
 	legacySourceDir?: string;
+	hasLegacySource?: () => boolean;
 	databaseId?: string;
 	processEnv?: NodeJS.ProcessEnv;
 };
@@ -141,9 +196,9 @@ export function openLocalDbForWrite(opts: OpenLocalDbOptions = {}): {
 			? ":memory:"
 			: resolveLocalDbPath(opts.dbPath, procEnv);
 
-	if (mode === "test" && dbPath === DEFAULT_LOCAL_DB_PATH) {
+	if (mode === "test" && isProtectedDailyDbPath(dbPath, procEnv)) {
 		throw new Error(
-			`Refusing to open daily local database (${DEFAULT_LOCAL_DB_PATH}) in --test mode. Pass an isolated --db path or omit --db for :memory:.`,
+			`Refusing to open daily local database (${dbPath}) in --test mode. Pass an isolated --db path or omit --db for :memory:.`,
 		);
 	}
 
@@ -162,13 +217,10 @@ export function openLocalDbForWrite(opts: OpenLocalDbOptions = {}): {
 		"Local DB cutover",
 	);
 	try {
-		const isDefaultDailyTarget =
-			dbPath === DEFAULT_LOCAL_DB_PATH ||
-			(opts.legacySourceDir !== undefined && !existsSync(dbPath));
 		if (
 			mode !== "test" &&
 			!existsSync(dbPath) &&
-			isDefaultDailyTarget &&
+			isProtectedDailyDbPath(dbPath, procEnv) &&
 			!opts.allowFresh &&
 			procEnv.SIGNOFF_ALLOW_FRESH_DB !== "1"
 		) {
@@ -176,7 +228,10 @@ export function openLocalDbForWrite(opts: OpenLocalDbOptions = {}): {
 				opts.legacySourceDir ?? DEFAULT_MINIFLARE_D1_DIR,
 				opts.databaseId ?? D1_DATABASE_ID,
 			);
-			if (existsSync(legacyPath)) {
+			const legacyExists = opts.hasLegacySource
+				? opts.hasLegacySource()
+				: existsSync(legacyPath);
+			if (legacyExists) {
 				throw new Error(
 					`Legacy Miniflare D1 database exists (${legacyPath}) while ${dbPath} has not been adopted yet. Stop old servers and run 'bun run db:adopt-local' first, or set SIGNOFF_ALLOW_FRESH_DB=1 to create an empty database.`,
 				);

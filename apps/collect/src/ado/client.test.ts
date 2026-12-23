@@ -903,3 +903,49 @@ describe("authenticated avatar download", () => {
 		expect(calls).toEqual([url, url]);
 	});
 });
+
+describe("cancellation signal propagation", () => {
+	test("aborts az token acquisition, in-flight fetch, and retry sleep without wrapping as unauthenticated", async () => {
+		const ac1 = new AbortController();
+		const c1 = createAdoClient({
+			exec: (_cmd, _args, opts) =>
+				new Promise((_resolve, reject) => {
+					opts?.signal?.addEventListener("abort", () => {
+						const err = new Error("aborted");
+						err.name = "AbortError";
+						reject(err);
+					});
+				}),
+			fetchFn: async () => new Response("{}"),
+			signal: ac1.signal,
+		});
+		const p1 = c1.get("https://dev.azure.com/org/proj/_apis/git/repositories");
+		ac1.abort();
+		await expect(p1).rejects.toMatchObject({ name: "AbortError" });
+
+		const ac2 = new AbortController();
+		const c2 = createAdoClient({
+			exec: okExec,
+			fetchFn: async () =>
+				new Response("retry later", {
+					status: 429,
+					headers: { "retry-after": "60" },
+				}),
+			signal: ac2.signal,
+		});
+		const p2 = c2.get("https://dev.azure.com/org/proj/_apis/git/repositories");
+		setTimeout(() => ac2.abort(), 30);
+		await expect(p2).rejects.toMatchObject({ name: "AbortError" });
+
+		const ac3 = new AbortController();
+		ac3.abort();
+		const c3 = createAdoClient({
+			exec: okExec,
+			fetchFn: async () => new Response("{}"),
+			signal: ac3.signal,
+		});
+		await expect(
+			c3.get("https://dev.azure.com/org/proj/_apis/git/repositories"),
+		).rejects.toMatchObject({ name: "AbortError" });
+	});
+});

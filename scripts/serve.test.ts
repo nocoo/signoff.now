@@ -102,6 +102,16 @@ describe("scripts/serve LoopbackTransport & local Bun runtime", () => {
 			}),
 		).rejects.toThrow(/daily local database/);
 
+		const customDaily = path.join(tmpdir(), "signoff-custom-daily.sqlite");
+		await expect(
+			startLocalServer({
+				mode: "test",
+				port: 0,
+				dbPath: customDaily,
+				processEnv: { SIGNOFF_LOCAL_DB_PATH: customDaily },
+			}),
+		).rejects.toThrow(/daily local database/);
+
 		// --test without --db defaults to genuine :memory: handle (no on-disk file created).
 		const memServer = await startLocalServer({
 			mode: "test",
@@ -262,6 +272,101 @@ describe("scripts/serve LoopbackTransport & local Bun runtime", () => {
 		await buildPromise;
 		sse.closeAll();
 		expect(childExited).toBe(true);
+	});
+
+	test("throwing request handler causes zero unhandledRejection events and server still stops cleanly", async () => {
+		const unhandled: unknown[] = [];
+		const onUnhandled = (reason: unknown) => {
+			unhandled.push(reason);
+		};
+		process.on("unhandledRejection", onUnhandled);
+		const srv = await startLocalServer({
+			mode: "test",
+			port: 0,
+			dbPath: ":memory:",
+			app: {
+				async fetch(req) {
+					if (new URL(req.url).pathname === "/api/boom") {
+						throw new Error("boom handler");
+					}
+					return new Response("ok");
+				},
+			},
+		});
+		try {
+			const boom = await fetch(`${srv.origin}/api/boom`);
+			expect(boom.status).toBe(500);
+			const ok = await fetch(`${srv.origin}/api/ok`);
+			expect(ok.status).toBe(200);
+			await Bun.sleep(50);
+			expect(unhandled).toEqual([]);
+		} finally {
+			await srv.stop();
+			process.off("unhandledRejection", onUnhandled);
+		}
+	});
+
+	test("stop cancels a suspended embedded collector az subprocess and drains without hanging", async () => {
+		const dir = mkdtempSync(path.join(tmpdir(), "signoff-collector-stop-"));
+		const dbPath = path.join(dir, "app.sqlite");
+		let execStarted!: () => void;
+		const execStartedPromise = new Promise<void>((resolve) => {
+			execStarted = resolve;
+		});
+		let execAborted = false;
+
+		const srv = await startLocalServer({
+			mode: "prod",
+			port: 0,
+			dbPath,
+			allowFresh: true,
+			collector: true,
+			collectorExec: (_cmd, _args, execOpts) =>
+				new Promise((_resolve, reject) => {
+					execStarted();
+					const onAbort = () => {
+						execAborted = true;
+						const err = new Error("Command aborted");
+						err.name = "AbortError";
+						reject(err);
+					};
+					if (execOpts?.signal?.aborted) {
+						onAbort();
+						return;
+					}
+					execOpts?.signal?.addEventListener("abort", onAbort, { once: true });
+				}),
+		});
+
+		try {
+			const api = createCollectionClient({ apiBase: srv.origin });
+			const proj = await api.createProject({
+				provider: "ado",
+				name: "Drain",
+				organization: "org",
+				projectKey: "Drain",
+				repositories: ["api"],
+				description: "",
+				owner: "alice",
+				enabled: true,
+			});
+			await api.enqueue(proj);
+
+			await Promise.race([
+				execStartedPromise,
+				Bun.sleep(5000).then(() => {
+					throw new Error("Collector did not invoke az exec within 5s");
+				}),
+			]);
+
+			const t0 = performance.now();
+			await srv.stop();
+			expect(execAborted).toBe(true);
+			expect(performance.now() - t0).toBeLessThan(3000);
+		} finally {
+			await srv.stop();
+			rmSync(dir, { recursive: true, force: true });
+		}
 	});
 
 	test("loadLocalWorkerEnv reads .dev.vars key before process env", () => {

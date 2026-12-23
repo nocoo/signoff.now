@@ -1,6 +1,8 @@
 import { describe, expect, test } from "bun:test";
 import { Database } from "bun:sqlite";
 import {
+	chmodSync,
+	copyFileSync,
 	existsSync,
 	mkdirSync,
 	mkdtempSync,
@@ -41,25 +43,27 @@ function readTripletBytes(sqlitePath: string) {
 }
 
 describe("scripts/adopt-local-db", () => {
-	test("adopts uncheckpointed WAL row safely, verifies AI ciphertext offline, and leaves source triplet untouched", async () => {
+	test("adopts real uncheckpointed WAL frames, freezes competing SQLite writer, and leaves source triplet untouched", async () => {
 		const root = mkdtempSync(path.join(tmpdir(), "signoff-adopt-test-"));
+		const liveDir = path.join(root, "live");
 		const d1Dir = path.join(root, "d1");
 		const sourcePath = expectedMiniflareD1Path(d1Dir);
+		mkdirSync(liveDir, { recursive: true });
 		mkdirSync(path.dirname(sourcePath), { recursive: true });
 		const metadataPath = path.join(path.dirname(sourcePath), "metadata.sqlite");
 		const targetPath = path.join(root, "data/signoff.sqlite");
 		const devVarsPath = path.join(root, ".dev.vars");
 		const masterKey = btoa("k".repeat(32));
 
-		let pinnedReader: Database | undefined;
 		try {
 			// Metadata distraction must be ignored.
 			const metaDb = new Database(metadataPath);
 			metaDb.exec("CREATE TABLE _mf_meta (k TEXT PRIMARY KEY);");
 			metaDb.close();
 
-			// Create realistic WAL-mode DB with an active row + encrypted AI key.
-			const handle = openBunD1(sourcePath, { migrate: true });
+			// Stage a realistic WAL-mode DB and snapshot its triplet while WAL frames are uncheckpointed.
+			const livePath = path.join(liveDir, "live.sqlite");
+			const handle = openBunD1(livePath, { migrate: true });
 			const sealed = await sealKey("jev-secret-token", masterKey);
 			handle.raw
 				.query(
@@ -70,9 +74,9 @@ describe("scripts/adopt-local-db", () => {
 			handle.raw
 				.query("UPDATE ai_settings SET encrypted_key = ? WHERE id = 1")
 				.run(sealed);
+			handle.raw.exec("PRAGMA wal_checkpoint(TRUNCATE);");
 
-			// Pin WAL with a read transaction on a second connection so the committed WAL-only row stays uncheckpointed.
-			pinnedReader = new Database(sourcePath);
+			const pinnedReader = new Database(livePath);
 			pinnedReader.exec("BEGIN");
 			pinnedReader.query("SELECT COUNT(*) FROM projects").get();
 			handle.raw.exec("PRAGMA wal_autocheckpoint = 0;");
@@ -82,15 +86,18 @@ describe("scripts/adopt-local-db", () => {
 					 VALUES ('p2-wal-only', 'ado', 'WalOnly', 'org', 'WalOnly', 'bob', 'cli', 2, 2)`,
 				)
 				.run();
+
+			// Copy live triplet while WAL holds the committed 'p2-wal-only' row exclusively in -wal.
+			copyFileSync(livePath, sourcePath);
+			copyFileSync(`${livePath}-wal`, `${sourcePath}-wal`);
+			copyFileSync(`${livePath}-shm`, `${sourcePath}-shm`);
 			handle.close();
 			pinnedReader.exec("ROLLBACK");
-			// Keep WAL uncheckpointed on disk by closing without TRUNCATE checkpoint.
 			pinnedReader.close();
-			pinnedReader = undefined;
 
-			// Verify WAL file exists with committed bytes before adoption.
-			expect(existsSync(`${sourcePath}-wal`)).toBe(true);
+			// Confirm WAL file is genuinely non-empty and main file alone does not contain 'p2-wal-only'.
 			const tripletBefore = readTripletBytes(sourcePath);
+			expect((tripletBefore.wal?.length ?? 0) > 0).toBe(true);
 
 			writeFileSync(
 				devVarsPath,
@@ -98,14 +105,34 @@ describe("scripts/adopt-local-db", () => {
 				"utf8",
 			);
 
+			let competingWriterBlocked = false;
 			const report = await adoptLocalDb({
 				sourceDir: d1Dir,
 				targetPath,
 				devVarsPath,
 				processEnv: {},
 				skipProcessCheck: true,
+				onBeforeInstall: ({ sourcePath: src }) => {
+					// A real competing SQLite writer arriving right before publish must be blocked.
+					try {
+						const intruder = new Database(src);
+						try {
+							intruder
+								.query(
+									`INSERT INTO projects (id, provider, name, organization, project_key, owner, source, created_at, updated_at)
+									 VALUES ('p3-intruder', 'ado', 'Intruder', 'org', 'Intruder', 'eve', 'cli', 3, 3)`,
+								)
+								.run();
+						} finally {
+							intruder.close();
+						}
+					} catch {
+						competingWriterBlocked = true;
+					}
+				},
 			});
 
+			expect(competingWriterBlocked).toBe(true);
 			expect(report.sourcePath).toBe(sourcePath);
 			expect(report.targetPath).toBe(targetPath);
 			expect(report.rowCounts.projects).toBe(2);
@@ -116,18 +143,10 @@ describe("scripts/adopt-local-db", () => {
 			// Source triplet bytes (.sqlite, -wal, -shm) must remain byte-for-byte untouched.
 			const tripletAfter = readTripletBytes(sourcePath);
 			expect(tripletAfter.main.equals(tripletBefore.main)).toBe(true);
-			expect(
-				tripletBefore.wal === null
-					? tripletAfter.wal === null
-					: tripletAfter.wal?.equals(tripletBefore.wal),
-			).toBe(true);
-			expect(
-				tripletBefore.shm === null
-					? tripletAfter.shm === null
-					: tripletAfter.shm?.equals(tripletBefore.shm),
-			).toBe(true);
+			expect(tripletAfter.wal?.equals(tripletBefore.wal!)).toBe(true);
+			expect(tripletAfter.shm?.equals(tripletBefore.shm!)).toBe(true);
 
-			// Adopted DB contains the WAL-only row.
+			// Adopted DB contains both p1 and the WAL-only row p2-wal-only (and no intruder).
 			const adopted = new Database(targetPath, { readonly: true });
 			try {
 				const rows = adopted
@@ -148,12 +167,11 @@ describe("scripts/adopt-local-db", () => {
 				}),
 			).rejects.toThrow("already exists");
 		} finally {
-			pinnedReader?.close();
 			rmSync(root, { recursive: true, force: true });
 		}
 	});
 
-	test("enforces binding ID match, 0050 migration floor, cutover lock, atomic no-replace, and source freeze", async () => {
+	test("enforces binding ID, configured daily guards, 0050 floor, cutover lock, atomic no-replace, and source freeze", async () => {
 		const root = mkdtempSync(path.join(tmpdir(), "signoff-adopt-guards-"));
 		const d1Dir = path.join(root, "d1");
 		const objDir = path.join(d1Dir, "miniflare-D1DatabaseObject");
@@ -183,16 +201,25 @@ describe("scripts/adopt-local-db", () => {
 			applyMigrations(db50, floorOnlyDir);
 			db50.close();
 
-			// Pre-create guard refuses silent fresh DB creation while legacy source exists.
-			const guardedTarget = path.join(root, "data/guarded.sqlite");
+			// Pre-create guard protects configured SIGNOFF_LOCAL_DB_PATH without injecting legacySourceDir.
+			const customDaily = path.join(root, "data/custom-daily.sqlite");
 			expect(() =>
 				openLocalDbForWrite({
-					dbPath: guardedTarget,
 					mode: "prod",
-					legacySourceDir: d1Dir,
-					processEnv: {},
+					processEnv: { SIGNOFF_LOCAL_DB_PATH: customDaily },
+					hasLegacySource: () => true,
 				}),
 			).toThrow(/db:adopt-local/);
+			expect(existsSync(customDaily)).toBe(false);
+
+			// Test mode refuses explicit --db pointing at configured SIGNOFF_LOCAL_DB_PATH too.
+			expect(() =>
+				openLocalDbForWrite({
+					mode: "test",
+					dbPath: customDaily,
+					processEnv: { SIGNOFF_LOCAL_DB_PATH: customDaily },
+				}),
+			).toThrow(/daily local database/);
 
 			// Legitimate 0050 source passes adoption against full 0051 migrationsDir.
 			const okTarget = path.join(root, "data/ok50.sqlite");
@@ -224,7 +251,6 @@ describe("scripts/adopt-local-db", () => {
 					targetPath: raceTarget,
 					skipProcessCheck: true,
 					onBeforeInstall: () => {
-						// Local writer is blocked by shared cutover lock.
 						expect(() =>
 							openLocalDbForWrite({
 								dbPath: raceTarget,
@@ -232,14 +258,13 @@ describe("scripts/adopt-local-db", () => {
 								allowFresh: true,
 							}),
 						).toThrow(/cutover lock is already held/i);
-						// Even if an external process drops a file at targetPath, linkSync refuses overwrite.
 						writeFileSync(raceTarget, sentinel);
 					},
 				}),
 			).rejects.toThrow();
 			expect(readFileSync(raceTarget).equals(sentinel)).toBe(true);
 
-			// Mid-adoption source mutation aborts without publishing target.
+			// Even if permissions were externally overridden mid-adoption, SHA-256 verification catches mutation.
 			const mutatedTarget = path.join(root, "data/mutated.sqlite");
 			await expect(
 				adoptLocalDb({
@@ -247,7 +272,8 @@ describe("scripts/adopt-local-db", () => {
 					targetPath: mutatedTarget,
 					skipProcessCheck: true,
 					onBeforeInstall: ({ sourcePath: src }) => {
-						writeFileSync(`${src}-wal`, "late-commit-bytes");
+						chmodSync(path.dirname(src), 0o755);
+						writeFileSync(`${src}-wal`, "tampered-wal");
 					},
 				}),
 			).rejects.toThrow(/modified during adoption/);

@@ -1,7 +1,7 @@
 import { existsSync, readFileSync, statSync, watch } from "node:fs";
 import path from "node:path";
 import { createAdoClient } from "../apps/collect/src/ado/client.ts";
-import { defaultExec } from "../apps/collect/src/ado/exec.ts";
+import { defaultExec, type ExecFn } from "../apps/collect/src/ado/exec.ts";
 import { createRuntimeLogger } from "../apps/collect/src/runtime-log.ts";
 import { createCollectionClient } from "../apps/collect/src/workbench/client.ts";
 import { measuredAdoFetch } from "../apps/collect/src/workbench/network.ts";
@@ -459,6 +459,8 @@ export type LocalServerOptions = {
 	migrate?: boolean;
 	allowFresh?: boolean;
 	legacySourceDir?: string;
+	processEnv?: NodeJS.ProcessEnv;
+	collectorExec?: ExecFn;
 	app?: {
 		fetch: (req: Request, env: Bindings) => Response | Promise<Response>;
 	};
@@ -487,12 +489,14 @@ export async function startLocalServer(
 		migrate: opts.migrate ?? true,
 		allowFresh: opts.allowFresh,
 		legacySourceDir: opts.legacySourceDir,
+		processEnv: opts.processEnv,
 	});
 
 	const env = loadLocalWorkerEnv({
 		db: d1.db,
 		mode: opts.mode,
 		devVarsPath: opts.devVarsPath,
+		processEnv: opts.processEnv,
 	});
 	const app = opts.app ?? workerApp;
 
@@ -515,19 +519,26 @@ export async function startLocalServer(
 				if (sse && url.pathname === "/__dev/reload") {
 					return sse.response();
 				}
-				const work = (async () => {
-					if (url.pathname === "/api" || url.pathname.startsWith("/api/")) {
+				const work = (async (): Promise<Response> => {
+					try {
+						if (url.pathname === "/api" || url.pathname.startsWith("/api/")) {
+							return await app.fetch(req, env);
+						}
+						const asset = serveStaticAsset(req, assetsDir);
+						if (asset) return asset;
 						return await app.fetch(req, env);
+					} catch {
+						return new Response("Internal Server Error", {
+							status: 500,
+							headers: { "Content-Type": "text/plain; charset=utf-8" },
+						});
 					}
-					const asset = serveStaticAsset(req, assetsDir);
-					if (asset) return asset;
-					return await app.fetch(req, env);
 				})();
-				inFlight.add(work);
-				void work.finally(() => {
-					inFlight.delete(work);
+				const tracked = work.finally(() => {
+					inFlight.delete(tracked);
 				});
-				return work;
+				inFlight.add(tracked);
+				return tracked;
 			},
 		});
 	} catch (err) {
@@ -566,12 +577,13 @@ export async function startLocalServer(
 			api,
 			makeAdo: () =>
 				(ado ??= createAdoClient({
-					exec: defaultExec,
+					exec: opts.collectorExec ?? defaultExec,
 					fetchFn: measuredAdoFetch(
 						abortableFetch,
 						api.recordNetwork,
 						log.warn,
 					),
+					signal: shutdown.signal,
 				})),
 			log,
 			signal: shutdown.signal,

@@ -148,33 +148,65 @@ export type AdoClientOptions = {
 	 * collect forever — no error, no progress, nothing to act on.
 	 */
 	timeoutMs?: number;
+	/** Optional cancellation signal propagated to az subprocesses, fetches, and retry sleeps. */
+	signal?: AbortSignal;
 };
 
 type TokenState = { token: string; expiresAtMs: number } | null;
 
 export const ADO_LOGIN_HINT = `Azure login expired or unavailable. Run az login --scope ${ADO_RESOURCE}/.default, then retry. Existing PR data is preserved.`;
 
+function createAdoAbortError(): Error {
+	const err = new Error("ADO request aborted");
+	err.name = "AbortError";
+	return err;
+}
+
+function abortableSleep(ms: number, signal?: AbortSignal): Promise<void> {
+	if (!signal) return new Promise((resolve) => setTimeout(resolve, ms));
+	if (signal.aborted) return Promise.reject(createAdoAbortError());
+	return new Promise((resolve, reject) => {
+		const onAbort = () => {
+			clearTimeout(timer);
+			reject(createAdoAbortError());
+		};
+		const timer = setTimeout(() => {
+			signal.removeEventListener("abort", onAbort);
+			resolve();
+		}, ms);
+		signal.addEventListener("abort", onAbort, { once: true });
+	});
+}
+
 /** Ask Azure CLI to renew its cached session. Never return diagnostics containing credentials. */
 export async function readAzToken(
 	exec: ExecFn,
 	nowMs = Date.now(),
 	tenantId?: string,
+	signal?: AbortSignal,
 ): Promise<NonNullable<TokenState>> {
+	if (signal?.aborted) throw createAdoAbortError();
 	const loginHint = tenantId
 		? `Azure login expired or unavailable. Run az login --tenant ${tenantId} --scope ${ADO_RESOURCE}/.default, then retry. Existing PR data is preserved.`
 		: ADO_LOGIN_HINT;
 	let result: Awaited<ReturnType<ExecFn>>;
 	try {
-		result = await exec("az", [
-			"account",
-			"get-access-token",
-			"--resource",
-			ADO_RESOURCE,
-			...(tenantId ? ["--tenant", tenantId] : []),
-			"-o",
-			"json",
-		]);
-	} catch {
+		result = await exec(
+			"az",
+			[
+				"account",
+				"get-access-token",
+				"--resource",
+				ADO_RESOURCE,
+				...(tenantId ? ["--tenant", tenantId] : []),
+				"-o",
+				"json",
+			],
+			signal ? { signal } : undefined,
+		);
+	} catch (err) {
+		if (signal?.aborted || (err instanceof Error && err.name === "AbortError"))
+			throw createAdoAbortError();
 		throw new AdoError(
 			"unauthenticated",
 			"Azure CLI is unavailable. Check its installation and run az login.",
@@ -233,7 +265,7 @@ export type AdoAvatarClient = AdoPagedClient & {
 };
 
 export function createAdoClient(opts: AdoClientOptions): AdoAvatarClient {
-	const sleep = opts.sleep ?? ((ms) => new Promise((r) => setTimeout(r, ms)));
+	const sleep = opts.sleep ?? ((ms) => abortableSleep(ms, opts.signal));
 	const maxRetries = opts.maxRetries ?? 3;
 	const jitter = opts.jitterMs ?? (() => Math.floor(Math.random() * 250));
 	const timeoutMs = opts.timeoutMs ?? DEFAULT_TIMEOUT_MS;
@@ -242,13 +274,19 @@ export function createAdoClient(opts: AdoClientOptions): AdoAvatarClient {
 	const organizationTenants = new Map<string, string>();
 
 	async function acquireToken(nowMs: number, tenantId = ""): Promise<string> {
+		if (opts.signal?.aborted) throw createAdoAbortError();
 		const token = tokens.get(tenantId);
 		if (token && token.expiresAtMs - REFRESH_MARGIN_MS > nowMs) {
 			return token.token;
 		}
 		let pending = acquiring.get(tenantId);
 		if (!pending) {
-			pending = readAzToken(opts.exec, nowMs, tenantId || undefined)
+			pending = readAzToken(
+				opts.exec,
+				nowMs,
+				tenantId || undefined,
+				opts.signal,
+			)
 				.then((next) => {
 					tokens.set(tenantId, next);
 					return next.token;
@@ -294,7 +332,10 @@ export function createAdoClient(opts: AdoClientOptions): AdoAvatarClient {
 		body?: unknown,
 		image = false,
 	): Promise<{ res: AdoResponse } | { failure: string }> {
+		if (opts.signal?.aborted) throw createAdoAbortError();
 		const controller = new AbortController();
+		const onExternalAbort = () => controller.abort();
+		opts.signal?.addEventListener("abort", onExternalAbort, { once: true });
 		const timer = setTimeout(() => controller.abort(), timeoutMs);
 		try {
 			const response = await opts.fetchFn(url, {
@@ -331,6 +372,7 @@ export function createAdoClient(opts: AdoClientOptions): AdoAvatarClient {
 			};
 		} catch (e) {
 			if (e instanceof AdoError) throw e;
+			if (opts.signal?.aborted) throw createAdoAbortError();
 			// Name the timeout: "aborted" alone reads like someone hit Ctrl-C.
 			if (controller.signal.aborted) {
 				return { failure: `timed out after ${timeoutMs}ms` };
@@ -338,6 +380,7 @@ export function createAdoClient(opts: AdoClientOptions): AdoAvatarClient {
 			return { failure: e instanceof Error ? e.message : "unknown" };
 		} finally {
 			clearTimeout(timer);
+			opts.signal?.removeEventListener("abort", onExternalAbort);
 		}
 	}
 
