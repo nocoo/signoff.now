@@ -170,7 +170,7 @@ describe("followed PR contributors and memberships", () => {
 		}
 	});
 
-	test("inverse membership and legacy edits invalidate stale forms and roll back the whole losing batch", async () => {
+	test("inverse membership and concurrent directory edits invalidate stale forms and roll back the whole losing batch", async () => {
 		const team = await create("teams", { name: "Platform" });
 		const member = await create("members", { name: "Alice" });
 		const loaded = await directory();
@@ -178,9 +178,6 @@ describe("followed PR contributors and memberships", () => {
 			name: "Platform",
 			memberIds: [member.id],
 		});
-		const version = sqlite.raw
-			.query("SELECT value FROM settings WHERE key = 'pipeline_config_version'")
-			.get();
 		const conflict = await request(
 			`/members/${member.id}`,
 			"PUT",
@@ -193,25 +190,16 @@ describe("followed PR contributors and memberships", () => {
 			name: "Alice",
 			teamIds: [team.id],
 		});
-		expect(
-			sqlite.raw
-				.query(
-					"SELECT value FROM settings WHERE key = 'pipeline_config_version'",
-				)
-				.get(),
-		).toEqual(version);
 
 		const fresh = await directory();
-		const legacy = await app.request(
-			`http://localhost/api/developers/${member.id}`,
-			{
-				method: "PATCH",
-				headers: { host: "localhost", "content-type": "application/json" },
-				body: JSON.stringify({ name: "Legacy rename" }),
-			},
-			{ DB: sqlite.db, SIGNOFF_LOCAL_TRUST: "1" },
+		const concurrentEdit = await request(
+			`/members/${member.id}`,
+			"PUT",
+			{ name: "Concurrent rename", teamIds: [team.id] },
+			true,
+			fresh.revision,
 		);
-		expect(legacy.status).toBe(200);
+		expect(concurrentEdit.status).toBe(200);
 		expect(
 			(
 				await request(
@@ -235,7 +223,7 @@ describe("followed PR contributors and memberships", () => {
 			).status,
 		).toBe(409);
 		expect((await directory()).members[0]).toMatchObject({
-			name: "Legacy rename",
+			name: "Concurrent rename",
 			archivedAt: null,
 			teamIds: [team.id],
 		});
@@ -309,7 +297,7 @@ describe("followed PR contributors and memberships", () => {
 		expect(data.identities[0]?.memberId).toBe("winner");
 	});
 
-	test("archiving the owner before save cannot clear affiliations or bump pipeline settings", async () => {
+	test("archiving the owner before save cannot clear affiliations", async () => {
 		seedProject(sqlite);
 		seedPull(sqlite);
 		const team = await create("teams", { name: "Platform" });
@@ -319,9 +307,6 @@ describe("followed PR contributors and memberships", () => {
 			identityKeys: [key],
 			teamIds: [team.id],
 		});
-		const before = sqlite.raw
-			.query("SELECT value FROM settings WHERE key = 'pipeline_config_version'")
-			.get();
 		sqlite.beforeBatch("UPDATE developers SET name", () => {
 			sqlite.raw
 				.query("UPDATE developers SET archived_at = unixepoch() WHERE id = ?")
@@ -341,13 +326,6 @@ describe("followed PR contributors and memberships", () => {
 			teamIds: [team.id],
 			identityKeys: [key],
 		});
-		expect(
-			sqlite.raw
-				.query(
-					"SELECT value FROM settings WHERE key = 'pipeline_config_version'",
-				)
-				.get(),
-		).toEqual(before);
 	});
 
 	test("edits tag colors, rejects restore conflicts, and restricts Sample archiving to local demo mode", async () => {

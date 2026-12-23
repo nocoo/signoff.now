@@ -19,7 +19,6 @@ import {
 	type DeveloperRow,
 	newId,
 	normalizeAvatarUrl,
-	staleBumpStatements,
 	type TagRow,
 	type TeamRow,
 } from "../lib/entities";
@@ -483,13 +482,6 @@ export async function directorySaveRoute(c: Context<AppEnv>) {
 			...replaceLinks(db, source.data, id, draft.tagIds, teamTags),
 		);
 	}
-	if (source.data === "cli" && table !== "tags") {
-		statements.push(
-			...staleBumpStatements(db, "directory updated", {
-				onlyIfLive: { table, id },
-			}),
-		);
-	}
 	try {
 		const result = await db.batch(statements);
 		if (!batchChanges(result[1]))
@@ -534,12 +526,6 @@ export async function directoryArchiveRoute(c: Context<AppEnv>) {
 			WHERE id = ? AND source = ? AND archived_at IS ${archived ? "NULL" : "NOT NULL"}`,
 			).bind(c.req.param("id") ?? "", source.data),
 		];
-		if (source.data === "cli" && table !== "tags")
-			statements.push(
-				...staleBumpStatements(c.env.DB, `directory ${action}`, {
-					onlyIfPreviousChanges: true,
-				}),
-			);
 		const result = await c.env.DB.batch(statements);
 		if (!batchChanges(result[1]))
 			return c.json({ error: "Directory entry not found" }, 404);

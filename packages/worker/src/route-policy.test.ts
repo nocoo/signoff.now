@@ -101,7 +101,6 @@ describe("decision matrix", () => {
 		Object.fromEntries(Object.keys(callers).map((name) => [name, outcome]));
 	const expected: Record<RoutePolicy, Record<string, number | "allow">> = {
 		public: all("allow"),
-		pipeline: all("allow"),
 		member: {
 			local: "allow",
 			admin: "allow",
@@ -197,7 +196,7 @@ describe("remote requests", () => {
 		});
 	});
 
-	test("members read tenant data but not admin, collector or Activity routes", async () => {
+	test("members read tenant data but not admin or collector routes; retired legacy routes are 404", async () => {
 		member("email:maya@x.io");
 		expect((await send("/api/workbench", { jwt: "maya@x.io" })).status).toBe(
 			200,
@@ -205,11 +204,13 @@ describe("remote requests", () => {
 		for (const [method, path] of [
 			["POST", "/api/projects"],
 			["GET", "/api/ai/settings"],
-			["GET", "/api/developers"],
 			["POST", "/api/commands/v1/discover"],
 			["PATCH", "/api/collection/settings"],
 		] as const)
 			expect((await send(path, { method, jwt: "maya@x.io" })).status).toBe(403);
+		expect((await send("/api/developers", { jwt: "maya@x.io" })).status).toBe(
+			404,
+		);
 		expect(
 			(await send("/api/collector/claim", { method: "POST", jwt: "maya@x.io" }))
 				.status,
@@ -277,12 +278,13 @@ describe("remote requests", () => {
 		expect((await write("https://signoff.hexly.ai")).status).toBe(400);
 	});
 
-	test("the machine host keeps only pipeline and public routes", async () => {
+	test("the machine host keeps only connector and public routes", async () => {
 		const machine = (path: string, method = "GET") =>
 			send(path, { method }, "signoff-ingest.hexly.ai");
 		expect((await machine("/api/live")).status).toBe(200);
 		expect((await machine("/api/me")).status).toBe(200);
-		expect((await machine("/api/pipeline/bootstrap")).status).toBe(401);
+		expect((await machine("/api/connector/v1/me")).status).toBe(401);
+		expect((await machine("/api/pipeline/bootstrap")).status).toBe(403);
 	});
 
 	test("a JWT without identity is anonymous", async () => {

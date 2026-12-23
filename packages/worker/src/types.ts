@@ -9,10 +9,6 @@ export type Bindings = {
 	SIGNOFF_LOCAL_TRUST?: string;
 	/** Static assets (SPA / placeholder). */
 	ASSETS?: Fetcher;
-	/** Pipeline write token (ingest / recompute). */
-	SIGNOFF_PIPELINE_WRITE_TOKEN?: string;
-	/** Optional read token; falls back to write token when unset. */
-	SIGNOFF_PIPELINE_READ_TOKEN?: string;
 	CF_ACCESS_TEAM_DOMAIN?: string;
 	CF_ACCESS_AUD?: string;
 	/** Comma-separated permanent admins (Worker secret; the repo is public). */

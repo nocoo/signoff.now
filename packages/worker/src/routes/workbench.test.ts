@@ -709,7 +709,7 @@ describe("explicit discovery compatibility route", () => {
 		).toBe(409);
 		expect((await snapshot()).collectionJobs).toEqual([]);
 	});
-	test("rejects all workbench routes on the pipeline-token host", async () => {
+	test("rejects all workbench routes on the machine host", async () => {
 		for (const [method, path] of [
 			["GET", "/api/workbench"],
 			["POST", "/api/projects"],
@@ -724,10 +724,10 @@ describe("explicit discovery compatibility route", () => {
 					method,
 					headers: {
 						host: "signoff-ingest.hexly.ai",
-						authorization: "Bearer test-pipeline-token",
+						authorization: "Bearer test-token",
 					},
 				},
-				{ ...env, SIGNOFF_PIPELINE_WRITE_TOKEN: "test-pipeline-token" },
+				env,
 			);
 			expect(response.status).toBe(403);
 		}

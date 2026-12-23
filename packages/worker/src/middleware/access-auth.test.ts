@@ -37,7 +37,7 @@ describe("accessAuth middleware", () => {
 	};
 
 	test("skips on localhost", async () => {
-		const res = await app().request("http://localhost/api/settings", {
+		const res = await app().request("http://localhost/api/workbench", {
 			headers: { host: "127.0.0.1:37042" },
 		});
 		expect(res.status).toBe(200);
@@ -54,7 +54,7 @@ describe("accessAuth middleware", () => {
 		const res = await app({
 			...accessEnv,
 			SIGNOFF_LOCAL_TRUST: undefined,
-		}).request("http://localhost/api/settings", {
+		}).request("http://localhost/api/workbench", {
 			headers: { host: "127.0.0.1:37042" },
 		});
 		expect(res.status).toBe(401);
@@ -62,7 +62,7 @@ describe("accessAuth middleware", () => {
 
 	test("skips on *.dev.hexly.ai", async () => {
 		const res = await app().request(
-			"http://signoff.dev.hexly.ai/api/settings",
+			"http://signoff.dev.hexly.ai/api/workbench",
 			{ headers: { host: "signoff.dev.hexly.ai" } },
 		);
 		expect(res.status).toBe(200);
@@ -70,7 +70,7 @@ describe("accessAuth middleware", () => {
 
 	test("skips on machine host", async () => {
 		const res = await app().request(
-			"http://signoff-ingest.example.com/api/pipeline/bootstrap",
+			"http://signoff-ingest.example.com/api/collector/claim",
 			{ headers: { host: "signoff-ingest.example.com" } },
 		);
 		expect(res.status).toBe(200);
@@ -85,7 +85,7 @@ describe("accessAuth middleware", () => {
 
 	test("fail-closed when Access env missing on browser", async () => {
 		const res = await app({}).request(
-			"http://signoff.example.com/api/settings",
+			"http://signoff.example.com/api/workbench",
 			{ headers: { host: "signoff.example.com" } },
 		);
 		expect(res.status).toBe(500);
@@ -95,7 +95,7 @@ describe("accessAuth middleware", () => {
 
 	test("missing JWT → 401 when Access configured", async () => {
 		const res = await app(accessEnv).request(
-			"http://signoff.example.com/api/settings",
+			"http://signoff.example.com/api/workbench",
 			{ headers: { host: "signoff.example.com" } },
 		);
 		expect(res.status).toBe(401);
@@ -108,7 +108,7 @@ describe("accessAuth middleware", () => {
 			service: false,
 		}));
 		const res = await app(accessEnv).request(
-			"http://signoff.example.com/api/settings",
+			"http://signoff.example.com/api/workbench",
 			{
 				headers: {
 					host: "signoff.example.com",
@@ -131,7 +131,7 @@ describe("accessAuth middleware", () => {
 			throw new Error("bad");
 		});
 		const res = await app(accessEnv).request(
-			"http://signoff.example.com/api/settings",
+			"http://signoff.example.com/api/workbench",
 			{
 				headers: {
 					host: "signoff.example.com",
@@ -152,7 +152,7 @@ describe("accessAuth middleware", () => {
 		}));
 
 		const res = await app(accessEnv).request(
-			"http://signoff.example.com/api/settings",
+			"http://signoff.example.com/api/workbench",
 			{
 				headers: {
 					host: "signoff.example.com",

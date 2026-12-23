@@ -13,16 +13,9 @@ import type { AppEnv } from "./types.js";
  * - collector: trusted local, or a registered connector (routed to its owner)
  * - connector: a registered connector only (its own identity and heartbeat)
  * - login: an Access person issuing a connector token in the browser
- * - pipeline: machine host; pipelineAuth checks the token
  */
 export type RoutePolicy =
-	| "public"
-	| "member"
-	| "admin"
-	| "collector"
-	| "connector"
-	| "login"
-	| "pipeline";
+	"public" | "member" | "admin" | "collector" | "connector" | "login";
 
 const POLICIES: Record<string, RoutePolicy> = {
 	"GET /api/live": "public",
@@ -39,10 +32,6 @@ const POLICIES: Record<string, RoutePolicy> = {
 	"GET /api/connectors": "member",
 	"DELETE /api/connectors/:id": "member",
 	"PUT /api/projects/:id/data-owner": "admin",
-
-	"GET /api/pipeline/bootstrap": "pipeline",
-	"POST /api/pipeline/ingest": "pipeline",
-	"POST /api/pipeline/recompute/complete": "pipeline",
 
 	"GET /api/query/v1/collector": "member",
 	"GET /api/query/v1/collector/groups": "member",
@@ -121,32 +110,6 @@ const POLICIES: Record<string, RoutePolicy> = {
 	"POST /api/collector/avatars/claim": "collector",
 	"POST /api/collector/avatars/publish": "collector",
 	"POST /api/collector/avatars/fail": "collector",
-
-	"GET /api/settings": "admin",
-	"PUT /api/settings": "admin",
-	"GET /api/stats/summary": "admin",
-	"GET /api/activity/heatmap": "admin",
-	"GET /api/activity/timeline": "admin",
-	"GET /api/developers": "admin",
-	"POST /api/developers": "admin",
-	"PATCH /api/developers/:id": "admin",
-	"POST /api/developers/:id/archive": "admin",
-	"POST /api/developers/:id/restore": "admin",
-	"GET /api/teams": "admin",
-	"POST /api/teams": "admin",
-	"PATCH /api/teams/:id": "admin",
-	"POST /api/teams/:id/archive": "admin",
-	"POST /api/teams/:id/restore": "admin",
-	"GET /api/tags": "admin",
-	"POST /api/tags": "admin",
-	"PATCH /api/tags/:id": "admin",
-	"POST /api/tags/:id/archive": "admin",
-	"POST /api/tags/:id/restore": "admin",
-	"GET /api/repos": "admin",
-	"POST /api/repos": "admin",
-	"PATCH /api/repos/:id": "admin",
-	"POST /api/repos/:id/archive": "admin",
-	"POST /api/repos/:id/restore": "admin",
 };
 
 export const routePolicies: Readonly<Record<string, RoutePolicy>> = POLICIES;
@@ -169,7 +132,7 @@ type Decision = "allow" | { status: 401 | 403 | 404; error: string };
 
 export function decide(policy: RoutePolicy | null, caller: Caller): Decision {
 	if (policy === null) return { status: 404, error: "Not found" };
-	if (policy === "public" || policy === "pipeline") return "allow";
+	if (policy === "public") return "allow";
 	if (caller.kind === "local")
 		return policy === "connector" || policy === "login"
 			? { status: 403, error: "Connector sign-in needs the deployed site" }

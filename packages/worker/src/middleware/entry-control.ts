@@ -10,9 +10,6 @@ const MACHINE_ROUTES: {
 	path: string;
 	prefix?: boolean;
 }[] = [
-	{ method: "GET", path: "/api/pipeline/bootstrap" },
-	{ method: "POST", path: "/api/pipeline/ingest" },
-	{ method: "POST", path: "/api/pipeline/recompute/complete" },
 	{ method: "GET", path: "/api/live" },
 	{ method: "GET", path: "/api/me" },
 	// Connectors authenticate with their own token; route policy checks it.

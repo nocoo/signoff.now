@@ -71,7 +71,7 @@ function machine(path: string, token?: string, body?: unknown) {
 			},
 			...(body === undefined ? {} : { body: JSON.stringify(body) }),
 		},
-		{ DB: sqlite.db, ...ENV, SIGNOFF_PIPELINE_WRITE_TOKEN: "pipeline-secret" },
+		{ DB: sqlite.db, ...ENV },
 	);
 }
 async function login(jwt: string, name = "Laptop") {
@@ -156,17 +156,18 @@ describe("connector identity", () => {
 		});
 	});
 
-	test("connector tokens reach only collector routes; pipeline tokens never do", async () => {
+	test("connector tokens reach only collector routes; non-connector tokens never do", async () => {
 		const { token } = await login("maya@x.io");
 		expect((await machine("/api/connector/v1/me")).status).toBe(401);
 		expect(
 			(await machine("/api/connector/v1/me", `sfc_${"x".repeat(43)}`)).status,
 		).toBe(401);
 		expect(
-			(await machine("/api/connector/v1/me", "pipeline-secret")).status,
+			(await machine("/api/connector/v1/me", "non-connector-secret")).status,
 		).toBe(401);
 		expect(
-			(await machine("/api/collector/claim", "pipeline-secret", {})).status,
+			(await machine("/api/collector/claim", "non-connector-secret", {}))
+				.status,
 		).toBe(403);
 		expect((await machine("/api/workbench", token)).status).toBe(403);
 		expect((await machine("/api/pipeline/bootstrap", token)).status).toBe(403);

@@ -70,23 +70,28 @@ describe("entryControl middleware", () => {
 	}
 
 	test("allows all on localhost", async () => {
-		const res = await app().request("http://localhost/api/settings", {
-			headers: { host: "localhost:37042" },
+		const res = await app().request("http://localhost/api/workbench", {
+			headers: { host: "localhost:7042" },
 		});
 		expect(res.status).toBe(200);
 	});
 
-	test("machine whitelist allows bootstrap", async () => {
-		const res = await app().request(
+	test("machine whitelist allows connector routes and rejects retired pipeline routes", async () => {
+		const allowed = await app().request(
+			"http://signoff-ingest.example.com/api/collector/claim",
+			{ method: "POST", headers: { host: "signoff-ingest.example.com" } },
+		);
+		expect(allowed.status).toBe(200);
+		const retired = await app().request(
 			"http://signoff-ingest.example.com/api/pipeline/bootstrap",
 			{ headers: { host: "signoff-ingest.example.com" } },
 		);
-		expect(res.status).toBe(200);
+		expect(retired.status).toBe(403);
 	});
 
 	test("machine rejects management path", async () => {
 		const res = await app().request(
-			"http://signoff-ingest.example.com/api/settings",
+			"http://signoff-ingest.example.com/api/ai/settings",
 			{
 				method: "PUT",
 				headers: { host: "signoff-ingest.example.com" },
