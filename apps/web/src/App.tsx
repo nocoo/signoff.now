@@ -21,7 +21,6 @@ import {
 import { InsightsPage } from "@/views/insights/InsightsPage";
 import { SessionGate } from "@/views/session/SessionGate";
 import { AiSettingsPage } from "@/views/settings/AiSettingsPage";
-import { SettingsPage } from "@/views/settings/SettingsPage";
 import { ProjectsPage } from "@/views/workbench/ProjectsPage";
 import { PullsPage } from "@/views/workbench/PullsPage";
 import { RepositoriesPage } from "@/views/workbench/RepositoriesPage";
@@ -91,7 +90,6 @@ export default function App() {
 										element={<CollectionsPage />}
 									/>
 									<Route path="/insights" element={<InsightsPage />} />
-									<Route path="/settings" element={<SettingsPage />} />
 									<Route path="/admin" element={<AdminPage />} />
 									<Route path="/connectors" element={<ConnectorsPage />} />
 									<Route path="/ai-settings" element={<AiSettingsPage />} />

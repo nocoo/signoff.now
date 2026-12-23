@@ -33,9 +33,9 @@ describe("apiFetch", () => {
 					}),
 			),
 		);
-		await expect(apiFetch("/api/settings")).rejects.toBeInstanceOf(ApiError);
+		await expect(apiFetch("/api/workbench")).rejects.toBeInstanceOf(ApiError);
 		try {
-			await apiFetch("/api/settings");
+			await apiFetch("/api/workbench");
 		} catch (e) {
 			expect(e).toBeInstanceOf(ApiError);
 			expect((e as ApiError).status).toBe(409);

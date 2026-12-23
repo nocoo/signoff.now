@@ -1,9 +1,13 @@
 import { Badge } from "@nocoo/basalt";
+import type { DirectoryTag } from "@signoff/domain/insights";
 import { contrastTextColor } from "@/lib/avatar";
-import type { Tag } from "@/models/entities";
 
 /** Keeps stored tag colors, including colors outside Basalt's named palette. */
-export function EntityTag({ tag }: { tag: Pick<Tag, "name" | "color"> }) {
+export function EntityTag({
+	tag,
+}: {
+	tag: Pick<DirectoryTag, "name" | "color">;
+}) {
 	return (
 		<Badge
 			className="max-w-full whitespace-normal break-all"

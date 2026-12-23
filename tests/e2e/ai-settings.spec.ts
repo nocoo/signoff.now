@@ -7,10 +7,10 @@ test("AI Settings persist masked credentials, replace and clear without classify
 	const key = page.getByLabel("API key", { exact: true });
 	await expect(key).toBeVisible();
 	const ai = page.getByRole("button", { name: "AI Settings", exact: true }),
-		settings = page.getByRole("button", { name: "Settings", exact: true });
+		admin = page.getByRole("button", { name: "Administration", exact: true });
 	await expect(ai).toBeVisible();
 	expect((await ai.boundingBox())!.y).toBeLessThan(
-		(await settings.boundingBox())!.y,
+		(await admin.boundingBox())!.y,
 	);
 	await key.fill("synthetic-e2e-key");
 	await page.getByRole("button", { name: "Save key", exact: true }).click();

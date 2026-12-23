@@ -58,7 +58,6 @@ export const NAV_GROUPS: NavGroupDef[] = [
 				icon: "Sparkles",
 				admin: true,
 			},
-			{ href: "/settings", label: "Settings", icon: "Settings", admin: true },
 			{
 				href: "/admin",
 				label: "Administration",

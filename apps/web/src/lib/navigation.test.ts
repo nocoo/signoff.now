@@ -8,7 +8,7 @@ describe("navigation", () => {
 		expect(hrefs).toContain("/projects");
 		expect(hrefs).toContain("/insights");
 		expect(hrefs).toContain("/developers");
-		expect(hrefs).toContain("/settings");
+		expect(hrefs).not.toContain("/settings");
 		expect(breadcrumbsFromPathname("/policy-instructions")).toEqual([
 			{ label: "System" },
 			{ label: "Policy instructions" },
@@ -44,9 +44,9 @@ describe("navigation", () => {
 	});
 
 	test("breadcrumbs nested", () => {
-		const items = breadcrumbsFromPathname("/settings");
+		const items = breadcrumbsFromPathname("/ai-settings");
 		expect(items[0]).toEqual({ label: "System" });
-		expect(items[1]).toEqual({ label: "Settings" });
+		expect(items[1]).toEqual({ label: "AI Settings" });
 		expect(breadcrumbsFromPathname("/sm/ado/org/project/repository")).toEqual([
 			{ label: "Workspace" },
 			{ label: "State machines" },
