@@ -30,7 +30,7 @@ Docs: [README](README.md) · [Index](docs/README.md) · [Collector](docs/14-coll
 
 ## Quality Exceptions
 
-Follows `system1-quality` ([quality-slots.yml](.github/workflows/quality-slots.yml)) with `nocoo/base-ci` `v2026.28` (`bun-check`, `bun-lint-fmt`, `bun-test`).
+Follows `system1-quality` ([quality-slots.yml](.github/workflows/quality-slots.yml)) with `nocoo/base-ci` `v2026.29` (`bun-check`, `bun-lint-fmt`, `bun-test`).
 
 - `L2`, `L3`: `N/A` (`L1`/`L4` cover Worker); `P1`: `cf deploy --prebuilt --dry-run` reusing `B1` (`packages/worker/.cloudflare/output`).
 - `bun lint` / `bun fmt` gaps vs former Biome config (S2 runs with `install-deps: "false"`, no `--type-aware`): no `css/*` or `html/*` rules, no `noSecrets` (covered by G1 `gitleaks` + pre-commit), no `performance/noDelete`, no cognitive-complexity equivalent (`eslint/complexity` counts cyclomatic), no type-aware lint rules (`no-floating-promises`, `await-thenable`, `require-array-sort-compare`, `prefer-regexp-exec`), and `sortImports` is off in `[fmt]` to match existing import grouping.
