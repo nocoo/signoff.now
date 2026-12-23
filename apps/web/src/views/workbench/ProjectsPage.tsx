@@ -277,12 +277,13 @@ export function ProjectsPage() {
 										))}
 									</div>
 									<SlotBarChart
-										items={states.flatMap((state) =>
-											Array.from({ length: state.count }, () => ({
+										items={states
+											.filter((state) => state.count > 0)
+											.map((state) => ({
 												color: state.color,
-												label: state.label,
-											})),
-										)}
+												label: `${state.count.toLocaleString()} ${state.label}`,
+												weight: state.count,
+											}))}
 										ariaLabel={states
 											.map((state) => `${state.count} ${state.label}`)
 											.join(", ")}

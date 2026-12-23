@@ -36,9 +36,9 @@ test("sidebar shows persisted network attempts and a compact stacked series", as
 		name: "Provider network requests in the last hour",
 	});
 	await expect(chart).toContainText("11 requests");
-	await expect(chart.locator(".recharts-bar")).toHaveCount(4);
+	await expect(chart.locator("[data-network-series]")).toHaveCount(4);
 	const fills = await chart
-		.locator(".recharts-bar-rectangle path")
+		.locator("[data-network-bar]")
 		.evaluateAll((elements) => [
 			...new Set(elements.map((e) => getComputedStyle(e).fill)),
 		]);
@@ -46,11 +46,10 @@ test("sidebar shows persisted network attempts and a compact stacked series", as
 	const box = (await chart.boundingBox())!;
 	expect(box.height).toBeLessThan(135);
 	await chart
-		.locator(".recharts-surface")
-		.hover({ position: { x: box.width / 2, y: 30 } });
-	const tooltip = page.locator("body > .recharts-tooltip-wrapper");
-	await expect(tooltip).toContainText("Jev");
-	const panel = tooltip.locator(".recharts-default-tooltip");
+		.locator("[data-network-surface]")
+		.hover({ position: { x: box.width / 2, y: 20 } });
+	const panel = page.locator("body > [data-network-tooltip]");
+	await expect(panel).toContainText("Jev");
 	await expect(panel).toBeVisible();
 	const tooltipBox = (await panel.boundingBox())!;
 	expect(tooltipBox.x + tooltipBox.width).toBeGreaterThan(box.x + box.width);

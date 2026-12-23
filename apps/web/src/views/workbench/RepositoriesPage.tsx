@@ -1,10 +1,5 @@
 import { Badge, Button, LayerCard } from "@nocoo/basalt";
-import {
-	ChartFrame,
-	ChartLegend,
-	ChartTooltipContent,
-	chart,
-} from "@nocoo/basalt/components/chart";
+import { ChartLegend, chart } from "@nocoo/basalt/components/chart";
 import { PageHeader } from "@nocoo/basalt/components/page-header";
 import { StatCard, StatGrid } from "@nocoo/basalt/components/stat-card";
 import {
@@ -35,7 +30,6 @@ import {
 } from "@signoff/domain/workbench";
 import { useState } from "react";
 import { Link } from "react-router";
-import { Bar, BarChart, CartesianGrid, Tooltip, XAxis, YAxis } from "recharts";
 import { ContributionFilterBar } from "@/components/ContributionFilterBar";
 import { EmptyState } from "@/components/EmptyState";
 import { StatisticsModule } from "@/components/StatisticsModule";
@@ -51,7 +45,7 @@ const SERIES = [
 	{ key: "merged", label: "Merged", color: chart.green },
 	{ key: "closed", label: "Closed", color: chart.red },
 	{ key: "draft", label: "Draft", color: chart.gray },
-];
+] as const;
 const SOURCE_LINK = {
 	target: "_blank",
 	rel: "noopener noreferrer",
@@ -147,63 +141,66 @@ function RepositoryComparison({
 	const leaders = repositories.slice(0, 8).map((repository) => ({
 		...repository,
 		label: `${repository.name} · ${projects.find((project) => project.id === repository.projectId)?.projectKey ?? repository.projectId}`,
+		total:
+			repository.open +
+			repository.merged +
+			repository.closed +
+			repository.draft,
 	}));
+	const maxTotal = Math.max(1, ...leaders.map((item) => item.total));
 	return (
 		<div className="space-y-2">
 			<h3 className="text-xs font-medium">
 				Repository comparison · most recorded PRs
 			</h3>
-			<ChartFrame
-				ariaLabel="Recorded PRs by repository and current state"
-				size="h-64 w-full"
-				summary="Up to eight repositories with the most recorded PRs. Open, merged, closed, and draft are separate categories. Full counts and source links are in the table below."
+			<div
+				role="img"
+				aria-label="Recorded PRs by repository and current state"
+				className="space-y-2 rounded-basalt-md border border-basalt-border/60 bg-basalt-surface/40 p-3"
 			>
-				<BarChart
-					data={leaders}
-					layout="vertical"
-					margin={{ top: 4, right: 16, bottom: 0, left: 0 }}
-				>
-					<CartesianGrid
-						horizontal={false}
-						stroke="hsl(var(--basalt-border))"
-						strokeDasharray="3 3"
-					/>
-					<XAxis
-						type="number"
-						allowDecimals={false}
-						tickLine={false}
-						axisLine={false}
-						tick={{ fontSize: 11, fill: "hsl(var(--basalt-muted-foreground))" }}
-					/>
-					<YAxis
-						type="category"
-						dataKey="label"
-						width={140}
-						tickLine={false}
-						axisLine={false}
-						tick={{ fontSize: 11, fill: "hsl(var(--basalt-muted-foreground))" }}
-						tickFormatter={(label: string) =>
-							label.length > 21 ? `${label.slice(0, 20)}…` : label
-						}
-					/>
-					<Tooltip
-						content={<ChartTooltipContent />}
-						cursor={{ fill: "hsl(var(--basalt-muted) / 0.4)" }}
-					/>
-					{SERIES.map((series) => (
-						<Bar
-							key={series.key}
-							dataKey={series.key}
-							name={series.label}
-							fill={series.color}
-							stackId="states"
-							maxBarSize={22}
-							isAnimationActive={false}
-						/>
-					))}
-				</BarChart>
-			</ChartFrame>
-			<ChartLegend items={SERIES} shape="bar" />
+				{leaders.map((repo) => {
+					const widthPct = (repo.total / maxTotal) * 100;
+					const summary = SERIES.map(
+						(s) => `${s.label}: ${repo[s.key].toLocaleString()}`,
+					).join(" · ");
+					return (
+						<div
+							key={repo.key}
+							className="grid grid-cols-[9rem_1fr_3.5rem] items-center gap-3 text-xs"
+							title={`${repo.label} — ${summary}`}
+						>
+							<span className="truncate text-right text-basalt-muted-foreground">
+								{repo.label}
+							</span>
+							<div className="h-4 w-full overflow-hidden rounded-sm bg-basalt-muted/50">
+								<div
+									className="flex h-full overflow-hidden rounded-sm"
+									style={{ width: `${widthPct}%` }}
+								>
+									{SERIES.map((s) => {
+										const count = repo[s.key];
+										if (!count) return null;
+										return (
+											<div
+												key={s.key}
+												className="h-full basis-0"
+												style={{
+													flexGrow: count,
+													backgroundColor: s.color,
+												}}
+											/>
+										);
+									})}
+								</div>
+							</div>
+							<span className="text-right font-medium tabular-nums text-basalt-foreground">
+								{repo.total.toLocaleString()}
+							</span>
+						</div>
+					);
+				})}
+			</div>
+			<ChartLegend items={[...SERIES]} shape="bar" />
 		</div>
 	);
 }

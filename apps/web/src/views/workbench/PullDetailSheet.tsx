@@ -38,14 +38,13 @@ import {
 	type PullRequest,
 	pullUrl,
 } from "@signoff/domain/workbench";
-import type { RefObject } from "react";
+import { lazy, type RefObject, Suspense } from "react";
 import { AlertBanner } from "@/components/AlertBanner";
 import { EmptyState } from "@/components/EmptyState";
 import { EntityAvatar, EntityLabel } from "@/components/EntityAvatar";
 import { Skeleton } from "@/components/Skeleton";
 import { duration, type PullRow, relativeTime } from "@/models/workbench";
 import { FollowAuthorButton } from "./FollowAuthorButton";
-import { PullDescription } from "./PullDescription";
 import {
 	CHECK_LABELS,
 	CheckIcon,
@@ -54,6 +53,10 @@ import {
 	StageBar,
 	StageLegend,
 } from "./WorkbenchStatus";
+
+const PullDescription = lazy(() =>
+	import("./PullDescription").then((m) => ({ default: m.PullDescription })),
+);
 
 export function PullDetailSheet({
 	row,
@@ -485,10 +488,12 @@ function PullDetail({
 									<Skeleton className="h-3 w-3/4" />
 								</div>
 							) : (
-								<PullDescription
-									description={pull.description}
-									sourceUrl={pullUrl(project, pull)}
-								/>
+								<Suspense fallback={<Skeleton className="h-16 w-full" />}>
+									<PullDescription
+										description={pull.description}
+										sourceUrl={pullUrl(project, pull)}
+									/>
+								</Suspense>
 							)}
 							<div className="mt-3 flex flex-wrap items-center gap-2">
 								{pull.labels.map((label) => (

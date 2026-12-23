@@ -1,14 +1,5 @@
 import { type RefObject, useLayoutEffect, useRef, useState } from "react";
-import {
-	Bar,
-	BarChart,
-	DefaultTooltipContent,
-	ResponsiveContainer,
-	Tooltip,
-	type TooltipContentProps,
-	type TooltipValueType,
-	XAxis,
-} from "recharts";
+import { createPortal } from "react-dom";
 import { heatmapColor } from "@/lib/palette";
 import { useNetworkActivity } from "@/viewmodels/useNetworkActivity";
 
@@ -38,6 +29,7 @@ const series = [
 		color: "hsl(var(--basalt-chart-4))",
 	},
 ] as const;
+
 const time = (value: number) =>
 	new Date(value * 1000).toLocaleTimeString([], {
 		hour: "2-digit",
@@ -45,14 +37,45 @@ const time = (value: number) =>
 		hour12: false,
 	});
 
+type Bucket = {
+	at: number;
+	adoDiscovery: number;
+	adoDetails: number;
+	adoChecks: number;
+	jev: number;
+};
+
 export function NetworkActivity() {
 	const vm = useNetworkActivity();
 	const chartRef = useRef<HTMLDivElement>(null);
-	const buckets = vm.data?.buckets ?? [];
-	const total = buckets.reduce(
-		(sum, bucket) => sum + series.reduce((n, s) => n + bucket[s.key], 0),
-		0,
+	const [hovered, setHovered] = useState<{ index: number; x: number } | null>(
+		null,
 	);
+	const buckets = (vm.data?.buckets ?? []) as Bucket[];
+	const totals = buckets.map((bucket) =>
+		series.reduce((n, s) => n + bucket[s.key], 0),
+	);
+	const total = totals.reduce((a, b) => a + b, 0);
+	const maxBucket = Math.max(1, ...totals);
+	const chartW = 240;
+	const chartH = 44;
+	const count = Math.max(1, buckets.length);
+	const slotW = chartW / count;
+	const barW = Math.max(1, slotW - 1);
+
+	const handlePointerMove = (e: React.MouseEvent<SVGSVGElement>) => {
+		if (!buckets.length) return;
+		const rect = e.currentTarget.getBoundingClientRect();
+		const relX = Math.max(0, Math.min(e.clientX - rect.left, rect.width));
+		const index = Math.min(
+			buckets.length - 1,
+			Math.floor((relX / Math.max(1, rect.width)) * buckets.length),
+		);
+		setHovered({ index, x: relX });
+	};
+
+	const activeBucket = hovered !== null ? buckets[hovered.index] : undefined;
+
 	return (
 		<section
 			aria-label="Provider network requests in the last hour"
@@ -75,41 +98,59 @@ export function NetworkActivity() {
 				role="img"
 				aria-label={`${total} provider HTTP requests over the last hour. Blue: ADO; purple: Jev.`}
 			>
-				<ResponsiveContainer width="100%" height="100%" minWidth={0}>
-					<BarChart
-						data={buckets}
-						barCategoryGap={1}
-						margin={{ top: 2, right: 0, bottom: 0, left: 0 }}
-					>
-						<XAxis dataKey="at" hide />
-						<Tooltip
-							portal={document.body}
-							wrapperStyle={{ zIndex: 50, pointerEvents: "none" }}
-							content={(props) => (
-								<NetworkTooltip {...props} anchor={chartRef} />
-							)}
-							labelFormatter={(value) => `${time(Number(value))} · requests`}
-							contentStyle={{
-								fontSize: 11,
-								background: "hsl(var(--basalt-card))",
-								borderColor: "hsl(var(--basalt-border))",
-								borderRadius: 6,
-							}}
-							cursor={{ fill: "hsl(var(--basalt-muted))" }}
+				<svg
+					data-network-surface=""
+					viewBox={`0 0 ${chartW} ${chartH}`}
+					preserveAspectRatio="none"
+					className="h-full w-full overflow-visible"
+					onMouseMove={handlePointerMove}
+					onMouseLeave={() => setHovered(null)}
+				>
+					{hovered !== null && buckets.length > 0 ? (
+						<rect
+							x={hovered.index * slotW}
+							y={0}
+							width={slotW}
+							height={chartH}
+							fill="hsl(var(--basalt-muted))"
 						/>
-						{series.map((s) => (
-							<Bar
-								key={s.key}
-								dataKey={s.key}
-								name={s.name}
-								fill={s.color}
-								stackId="requests"
-								isAnimationActive={false}
-							/>
-						))}
-					</BarChart>
-				</ResponsiveContainer>
-				{!total && (
+					) : null}
+					{series.map((s, seriesIndex) => (
+						<g key={s.key} data-network-series={s.key}>
+							{buckets.map((bucket, i) => {
+								const val = bucket[s.key];
+								if (!val) return null;
+								const prevSum = series
+									.slice(0, seriesIndex)
+									.reduce((acc, prev) => acc + bucket[prev.key], 0);
+								const h = Math.max(1, (val / maxBucket) * (chartH - 2));
+								const y = chartH - ((prevSum + val) / maxBucket) * (chartH - 2);
+								return (
+									<rect
+										key={bucket.at}
+										data-network-bar={s.key}
+										x={i * slotW + 0.5}
+										y={y}
+										width={barW}
+										height={h}
+										fill={s.color}
+									/>
+								);
+							})}
+						</g>
+					))}
+				</svg>
+				{activeBucket && hovered !== null
+					? createPortal(
+							<NetworkTooltip
+								anchor={chartRef}
+								x={hovered.x}
+								bucket={activeBucket}
+							/>,
+							document.body,
+						)
+					: null}
+				{!total ? (
 					<span className="pointer-events-none absolute inset-0 flex items-center justify-center text-center text-basalt-muted-foreground">
 						{vm.error
 							? "Activity unavailable"
@@ -117,7 +158,7 @@ export function NetworkActivity() {
 								? "Loading activity…"
 								: "No recorded requests"}
 					</span>
-				)}
+				) : null}
 			</div>
 			<div
 				className="mt-0.5 flex justify-between leading-4 text-basalt-muted-foreground/80 tabular-nums"
@@ -142,25 +183,27 @@ export function NetworkActivity() {
 					</span>
 				))}
 			</div>
-			{!!vm.error && !!vm.data && (
+			{!!vm.error && !!vm.data ? (
 				<div className="mt-0.5 leading-4 text-basalt-danger" title={vm.error}>
 					Update delayed
 				</div>
-			)}
+			) : null}
 		</section>
 	);
 }
 
 function NetworkTooltip({
 	anchor,
-	...props
-}: TooltipContentProps<TooltipValueType, number | string> & {
+	x,
+	bucket,
+}: {
 	anchor: RefObject<HTMLDivElement | null>;
+	x: number;
+	bucket: Bucket;
 }) {
 	const panel = useRef<HTMLDivElement>(null);
 	const [position, setPosition] = useState({ left: 0, top: 0 });
 	useLayoutEffect(() => {
-		if (!props.active) return;
 		const place = () => {
 			const bounds = anchor.current?.getBoundingClientRect();
 			const size = panel.current?.getBoundingClientRect();
@@ -168,10 +211,7 @@ function NetworkTooltip({
 			setPosition({
 				left: Math.max(
 					8,
-					Math.min(
-						bounds.left + (props.coordinate?.x ?? 0) + 10,
-						window.innerWidth - size.width - 8,
-					),
+					Math.min(bounds.left + x + 10, window.innerWidth - size.width - 8),
 				),
 				top: Math.max(
 					8,
@@ -189,14 +229,37 @@ function NetworkTooltip({
 			window.removeEventListener("resize", place);
 			window.removeEventListener("scroll", place, true);
 		};
-	}, [anchor, props.active, props.coordinate?.x]);
+	}, [anchor, x]);
+
 	return (
 		<div
 			ref={panel}
-			className="fixed z-50 w-max max-w-[calc(100vw-16px)] text-[11px]"
+			data-network-tooltip=""
+			className="pointer-events-none fixed z-50 w-max max-w-[calc(100vw-16px)] rounded-md border border-basalt-border bg-basalt-card px-2.5 py-1.5 text-[11px] shadow-md"
 			style={position}
 		>
-			<DefaultTooltipContent {...props} />
+			<div className="mb-1 font-medium text-basalt-foreground tabular-nums">
+				{time(bucket.at)} · requests
+			</div>
+			<div className="space-y-0.5">
+				{series.map((s) => (
+					<div
+						key={s.key}
+						className="flex items-center justify-between gap-3 tabular-nums"
+					>
+						<span className="inline-flex items-center gap-1.5 text-basalt-muted-foreground">
+							<span
+								className="size-1.5 shrink-0 rounded-full"
+								style={{ background: s.color }}
+							/>
+							{s.name}
+						</span>
+						<span className="font-medium text-basalt-foreground">
+							{bucket[s.key]}
+						</span>
+					</div>
+				))}
+			</div>
 		</div>
 	);
 }

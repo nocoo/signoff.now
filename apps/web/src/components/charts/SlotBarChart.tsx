@@ -3,6 +3,7 @@ import { cn } from "@/lib/utils";
 export interface SlotBarChartItem {
 	color: string;
 	label: string;
+	weight?: number;
 }
 
 export interface SlotBarChartProps {
@@ -51,15 +52,19 @@ export function SlotBarChart({
 					const n = (counts.get(item.label) ?? 0) + 1;
 					counts.set(item.label, n);
 					const isTailwindBg = item.color.startsWith("bg-");
+					const weight = item.weight ?? 1;
 					return (
 						<div
 							key={`${item.label}-${n}`}
 							title={item.label}
 							className={cn(
-								"h-full flex-1",
+								"h-full basis-0",
 								isTailwindBg ? item.color : undefined,
 							)}
-							style={isTailwindBg ? undefined : { backgroundColor: item.color }}
+							style={{
+								flexGrow: weight,
+								...(isTailwindBg ? undefined : { backgroundColor: item.color }),
+							}}
 						/>
 					);
 				});
