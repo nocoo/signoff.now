@@ -11,8 +11,10 @@ import {
 	statfsSync,
 	statSync,
 	unlinkSync,
+	writeFileSync,
 } from "node:fs";
 import { createServer } from "node:net";
+import { tmpdir } from "node:os";
 import path from "node:path";
 import {
 	defaultMigrationsDir,
@@ -22,6 +24,8 @@ import {
 import { D1_DATABASE_ID } from "../packages/worker/cloudflare.config.ts";
 import { openKey } from "../packages/worker/src/ai/secrets.ts";
 import {
+	acquireExclusiveLock,
+	canonicalFilePath,
 	DEFAULT_MINIFLARE_D1_DIR,
 	expectedMiniflareD1Path,
 	resolveLocalDbPath,
@@ -57,6 +61,8 @@ export type AdoptOptions = {
 	checkPorts?: number[];
 	skipProcessCheck?: boolean;
 	getFreeBytes?: (dirPath: string) => number;
+	chmodImpl?: (target: string, mode: number) => void;
+	recoveryDir?: string;
 	onBeforeInstall?: (ctx: {
 		sourcePath: string;
 		targetPath: string;
@@ -184,58 +190,146 @@ function assertFileNotOpen(sqlitePath: string): void {
 	}
 }
 
+type SavedFreezeModes = {
+	version: 1;
+	sourcePath: string;
+	parentDir: string;
+	parentMode: number;
+	files: { filePath: string; mode: number }[];
+};
+
+export function sourceLockPaths(
+	sqlitePath: string,
+	recoveryDir = tmpdir(),
+): { lockPath: string; modesPath: string } {
+	const canon = canonicalFilePath(sqlitePath);
+	const id = createHash("sha256").update(canon).digest("hex").slice(0, 24);
+	return {
+		lockPath: path.join(recoveryDir, `signoff-adopt-source-${id}.lock`),
+		modesPath: path.join(recoveryDir, `signoff-adopt-source-${id}.modes.json`),
+	};
+}
+
+function readSavedModes(modesPath: string): SavedFreezeModes | null {
+	if (!existsSync(modesPath)) return null;
+	try {
+		const parsed = JSON.parse(
+			readFileSync(modesPath, "utf8"),
+		) as Partial<SavedFreezeModes>;
+		if (
+			parsed.version === 1 &&
+			typeof parsed.parentDir === "string" &&
+			typeof parsed.parentMode === "number" &&
+			Array.isArray(parsed.files)
+		) {
+			return parsed as SavedFreezeModes;
+		}
+	} catch {
+		/* Ignore malformed recovery record; caller will re-record or fail safely. */
+	}
+	return null;
+}
+
 /**
  * Freezes the source SQLite triplet and its parent directory read-only so no
  * legacy workerd/SQLite writer can open, create WAL sidecars, or commit during
  * copy, rehearsal, verification, or final publication — without touching a byte
  * of the rollback source.
+ *
+ * Persists true original permissions to a source-scoped recovery file outside
+ * the frozen directory before the first chmod so interrupted runs can always
+ * restore original modes instead of mistaking frozen modes as originals.
  */
-function freezeSourceReadOnly(sqlitePath: string): () => void {
+function freezeSourceReadOnly(
+	sqlitePath: string,
+	modesPath: string,
+	chmod: (target: string, mode: number) => void = chmodSync,
+): () => void {
 	const parentDir = path.dirname(sqlitePath);
-	const parentMode = statSync(parentDir).mode & 0o777;
-	const fileModes: { filePath: string; mode: number }[] = [];
-	for (const p of [sqlitePath, `${sqlitePath}-wal`, `${sqlitePath}-shm`]) {
-		if (existsSync(p)) {
-			fileModes.push({ filePath: p, mode: statSync(p).mode & 0o777 });
+	const existingRecovery = readSavedModes(modesPath);
+	const saved: SavedFreezeModes = existingRecovery ?? {
+		version: 1,
+		sourcePath: canonicalFilePath(sqlitePath),
+		parentDir,
+		parentMode: statSync(parentDir).mode & 0o777,
+		files: [sqlitePath, `${sqlitePath}-wal`, `${sqlitePath}-shm`]
+			.filter((p) => existsSync(p))
+			.map((filePath) => ({
+				filePath,
+				mode: statSync(filePath).mode & 0o777,
+			})),
+	};
+
+	mkdirSync(path.dirname(modesPath), { recursive: true });
+	writeFileSync(modesPath, `${JSON.stringify(saved, null, "\t")}\n`, "utf8");
+
+	const restore = () => {
+		const failures: string[] = [];
+		// Restore directory writability first, then file modes.
+		try {
+			chmod(saved.parentDir, saved.parentMode);
+		} catch (err) {
+			failures.push(
+				`chmod ${saved.parentMode.toString(8)} ${saved.parentDir} (${err instanceof Error ? err.message : String(err)})`,
+			);
 		}
-	}
+		for (const entry of saved.files) {
+			if (!existsSync(entry.filePath)) continue;
+			try {
+				chmod(entry.filePath, entry.mode);
+			} catch (err) {
+				failures.push(
+					`chmod ${entry.mode.toString(8)} ${entry.filePath} (${err instanceof Error ? err.message : String(err)})`,
+				);
+			}
+		}
+		if (failures.length === 0) {
+			// Verify restored modes before removing recovery record.
+			if ((statSync(saved.parentDir).mode & 0o777) !== saved.parentMode) {
+				failures.push(
+					`verify chmod ${saved.parentMode.toString(8)} ${saved.parentDir}`,
+				);
+			}
+			for (const entry of saved.files) {
+				if (
+					existsSync(entry.filePath) &&
+					(statSync(entry.filePath).mode & 0o777) !== entry.mode
+				) {
+					failures.push(
+						`verify chmod ${entry.mode.toString(8)} ${entry.filePath}`,
+					);
+				}
+			}
+		}
+		if (failures.length > 0) {
+			throw new Error(
+				`Failed to restore original source permissions (recovery record retained at ${modesPath}): ${failures.join("; ")}`,
+			);
+		}
+		rmSync(modesPath, { force: true });
+	};
+
 	try {
-		for (const entry of fileModes) {
-			chmodSync(entry.filePath, entry.mode & ~0o222);
+		for (const entry of saved.files) {
+			if (existsSync(entry.filePath)) {
+				chmod(entry.filePath, entry.mode & ~0o222);
+			}
 		}
-		chmodSync(parentDir, parentMode & ~0o222);
+		chmod(saved.parentDir, saved.parentMode & ~0o222);
 	} catch (err) {
 		try {
-			chmodSync(parentDir, parentMode);
+			restore();
 		} catch {
-			/* Best-effort restore. */
-		}
-		for (const entry of fileModes) {
-			try {
-				chmodSync(entry.filePath, entry.mode);
-			} catch {
-				/* Best-effort restore. */
-			}
+			/* Keep original freeze error; recovery record stays on disk. */
 		}
 		throw err;
 	}
+
 	let restored = false;
 	return () => {
 		if (restored) return;
 		restored = true;
-		// Restore directory writability first, then file modes.
-		try {
-			chmodSync(parentDir, parentMode);
-		} catch {
-			/* Best-effort restore. */
-		}
-		for (const entry of fileModes) {
-			try {
-				if (existsSync(entry.filePath)) chmodSync(entry.filePath, entry.mode);
-			} catch {
-				/* Best-effort restore. */
-			}
-		}
+		restore();
 	};
 }
 
@@ -336,16 +430,43 @@ export async function adoptLocalDb(
 			sourceDir,
 			opts.databaseId ?? D1_DATABASE_ID,
 		);
-		if (!opts.skipProcessCheck) {
-			assertFileNotOpen(sourcePath);
-		}
-
-		// Freeze source triplet + directory read-only, then re-verify lsof to close TOCTOU window.
-		const unfreezeSource = freezeSourceReadOnly(sourcePath);
+		const { lockPath: sourceLockPath, modesPath } = sourceLockPaths(
+			sourcePath,
+			opts.recoveryDir,
+		);
+		const releaseSourceLock = acquireExclusiveLock(
+			sourceLockPath,
+			"Source DB adoption",
+		);
 		const tmpTarget = `${targetPath}.tmp.${process.pid}`;
 		let rehearsalDir: string | undefined;
+		let unfreezeSource: (() => void) | undefined;
+
+		const onSignal = (sig: NodeJS.Signals) => {
+			try {
+				unfreezeSource?.();
+			} finally {
+				if (rehearsalDir)
+					rmSync(rehearsalDir, { recursive: true, force: true });
+				if (existsSync(tmpTarget)) rmSync(tmpTarget, { force: true });
+				releaseSourceLock();
+				process.exit(sig === "SIGINT" ? 130 : 143);
+			}
+		};
+		process.once("SIGINT", onSignal);
+		process.once("SIGTERM", onSignal);
 
 		try {
+			if (!opts.skipProcessCheck) {
+				assertFileNotOpen(sourcePath);
+			}
+
+			// Freeze source triplet + directory read-only under canonical source lock, then re-verify lsof.
+			unfreezeSource = freezeSourceReadOnly(
+				sourcePath,
+				modesPath,
+				opts.chmodImpl,
+			);
 			if (!opts.skipProcessCheck) {
 				assertFileNotOpen(sourcePath);
 			}
@@ -506,6 +627,9 @@ export async function adoptLocalDb(
 			linkSync(tmpTarget, targetPath);
 			unlinkSync(tmpTarget);
 
+			// Restore and verify original source permissions before returning success.
+			unfreezeSource?.();
+
 			return {
 				sourcePath,
 				targetPath,
@@ -515,9 +639,16 @@ export async function adoptLocalDb(
 				verifiedAiCiphertext,
 			};
 		} finally {
-			unfreezeSource();
+			process.off("SIGINT", onSignal);
+			process.off("SIGTERM", onSignal);
+			try {
+				unfreezeSource?.();
+			} catch {
+				/* Keep primary error; recovery record stays on disk for retry. */
+			}
 			if (rehearsalDir) rmSync(rehearsalDir, { recursive: true, force: true });
 			if (existsSync(tmpTarget)) rmSync(tmpTarget, { force: true });
+			releaseSourceLock();
 		}
 	});
 }

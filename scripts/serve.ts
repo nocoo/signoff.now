@@ -461,6 +461,10 @@ export type LocalServerOptions = {
 	legacySourceDir?: string;
 	processEnv?: NodeJS.ProcessEnv;
 	collectorExec?: ExecFn;
+	collectorFetch?: (
+		input: string | URL | Request,
+		init?: RequestInit,
+	) => Promise<Response>;
 	app?: {
 		fetch: (req: Request, env: Bindings) => Response | Promise<Response>;
 	};
@@ -563,6 +567,7 @@ export async function startLocalServer(
 			apiBase: origin,
 			fetchImpl: transport,
 		});
+		const baseFetch = opts.collectorFetch ?? fetch;
 		const abortableFetch = (
 			input: string | URL | Request,
 			init?: RequestInit,
@@ -570,7 +575,7 @@ export async function startLocalServer(
 			const signal = init?.signal
 				? AbortSignal.any([init.signal, shutdown.signal])
 				: shutdown.signal;
-			return fetch(input, { ...init, signal });
+			return baseFetch(input, { ...init, signal });
 		};
 		let ado: ReturnType<typeof createAdoClient> | undefined;
 		collectorDone = watchCollections({

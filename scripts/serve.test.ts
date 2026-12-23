@@ -321,6 +321,23 @@ describe("scripts/serve LoopbackTransport & local Bun runtime", () => {
 			dbPath,
 			allowFresh: true,
 			collector: true,
+			collectorFetch: async (input) => {
+				const url =
+					typeof input === "string"
+						? input
+						: input instanceof URL
+							? input.toString()
+							: input.url;
+				if (url === "https://dev.azure.com/org/_apis/connectionData") {
+					return new Response("", {
+						status: 200,
+						headers: {
+							"x-vss-resourcetenant": "11111111-1111-4111-8111-111111111111",
+						},
+					});
+				}
+				throw new Error(`Unexpected external fetch in unit test: ${url}`);
+			},
 			collectorExec: (_cmd, _args, execOpts) =>
 				new Promise((_resolve, reject) => {
 					execStarted();
