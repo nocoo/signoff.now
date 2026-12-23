@@ -7,25 +7,21 @@
  */
 
 import { describe, expect, it } from "bun:test";
+import { readFileSync } from "node:fs";
+import path from "node:path";
 
-/**
- * Every view source, read through Vite rather than `node:fs` — this package
- * targets the browser and has no Node types, so an fs-based version compiles
- * nowhere and rots.
- */
-const VIEWS = import.meta.glob("../views/**/*.tsx", {
-	query: "?raw",
-	import: "default",
-	eager: true,
-}) as Record<string, string>;
-
-const entries = Object.entries(VIEWS);
+const viewsRoot = path.resolve(import.meta.dir, "../views");
+const glob = new Bun.Glob("**/*.tsx");
+const entries: [string, string][] = Array.from(glob.scanSync(viewsRoot))
+	.sort((a, b) => a.localeCompare(b))
+	.map((rel) => [
+		`views/${rel.split(path.sep).join("/")}`,
+		readFileSync(path.join(viewsRoot, rel), "utf8"),
+	]);
 
 /** Paths whose source matches, so a failure names the file to fix. */
 function offenders(match: (src: string) => boolean): string[] {
-	return entries
-		.filter(([, src]) => match(src))
-		.map(([path]) => path.replace("../", ""));
+	return entries.filter(([, src]) => match(src)).map(([filePath]) => filePath);
 }
 
 describe("views use the shared controls", () => {

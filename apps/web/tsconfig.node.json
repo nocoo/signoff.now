@@ -2,6 +2,7 @@
 	"compilerOptions": {
 		"target": "ES2022",
 		"lib": ["ES2023"],
+		"types": ["bun"],
 		"module": "ESNext",
 		"skipLibCheck": true,
 
@@ -18,5 +19,5 @@
 		"noUnusedParameters": false,
 		"noFallthroughCasesInSwitch": true
 	},
-	"include": ["vite.config.ts"]
+	"include": ["build.ts", "build.test.ts"]
 }

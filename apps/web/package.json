@@ -4,12 +4,12 @@
 	"version": "0.4.7",
 	"type": "module",
 	"scripts": {
-		"dev": "vite",
-		"build": "bun check --no-script -p tsconfig.app.json && vite build",
-		"preview": "vite preview",
+		"dev": "bun run --cwd ../.. dev",
+		"build": "bun check --no-script -p tsconfig.app.json && bun run build.ts",
+		"preview": "bun run --cwd ../.. start:web",
 		"lint": "bun lint --no-script --max-warnings=0",
 		"typecheck": "bun check --no-script -p tsconfig.app.json && bun check --no-script -p tsconfig.node.json && bun check --no-script -p tsconfig.test.json",
-		"test": "bun test --isolate src/",
+		"test": "bun test --isolate src/ && bun test build.test.ts",
 		"test:coverage": "bun test --isolate --coverage src/",
 		"test:watch": "bun test --watch --isolate src/"
 	},
@@ -28,16 +28,15 @@
 		"tailwind-merge": "3.7.3"
 	},
 	"devDependencies": {
-		"@tailwindcss/vite": "4.3.5",
+		"@tailwindcss/node": "4.3.5",
+		"@tailwindcss/oxide": "4.3.5",
 		"@testing-library/dom": "10.4.2",
 		"@testing-library/react": "16.3.3",
 		"@types/bun": "1.5.0",
 		"@types/node": "26.6.12",
 		"@types/react": "19.3.3",
 		"@types/react-dom": "19.3.0",
-		"@vitejs/plugin-react": "6.3.1",
 		"happy-dom": "21.0.4",
-		"tailwindcss": "4.3.5",
-		"vite": "8.4.2"
+		"tailwindcss": "4.3.5"
 	}
 }
