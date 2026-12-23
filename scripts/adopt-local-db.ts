@@ -14,7 +14,6 @@ import {
 	writeFileSync,
 } from "node:fs";
 import { createServer } from "node:net";
-import { tmpdir } from "node:os";
 import path from "node:path";
 import {
 	defaultMigrationsDir,
@@ -62,13 +61,23 @@ export type AdoptOptions = {
 	skipProcessCheck?: boolean;
 	getFreeBytes?: (dirPath: string) => number;
 	chmodImpl?: (target: string, mode: number) => void;
-	recoveryDir?: string;
 	onBeforeInstall?: (ctx: {
 		sourcePath: string;
 		targetPath: string;
 		tmpTarget: string;
 	}) => void | Promise<void>;
 };
+
+export class AdoptionInterruptedError extends Error {
+	readonly signal: NodeJS.Signals;
+	readonly exitCode: number;
+	constructor(signal: NodeJS.Signals) {
+		super(`Database adoption interrupted by ${signal}`);
+		this.name = "AdoptionInterruptedError";
+		this.signal = signal;
+		this.exitCode = signal === "SIGINT" ? 130 : 143;
+	}
+}
 
 export type AdoptReport = {
 	sourcePath: string;
@@ -198,15 +207,21 @@ type SavedFreezeModes = {
 	files: { filePath: string; mode: number }[];
 };
 
-export function sourceLockPaths(
-	sqlitePath: string,
-	recoveryDir = tmpdir(),
-): { lockPath: string; modesPath: string } {
+/**
+ * Derives stable source lock and recovery journal paths directly from the
+ * canonical source database path (parent of its directory, outside the frozen
+ * directory), independent of caller TMPDIR or target destination.
+ */
+export function sourceLockPaths(sqlitePath: string): {
+	lockPath: string;
+	modesPath: string;
+} {
 	const canon = canonicalFilePath(sqlitePath);
 	const id = createHash("sha256").update(canon).digest("hex").slice(0, 24);
+	const anchorDir = path.dirname(path.dirname(canon));
 	return {
-		lockPath: path.join(recoveryDir, `signoff-adopt-source-${id}.lock`),
-		modesPath: path.join(recoveryDir, `signoff-adopt-source-${id}.modes.json`),
+		lockPath: path.join(anchorDir, `.signoff-adopt-source-${id}.lock`),
+		modesPath: path.join(anchorDir, `.signoff-adopt-source-${id}.modes.json`),
 	};
 }
 
@@ -228,6 +243,87 @@ function readSavedModes(modesPath: string): SavedFreezeModes | null {
 		/* Ignore malformed recovery record; caller will re-record or fail safely. */
 	}
 	return null;
+}
+
+function restoreSavedModes(
+	saved: SavedFreezeModes,
+	modesPath: string,
+	chmod: (target: string, mode: number) => void = chmodSync,
+): void {
+	const failures: string[] = [];
+	// Restore directory writability first, then file modes.
+	try {
+		chmod(saved.parentDir, saved.parentMode);
+	} catch (err) {
+		failures.push(
+			`chmod ${saved.parentMode.toString(8)} ${saved.parentDir} (${err instanceof Error ? err.message : String(err)})`,
+		);
+	}
+	for (const entry of saved.files) {
+		if (!existsSync(entry.filePath)) continue;
+		try {
+			chmod(entry.filePath, entry.mode);
+		} catch (err) {
+			failures.push(
+				`chmod ${entry.mode.toString(8)} ${entry.filePath} (${err instanceof Error ? err.message : String(err)})`,
+			);
+		}
+	}
+	if (failures.length === 0) {
+		// Verify restored modes before removing recovery record.
+		if ((statSync(saved.parentDir).mode & 0o777) !== saved.parentMode) {
+			failures.push(
+				`verify chmod ${saved.parentMode.toString(8)} ${saved.parentDir}`,
+			);
+		}
+		for (const entry of saved.files) {
+			if (
+				existsSync(entry.filePath) &&
+				(statSync(entry.filePath).mode & 0o777) !== entry.mode
+			) {
+				failures.push(
+					`verify chmod ${entry.mode.toString(8)} ${entry.filePath}`,
+				);
+			}
+		}
+	}
+	if (failures.length > 0) {
+		throw new Error(
+			`Failed to restore original source permissions (recovery record retained at ${modesPath}; run 'bun run db:adopt-local -- --restore-source'): ${failures.join("; ")}`,
+		);
+	}
+	rmSync(modesPath, { force: true });
+}
+
+/**
+ * Restores frozen source permissions from the persisted recovery record under
+ * the canonical source lock, even if the destination database is already installed.
+ */
+export function restoreFrozenSource(
+	opts: {
+		sourceDir?: string;
+		databaseId?: string;
+		chmodImpl?: (target: string, mode: number) => void;
+	} = {},
+): boolean {
+	const sourceDir = path.resolve(opts.sourceDir ?? DEFAULT_MINIFLARE_D1_DIR);
+	const sourcePath = findMiniflareD1File(
+		sourceDir,
+		opts.databaseId ?? D1_DATABASE_ID,
+	);
+	const { lockPath, modesPath } = sourceLockPaths(sourcePath);
+	const releaseSourceLock = acquireExclusiveLock(
+		lockPath,
+		"Source DB adoption",
+	);
+	try {
+		const saved = readSavedModes(modesPath);
+		if (!saved) return false;
+		restoreSavedModes(saved, modesPath, opts.chmodImpl);
+		return true;
+	} finally {
+		releaseSourceLock();
+	}
 }
 
 /**
@@ -263,52 +359,6 @@ function freezeSourceReadOnly(
 	mkdirSync(path.dirname(modesPath), { recursive: true });
 	writeFileSync(modesPath, `${JSON.stringify(saved, null, "\t")}\n`, "utf8");
 
-	const restore = () => {
-		const failures: string[] = [];
-		// Restore directory writability first, then file modes.
-		try {
-			chmod(saved.parentDir, saved.parentMode);
-		} catch (err) {
-			failures.push(
-				`chmod ${saved.parentMode.toString(8)} ${saved.parentDir} (${err instanceof Error ? err.message : String(err)})`,
-			);
-		}
-		for (const entry of saved.files) {
-			if (!existsSync(entry.filePath)) continue;
-			try {
-				chmod(entry.filePath, entry.mode);
-			} catch (err) {
-				failures.push(
-					`chmod ${entry.mode.toString(8)} ${entry.filePath} (${err instanceof Error ? err.message : String(err)})`,
-				);
-			}
-		}
-		if (failures.length === 0) {
-			// Verify restored modes before removing recovery record.
-			if ((statSync(saved.parentDir).mode & 0o777) !== saved.parentMode) {
-				failures.push(
-					`verify chmod ${saved.parentMode.toString(8)} ${saved.parentDir}`,
-				);
-			}
-			for (const entry of saved.files) {
-				if (
-					existsSync(entry.filePath) &&
-					(statSync(entry.filePath).mode & 0o777) !== entry.mode
-				) {
-					failures.push(
-						`verify chmod ${entry.mode.toString(8)} ${entry.filePath}`,
-					);
-				}
-			}
-		}
-		if (failures.length > 0) {
-			throw new Error(
-				`Failed to restore original source permissions (recovery record retained at ${modesPath}): ${failures.join("; ")}`,
-			);
-		}
-		rmSync(modesPath, { force: true });
-	};
-
 	try {
 		for (const entry of saved.files) {
 			if (existsSync(entry.filePath)) {
@@ -316,20 +366,27 @@ function freezeSourceReadOnly(
 			}
 		}
 		chmod(saved.parentDir, saved.parentMode & ~0o222);
-	} catch (err) {
+	} catch (freezeErr) {
 		try {
-			restore();
-		} catch {
-			/* Keep original freeze error; recovery record stays on disk. */
+			restoreSavedModes(saved, modesPath, chmod);
+		} catch (restoreErr) {
+			const fMsg =
+				freezeErr instanceof Error ? freezeErr.message : String(freezeErr);
+			const rMsg =
+				restoreErr instanceof Error ? restoreErr.message : String(restoreErr);
+			throw new Error(
+				`Failed to freeze source (${fMsg}); additionally failed to restore permissions (${rMsg})`,
+				{ cause: restoreErr },
+			);
 		}
-		throw err;
+		throw freezeErr;
 	}
 
 	let restored = false;
 	return () => {
 		if (restored) return;
 		restored = true;
-		restore();
+		restoreSavedModes(saved, modesPath, chmod);
 	};
 }
 
@@ -430,10 +487,7 @@ export async function adoptLocalDb(
 			sourceDir,
 			opts.databaseId ?? D1_DATABASE_ID,
 		);
-		const { lockPath: sourceLockPath, modesPath } = sourceLockPaths(
-			sourcePath,
-			opts.recoveryDir,
-		);
+		const { lockPath: sourceLockPath, modesPath } = sourceLockPaths(sourcePath);
 		const releaseSourceLock = acquireExclusiveLock(
 			sourceLockPath,
 			"Source DB adoption",
@@ -441,22 +495,24 @@ export async function adoptLocalDb(
 		const tmpTarget = `${targetPath}.tmp.${process.pid}`;
 		let rehearsalDir: string | undefined;
 		let unfreezeSource: (() => void) | undefined;
-
-		const onSignal = (sig: NodeJS.Signals) => {
-			try {
-				unfreezeSource?.();
-			} finally {
-				if (rehearsalDir)
-					rmSync(rehearsalDir, { recursive: true, force: true });
-				if (existsSync(tmpTarget)) rmSync(tmpTarget, { force: true });
-				releaseSourceLock();
-				process.exit(sig === "SIGINT" ? 130 : 143);
+		let interruptedSignal: NodeJS.Signals | null = null;
+		const checkInterrupted = () => {
+			if (interruptedSignal) {
+				throw new AdoptionInterruptedError(interruptedSignal);
 			}
 		};
-		process.once("SIGINT", onSignal);
-		process.once("SIGTERM", onSignal);
+
+		const onSigInt = () => {
+			interruptedSignal = "SIGINT";
+		};
+		const onSigTerm = () => {
+			interruptedSignal = "SIGTERM";
+		};
+		process.once("SIGINT", onSigInt);
+		process.once("SIGTERM", onSigTerm);
 
 		try {
+			checkInterrupted();
 			if (!opts.skipProcessCheck) {
 				assertFileNotOpen(sourcePath);
 			}
@@ -467,6 +523,7 @@ export async function adoptLocalDb(
 				modesPath,
 				opts.chmodImpl,
 			);
+			checkInterrupted();
 			if (!opts.skipProcessCheck) {
 				assertFileNotOpen(sourcePath);
 			}
@@ -614,6 +671,7 @@ export async function adoptLocalDb(
 			}
 
 			await opts.onBeforeInstall?.({ sourcePath, targetPath, tmpTarget });
+			checkInterrupted();
 
 			// Verify source triplet stayed byte-identical throughout the entire frozen cutover.
 			const afterFp = fingerprintTriplet(sourcePath);
@@ -638,14 +696,28 @@ export async function adoptLocalDb(
 				rowCounts: actualCounts,
 				verifiedAiCiphertext,
 			};
-		} finally {
-			process.off("SIGINT", onSignal);
-			process.off("SIGTERM", onSignal);
-			try {
-				unfreezeSource?.();
-			} catch {
-				/* Keep primary error; recovery record stays on disk for retry. */
+		} catch (primaryErr) {
+			if (unfreezeSource) {
+				try {
+					unfreezeSource();
+				} catch (restoreErr) {
+					const pMsg =
+						primaryErr instanceof Error
+							? primaryErr.message
+							: String(primaryErr);
+					const rMsg =
+						restoreErr instanceof Error
+							? restoreErr.message
+							: String(restoreErr);
+					throw new Error(`${pMsg}; additionally: ${rMsg}`, {
+						cause: restoreErr,
+					});
+				}
 			}
+			throw primaryErr;
+		} finally {
+			process.off("SIGINT", onSigInt);
+			process.off("SIGTERM", onSigTerm);
 			if (rehearsalDir) rmSync(rehearsalDir, { recursive: true, force: true });
 			if (existsSync(tmpTarget)) rmSync(tmpTarget, { force: true });
 			releaseSourceLock();
@@ -654,15 +726,32 @@ export async function adoptLocalDb(
 }
 
 if (import.meta.main) {
-	const report = await adoptLocalDb();
-	console.log(
-		`Adopted local DB → ${path.relative(rootDir, report.targetPath)} (${report.appliedMigrations} migrations, backup: ${path.relative(rootDir, report.backupDir)})`,
-	);
-	console.log(`Active row counts: ${JSON.stringify(report.rowCounts)}`);
-	if (report.verifiedAiCiphertext) {
-		console.log("Verified stored AI ciphertext decrypts offline.");
+	if (process.argv.includes("--restore-source")) {
+		const restored = restoreFrozenSource();
+		console.log(
+			restored
+				? "Restored source database permissions from recovery record."
+				: "No pending source permission recovery record found.",
+		);
+		process.exit(0);
 	}
-	console.log(
-		"Original .cloudflare/state was left untouched as rollback source.",
-	);
+	try {
+		const report = await adoptLocalDb();
+		console.log(
+			`Adopted local DB → ${path.relative(rootDir, report.targetPath)} (${report.appliedMigrations} migrations, backup: ${path.relative(rootDir, report.backupDir)})`,
+		);
+		console.log(`Active row counts: ${JSON.stringify(report.rowCounts)}`);
+		if (report.verifiedAiCiphertext) {
+			console.log("Verified stored AI ciphertext decrypts offline.");
+		}
+		console.log(
+			"Original .cloudflare/state was left untouched as rollback source.",
+		);
+	} catch (err) {
+		if (err instanceof AdoptionInterruptedError) {
+			console.error(err.message);
+			process.exit(err.exitCode);
+		}
+		throw err;
+	}
 }

@@ -21,12 +21,15 @@ import {
 } from "../packages/db/src/migrate.ts";
 import { sealKey } from "../packages/worker/src/ai/secrets.ts";
 import {
+	AdoptionInterruptedError,
 	adoptLocalDb,
 	findMiniflareD1File,
 	REQUIRED_ADOPTION_MIGRATION_FLOOR,
+	restoreFrozenSource,
 	sourceLockPaths,
 } from "./adopt-local-db.ts";
 import {
+	cutoverLockPathFor,
 	expectedMiniflareD1Path,
 	miniflareD1Filename,
 	openLocalDbForWrite,
@@ -303,13 +306,11 @@ describe("scripts/adopt-local-db", () => {
 		}
 	});
 
-	test("serializes overlapping adopters on same source, recovers interrupted freeze, and surfaces restore failures", async () => {
+	test("serializes overlapping adopters independent of TMPDIR, unwinds signals releasing both locks, and recovers post-install", async () => {
 		const root = mkdtempSync(path.join(tmpdir(), "signoff-adopt-recover-"));
 		const d1Dir = path.join(root, "d1");
-		const recoveryDir = path.join(root, "recovery");
 		const sourcePath = expectedMiniflareD1Path(d1Dir);
 		mkdirSync(path.dirname(sourcePath), { recursive: true });
-		mkdirSync(recoveryDir, { recursive: true });
 
 		try {
 			const h = openBunD1(sourcePath, { migrate: true });
@@ -318,23 +319,38 @@ describe("scripts/adopt-local-db", () => {
 			chmodSync(parentDir, 0o755);
 			chmodSync(sourcePath, 0o644);
 
-			// 1. Overlapping adoption to a DIFFERENT destination must be blocked by canonical source lock.
+			// 1. Source lock path is anchored to source tree, independent of TMPDIR.
+			const prevTmpdir = process.env.TMPDIR;
+			process.env.TMPDIR = "/tmp";
+			const p1 = sourceLockPaths(sourcePath);
+			process.env.TMPDIR = "/var/tmp";
+			const p2 = sourceLockPaths(sourcePath);
+			if (prevTmpdir === undefined) delete process.env.TMPDIR;
+			else process.env.TMPDIR = prevTmpdir;
+			expect(p1).toEqual(p2);
+
+			// Overlapping adoption to a DIFFERENT destination under a DIFFERENT TMPDIR is still blocked.
 			const targetA = path.join(root, "dest-a/signoff.sqlite");
 			const targetB = path.join(root, "dest-b/signoff.sqlite");
 			await adoptLocalDb({
 				sourceDir: d1Dir,
 				targetPath: targetA,
-				recoveryDir,
 				skipProcessCheck: true,
 				onBeforeInstall: async () => {
-					await expect(
-						adoptLocalDb({
-							sourceDir: d1Dir,
-							targetPath: targetB,
-							recoveryDir,
-							skipProcessCheck: true,
-						}),
-					).rejects.toThrow(/Source DB adoption lock is already held/);
+					const savedTmp = process.env.TMPDIR;
+					process.env.TMPDIR = path.join(root, "other-tmp");
+					try {
+						await expect(
+							adoptLocalDb({
+								sourceDir: d1Dir,
+								targetPath: targetB,
+								skipProcessCheck: true,
+							}),
+						).rejects.toThrow(/Source DB adoption lock is already held/);
+					} finally {
+						if (savedTmp === undefined) delete process.env.TMPDIR;
+						else process.env.TMPDIR = savedTmp;
+					}
 				},
 			});
 			expect(existsSync(targetA)).toBe(true);
@@ -342,56 +358,83 @@ describe("scripts/adopt-local-db", () => {
 			expect(statSync(parentDir).mode & 0o777).toBe(0o755);
 			expect(statSync(sourcePath).mode & 0o777).toBe(0o644);
 
-			// 2. Simulate an interrupted previous run that left source frozen + recovery record on disk.
-			const { modesPath } = sourceLockPaths(sourcePath, recoveryDir);
-			writeFileSync(
-				modesPath,
-				JSON.stringify({
-					version: 1,
-					sourcePath,
-					parentDir,
-					parentMode: 0o755,
-					files: [{ filePath: sourcePath, mode: 0o644 }],
-				}),
-			);
-			chmodSync(sourcePath, 0o444);
-			chmodSync(parentDir, 0o555);
-
-			const targetC = path.join(root, "dest-c/signoff.sqlite");
-			await adoptLocalDb({
-				sourceDir: d1Dir,
-				targetPath: targetC,
-				recoveryDir,
-				skipProcessCheck: true,
-			});
-			expect(existsSync(targetC)).toBe(true);
-			expect(existsSync(modesPath)).toBe(false);
-			expect(statSync(parentDir).mode & 0o777).toBe(0o755);
-			expect(statSync(sourcePath).mode & 0o777).toBe(0o644);
-
-			// 3. Injected chmod restore failure must fail the adoption and retain recovery instructions.
-			const targetD = path.join(root, "dest-d/signoff.sqlite");
-			let restoreAttempted = false;
+			// 2. SIGTERM unwinds cleanly: restores source modes AND releases BOTH source lock and target cutover lock, allowing immediate retry to same target.
+			const targetSig = path.join(root, "dest-sig/signoff.sqlite");
 			await expect(
 				adoptLocalDb({
 					sourceDir: d1Dir,
-					targetPath: targetD,
-					recoveryDir,
+					targetPath: targetSig,
+					skipProcessCheck: true,
+					onBeforeInstall: () => {
+						process.emit("SIGTERM");
+					},
+				}),
+			).rejects.toBeInstanceOf(AdoptionInterruptedError);
+			expect(existsSync(targetSig)).toBe(false);
+			expect(existsSync(cutoverLockPathFor(targetSig))).toBe(false);
+			expect(existsSync(p1.lockPath)).toBe(false);
+			expect(existsSync(p1.modesPath)).toBe(false);
+			expect(statSync(parentDir).mode & 0o777).toBe(0o755);
+			expect(statSync(sourcePath).mode & 0o777).toBe(0o644);
+
+			// Retry to the exact same destination succeeds cleanly.
+			await adoptLocalDb({
+				sourceDir: d1Dir,
+				targetPath: targetSig,
+				skipProcessCheck: true,
+			});
+			expect(existsSync(targetSig)).toBe(true);
+
+			// 3. Combined primary + restore failure surfaces BOTH errors and retains recovery record.
+			const targetCombo = path.join(root, "dest-combo/signoff.sqlite");
+			await expect(
+				adoptLocalDb({
+					sourceDir: d1Dir,
+					targetPath: targetCombo,
 					skipProcessCheck: true,
 					chmodImpl: (target, mode) => {
 						if ((mode & 0o200) !== 0) {
-							restoreAttempted = true;
-							throw new Error("EPERM simulated restore failure");
+							throw new Error("EPERM combo restore");
+						}
+						chmodSync(target, mode);
+					},
+					onBeforeInstall: () => {
+						throw new Error("simulated primary failure");
+					},
+				}),
+			).rejects.toThrow(
+				/simulated primary failure.*Failed to restore original source permissions/,
+			);
+			expect(existsSync(p1.modesPath)).toBe(true);
+			// Source-locked restoreFrozenSource recovers modes cleanly.
+			expect(restoreFrozenSource({ sourceDir: d1Dir })).toBe(true);
+			expect(existsSync(p1.modesPath)).toBe(false);
+			expect(statSync(parentDir).mode & 0o777).toBe(0o755);
+			expect(statSync(sourcePath).mode & 0o777).toBe(0o644);
+
+			// 4. Post-install restore failure surfaces error AND restoreFrozenSource succeeds WITHOUT deleting the installed target.
+			const targetPost = path.join(root, "dest-post/signoff.sqlite");
+			await expect(
+				adoptLocalDb({
+					sourceDir: d1Dir,
+					targetPath: targetPost,
+					skipProcessCheck: true,
+					chmodImpl: (target, mode) => {
+						if ((mode & 0o200) !== 0) {
+							throw new Error("EPERM post-install restore");
 						}
 						chmodSync(target, mode);
 					},
 				}),
 			).rejects.toThrow(/Failed to restore original source permissions/);
-			expect(restoreAttempted).toBe(true);
-			expect(existsSync(modesPath)).toBe(true);
-			// Restore for clean temp dir removal.
-			chmodSync(parentDir, 0o755);
-			chmodSync(sourcePath, 0o644);
+			expect(existsSync(targetPost)).toBe(true);
+			expect(existsSync(p1.modesPath)).toBe(true);
+			// Source-locked recovery restores modes while leaving installed target intact.
+			expect(restoreFrozenSource({ sourceDir: d1Dir })).toBe(true);
+			expect(existsSync(targetPost)).toBe(true);
+			expect(existsSync(p1.modesPath)).toBe(false);
+			expect(statSync(parentDir).mode & 0o777).toBe(0o755);
+			expect(statSync(sourcePath).mode & 0o777).toBe(0o644);
 		} finally {
 			try {
 				chmodSync(path.dirname(sourcePath), 0o755);
