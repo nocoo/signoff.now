@@ -18,16 +18,16 @@ index b6f289b2a322d8306ad89696a7802002a40f06fc..32dba8df32727b52f4e00a3052f3d7ba
 -export declare function MultiSelect({ label, options, value, defaultValue, onValueChange, query, defaultQuery, onQueryChange, open, defaultOpen, onOpenChange, filterOptions, loading, disabled, name, form, placeholder, searchPlaceholder, emptyLabel, loadingLabel, removeLabel, showChips, formatSelectionCount, className, }: MultiSelectProps): import("react").JSX.Element;
 +export declare function MultiSelect({ modal, label, options, value, defaultValue, onValueChange, query, defaultQuery, onQueryChange, open, defaultOpen, onOpenChange, filterOptions, loading, disabled, name, form, placeholder, searchPlaceholder, emptyLabel, loadingLabel, removeLabel, showChips, formatSelectionCount, className, }: MultiSelectProps): import("react").JSX.Element;
 diff --git a/dist/components/multi-select.js b/dist/components/multi-select.js
-index 1ad251d29e55cfb6334cf0c169c64fded89d8bac..8db2f2c1e55c35e3a4b8c00de2cc459935ea09b4 100644
+index 97e2056c206e3c2d001715065b1d567ae03632f1..f86c3e107f7007052d5e2a7fe35e0a66503a75ba 100644
 --- a/dist/components/multi-select.js
 +++ b/dist/components/multi-select.js
 @@ -9,7 +9,7 @@ import { Input as c } from "./input.js";
  import { Popover as ae, PopoverContent as oe, PopoverTrigger as se } from "./popover.js";
  import { jsx as l, jsxs as u } from "react/jsx-runtime";
  // src/components/multi-select.tsx
--function d({ label: d, options: f, value: p, defaultValue: m = [], onValueChange: h, query: g, defaultQuery: _ = "", onQueryChange: v, open: y, defaultOpen: ce = !1, onOpenChange: le, filterOptions: b = !0, loading: x = !1, disabled: S = !1, name: C, form: w, placeholder: T = "Select options", searchPlaceholder: E = "Search options…", emptyLabel: D = "No options found.", loadingLabel: ue = "Loading options…", removeLabel: de = "Remove", showChips: fe = !0, formatSelectionCount: O, className: pe }) {
-+function d({ modal = !1, label: d, options: f, value: p, defaultValue: m = [], onValueChange: h, query: g, defaultQuery: _ = "", onQueryChange: v, open: y, defaultOpen: ce = !1, onOpenChange: le, filterOptions: b = !0, loading: x = !1, disabled: S = !1, name: C, form: w, placeholder: T = "Select options", searchPlaceholder: E = "Search options…", emptyLabel: D = "No options found.", loadingLabel: ue = "Loading options…", removeLabel: de = "Remove", showChips: fe = !0, formatSelectionCount: O, className: pe }) {
- 	let [me, k] = r(m), [A, j] = r(_), [M, N] = r(ce), [P, F] = r(null), I = n(null), L = n(null), R = n(null), he = ie(R), z = n(null), B = n({
+-function d({ label: d, options: f, value: p, defaultValue: m = [], onValueChange: h, query: g, defaultQuery: _ = "", onQueryChange: v, open: y, defaultOpen: ce = !1, onOpenChange: le, filterOptions: b = !0, loading: x = !1, disabled: S = !1, name: C, form: w, placeholder: T = "Select options", searchPlaceholder: E = "Search options…", emptyLabel: D = "No options found.", loadingLabel: ue = "Loading options…", removeLabel: de = "Remove", showChips: et = !0, formatSelectionCount: O, className: tt }) {
++function d({ modal = !1, label: d, options: f, value: p, defaultValue: m = [], onValueChange: h, query: g, defaultQuery: _ = "", onQueryChange: v, open: y, defaultOpen: ce = !1, onOpenChange: le, filterOptions: b = !0, loading: x = !1, disabled: S = !1, name: C, form: w, placeholder: T = "Select options", searchPlaceholder: E = "Search options…", emptyLabel: D = "No options found.", loadingLabel: ue = "Loading options…", removeLabel: de = "Remove", showChips: et = !0, formatSelectionCount: O, className: tt }) {
+ 	let [nt, k] = r(m), [A, j] = r(_), [M, N] = r(ce), [P, F] = r(null), I = n(null), L = n(null), R = n(null), rt = ie(R), z = n(null), B = n({
  		value: p,
  		defaultValue: m,
 @@ -93,6 +93,7 @@ function d({ label: d, options: f, value: p, defaultValue: m = [], onValueChange
@@ -48,20 +48,21 @@ index 1ad251d29e55cfb6334cf0c169c64fded89d8bac..8db2f2c1e55c35e3a4b8c00de2cc4599
  					"aria-label": d,
  					onOpenAutoFocus: (e) => {
  						e.preventDefault(), I.current?.focus();
-@@ -126,6 +128,7 @@ function d({ label: d, options: f, value: p, defaultValue: m = [], onValueChange
- 					children: [
- 						/* @__PURE__ */ l(c, {
- 							ref: I,
-+							className: "shrink-0",
- 							role: "combobox",
- 							"aria-label": `${d}: search`,
- 							"aria-expanded": W,
-@@ -159,7 +162,7 @@ function d({ label: d, options: f, value: p, defaultValue: m = [], onValueChange
+@@ -133,7 +135,7 @@ function d({ label: d, options: f, value: p, defaultValue: m = [], onValueChange
+ 							"aria-controls": `${V}-list`,
+ 							"aria-activedescendant": !x && J >= 0 ? `${V}-option-${J}` : void 0,
+ 							placeholder: E,
+-							className: "rounded-basalt-sm",
++							className: "shrink-0 rounded-basalt-sm",
+ 							value: U,
+ 							onChange: (e) => {
+ 								g === void 0 && j(e.target.value), v?.(e.target.value), F(null);
+@@ -160,7 +162,7 @@ function d({ label: d, options: f, value: p, defaultValue: m = [], onValueChange
  							"aria-label": d,
  							"aria-multiselectable": "true",
  							"aria-busy": x,
--							className: "basalt-hover-list mt-basalt-space-lg max-h-basalt-60 overflow-y-auto",
-+							className: "basalt-hover-list mt-basalt-space-lg min-h-0 max-h-basalt-60 overflow-y-auto overscroll-contain",
+-							className: "basalt-hover-list mt-basalt-space-lg max-h-basalt-60 overflow-y-auto [--basalt-hover-radius:var(--basalt-radius-sm)]",
++							className: "basalt-hover-list mt-basalt-space-lg min-h-0 max-h-basalt-60 overflow-y-auto overscroll-contain [--basalt-hover-radius:var(--basalt-radius-sm)]",
  							children: !x && G.map((e, t) => /* @__PURE__ */ u("button", {
  								type: "button",
  								role: "option",
