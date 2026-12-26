@@ -44,13 +44,11 @@ export function AppShell() {
 				value={session.tenantId ?? ""}
 				onChange={switchTenant}
 				className="w-full"
-			>
-				{session.tenants.map((tenant) => (
-					<option key={tenant.id} value={tenant.id}>
-						{tenant.name}
-					</option>
-				))}
-			</SelectControl>
+				options={session.tenants.map((tenant) => ({
+					value: tenant.id,
+					label: tenant.name,
+				}))}
+			/>
 		) : undefined;
 
 	const lastWatchFeedbackSeq = useRef(0);

@@ -577,11 +577,12 @@ function DirectoryFilters({
 							onChange={(status) =>
 								vm.setFilter({ status: status as DirectoryFilter["status"] })
 							}
-						>
-							<option value="active">Active</option>
-							<option value="archived">Archived</option>
-							<option value="all">All</option>
-						</SelectControl>
+							options={[
+								{ value: "active", label: "Active" },
+								{ value: "archived", label: "Archived" },
+								{ value: "all", label: "All" },
+							]}
+						/>
 					</Field>
 				) : null}
 				{kind === "members" && !discovering ? (
@@ -589,15 +590,14 @@ function DirectoryFilters({
 						<SelectControl
 							value={vm.filter.teamId}
 							onChange={(teamId) => vm.setFilter({ teamId })}
-						>
-							<option value="">All teams</option>
-							{vm.data?.teams.map((team) => (
-								<option key={team.id} value={team.id}>
-									{team.name}
-									{team.archivedAt !== null ? " (archived)" : ""}
-								</option>
-							))}
-						</SelectControl>
+							options={[
+								{ value: "", label: "All teams" },
+								...(vm.data?.teams.map((team) => ({
+									value: team.id,
+									label: `${team.name}${team.archivedAt !== null ? " (archived)" : ""}`,
+								})) ?? []),
+							]}
+						/>
 					</Field>
 				) : null}
 				{kind !== "tags" && !discovering ? (
@@ -605,15 +605,14 @@ function DirectoryFilters({
 						<SelectControl
 							value={vm.filter.tagId}
 							onChange={(tagId) => vm.setFilter({ tagId })}
-						>
-							<option value="">All tags</option>
-							{vm.data?.tags.map((tag) => (
-								<option key={tag.id} value={tag.id}>
-									{tag.name}
-									{tag.archivedAt !== null ? " (archived)" : ""}
-								</option>
-							))}
-						</SelectControl>
+							options={[
+								{ value: "", label: "All tags" },
+								...(vm.data?.tags.map((tag) => ({
+									value: tag.id,
+									label: `${tag.name}${tag.archivedAt !== null ? " (archived)" : ""}`,
+								})) ?? []),
+							]}
+						/>
 					</Field>
 				) : null}
 				<Button variant="ghost" size="sm" onClick={vm.resetFilter}>

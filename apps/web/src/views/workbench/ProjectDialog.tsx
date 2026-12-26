@@ -73,12 +73,15 @@ export function ProjectDialog({
 								value="ado"
 								onChange={() => vm.setField("provider", "ado")}
 								disabled={busy}
-							>
-								<option value="ado">Azure DevOps</option>
-								<option value="github" disabled>
-									GitHub · coming later
-								</option>
-							</SelectControl>
+								options={[
+									{ value: "ado", label: "Azure DevOps" },
+									{
+										value: "github",
+										label: "GitHub · coming later",
+										disabled: true,
+									},
+								]}
+							/>
 						</Field>
 						<Field
 							label="Display name"

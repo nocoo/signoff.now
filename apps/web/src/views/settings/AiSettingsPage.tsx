@@ -186,14 +186,17 @@ function MagpieSection({
 					onChange={vm.selectMagpiePreset}
 					disabled={Boolean(vm.busy)}
 					className="w-full sm:w-80"
-				>
-					{vm.presets.map((preset) => (
-						<option key={preset} value={preset}>
-							{preset}
-						</option>
-					))}
-					<option value={CUSTOM_MAGPIE_GROUP}>Custom group or model…</option>
-				</SelectControl>
+					options={[
+						...vm.presets.map((preset) => ({
+							value: preset,
+							label: preset,
+						})),
+						{
+							value: CUSTOM_MAGPIE_GROUP,
+							label: "Custom group or model…",
+						},
+					]}
+				/>
 			</Field>
 			{vm.magpiePreset === CUSTOM_MAGPIE_GROUP && (
 				<Field label="Custom Magpie group" htmlFor="magpie-custom-group">

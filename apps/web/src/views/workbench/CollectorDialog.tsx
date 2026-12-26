@@ -209,6 +209,7 @@ export function RefreshCooldown({ vm }: { vm: WorkbenchViewModel }) {
 					</Label>
 					<SelectControl
 						id={`${intervalId}-${setting.kind}`}
+						size="sm"
 						aria-label={
 							setting.kind === "list"
 								? "Project discovery cooldown"
@@ -221,14 +222,12 @@ export function RefreshCooldown({ vm }: { vm: WorkbenchViewModel }) {
 						onChange={(value) =>
 							void vm.setRefreshCooldown(setting.kind, Number(value))
 						}
-						className="h-8 w-28 text-xs"
-					>
-						{REFRESH_INTERVALS.map((seconds) => (
-							<option key={seconds} value={seconds}>
-								{seconds === 0 ? "Manual" : `${seconds / 60} min`}
-							</option>
-						))}
-					</SelectControl>
+						className="w-28"
+						options={REFRESH_INTERVALS.map((seconds) => ({
+							value: String(seconds),
+							label: seconds === 0 ? "Manual" : `${seconds / 60} min`,
+						}))}
+					/>
 				</div>
 			))}
 			<p

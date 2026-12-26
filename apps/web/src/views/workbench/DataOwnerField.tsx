@@ -28,19 +28,20 @@ export function DataOwnerField({
 			<span>Data owner</span>
 			{admin ? (
 				<SelectControl
+					size="sm"
 					aria-label={`Data owner for ${project.name}`}
-					className="h-8 w-56 text-xs"
+					className="w-56"
 					value={project.dataOwner ?? ""}
 					disabled={owners.busy !== null}
 					onChange={(value) => void owners.assign(project.id, value || null)}
-				>
-					<option value="">No data owner</option>
-					{choices.map((principal) => (
-						<option key={principal} value={principal}>
-							{ownerLabel(principal)}
-						</option>
-					))}
-				</SelectControl>
+					options={[
+						{ value: "", label: "No data owner" },
+						...choices.map((principal) => ({
+							value: principal,
+							label: ownerLabel(principal),
+						})),
+					]}
+				/>
 			) : (
 				<span className="text-basalt-foreground">
 					{ownerLabel(project.dataOwner)}

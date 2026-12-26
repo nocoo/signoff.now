@@ -34,14 +34,14 @@ export function RepositoryFilters({ vm }: { vm: WorkbenchViewModel }) {
 					<SelectControl
 						value={vm.filter.organization}
 						onChange={(organization) => vm.setFilter({ organization })}
-					>
-						<option value="">All organizations</option>
-						{vm.organizations.map((organization) => (
-							<option key={organization} value={organization}>
-								{organization}
-							</option>
-						))}
-					</SelectControl>
+						options={[
+							{ value: "", label: "All organizations" },
+							...vm.organizations.map((organization) => ({
+								value: organization,
+								label: organization,
+							})),
+						]}
+					/>
 				</ScopeField>
 				<ScopeField
 					label="Project"
@@ -50,15 +50,14 @@ export function RepositoryFilters({ vm }: { vm: WorkbenchViewModel }) {
 					<SelectControl
 						value={vm.filter.projectId}
 						onChange={(projectId) => vm.setFilter({ projectId })}
-					>
-						<option value="">All projects</option>
-						{vm.projectOptions.map(({ project }) => (
-							<option key={project.id} value={project.id}>
-								{project.projectKey}
-								{!vm.filter.organization ? ` · ${project.organization}` : ""}
-							</option>
-						))}
-					</SelectControl>
+						options={[
+							{ value: "", label: "All projects" },
+							...vm.projectOptions.map(({ project }) => ({
+								value: project.id,
+								label: `${project.projectKey}${!vm.filter.organization ? ` · ${project.organization}` : ""}`,
+							})),
+						]}
+					/>
 				</ScopeField>
 				<div className="col-span-2 lg:col-span-1">
 					<ScopeField
@@ -71,22 +70,23 @@ export function RepositoryFilters({ vm }: { vm: WorkbenchViewModel }) {
 								(unavailableRepository ? "unavailable" : "")
 							}
 							onChange={vm.selectRepository}
-						>
-							<option value="">All repositories</option>
-							{unavailableRepository ? (
-								<option value="unavailable" disabled>
-									Selected repository unavailable
-								</option>
-							) : null}
-							{vm.repositories.map((repository) => (
-								<option key={repository.key} value={repository.key}>
-									{repository.name}
-									{!vm.filter.projectId
-										? ` · ${repository.project.organization} / ${repository.project.projectKey}`
-										: ""}
-								</option>
-							))}
-						</SelectControl>
+							options={[
+								{ value: "", label: "All repositories" },
+								...(unavailableRepository
+									? [
+											{
+												value: "unavailable",
+												label: "Selected repository unavailable",
+												disabled: true,
+											},
+										]
+									: []),
+								...vm.repositories.map((repository) => ({
+									value: repository.key,
+									label: `${repository.name}${!vm.filter.projectId ? ` · ${repository.project.organization} / ${repository.project.projectKey}` : ""}`,
+								})),
+							]}
+						/>
 					</ScopeField>
 				</div>
 			</div>

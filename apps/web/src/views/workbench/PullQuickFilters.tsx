@@ -238,6 +238,7 @@ export function PullQuickFilters({
 						)}
 					/>
 					<SelectControl
+						size="sm"
 						aria-label="Detailed readiness"
 						disabled={historical}
 						value={detailed ? filter.status : "all"}
@@ -245,16 +246,17 @@ export function PullQuickFilters({
 							vm.setFilter({ status: status as typeof filter.status })
 						}
 						className={cn(
-							"h-8 w-auto min-w-20 shrink-0 border-transparent bg-transparent px-2 text-basalt-xs shadow-none",
+							"w-auto min-w-20 shrink-0 border-transparent bg-transparent text-basalt-xs shadow-none",
 							detailed &&
 								"border-basalt-warning/30 bg-basalt-warning/10 text-basalt-warning",
 						)}
 						contentClassName="[&_[role=option]]:text-xs"
-					>
-						<option value="all">More</option>
-						<option value="error">Error</option>
-						<option value="unknown">Unknown / incomplete</option>
-					</SelectControl>
+						options={[
+							{ value: "all", label: "More" },
+							{ value: "error", label: "Error" },
+							{ value: "unknown", label: "Unknown / incomplete" },
+						]}
+					/>
 				</fieldset>
 			</div>
 		</section>

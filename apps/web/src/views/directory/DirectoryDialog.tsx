@@ -61,16 +61,16 @@ export function DirectoryDialog({ vm }: { vm: DirectoryViewModel }) {
 								value={editor.id ?? ""}
 								disabled={vm.busy}
 								onChange={(id) => vm.chooseFollowMember(id || null)}
-							>
-								<option value="">New member</option>
-								{data.members
-									.filter((member) => member.archivedAt === null)
-									.map((member) => (
-										<option key={member.id} value={member.id}>
-											{member.name}
-										</option>
-									))}
-							</SelectControl>
+								options={[
+									{ value: "", label: "New member" },
+									...data.members
+										.filter((member) => member.archivedAt === null)
+										.map((member) => ({
+											value: member.id,
+											label: member.name,
+										})),
+								]}
+							/>
 						</Field>
 					) : null}
 

@@ -1,4 +1,4 @@
-import { Badge, Button, Checkbox, LayerCard } from "@nocoo/basalt";
+import { Badge, Button, Checkbox, Label, LayerCard } from "@nocoo/basalt";
 import {
 	ExternalLink,
 	History,
@@ -246,30 +246,30 @@ function MachineWorkspace({
 			<div className="flex shrink-0 flex-wrap items-center gap-2 border-b border-basalt-border px-3 py-2">
 				<Network className="h-4 w-4 text-basalt-primary" aria-hidden />
 				<SelectControl
+					size="sm"
 					aria-label="State machine project"
 					value={scope.projectId}
 					onChange={(id) => onScope(id, null)}
-					className="h-8 w-0 min-w-24 flex-1 text-xs md:max-w-56"
-				>
-					{workbench.projects.map((p) => (
-						<option key={p.project.id} value={p.project.id}>
-							{p.project.name}
-						</option>
-					))}
-				</SelectControl>
+					className="w-0 min-w-24 flex-1 md:max-w-56"
+					options={workbench.projects.map((p) => ({
+						value: p.project.id,
+						label: p.project.name,
+					}))}
+				/>
 				<SelectControl
+					size="sm"
 					aria-label="State machine repository"
 					value={scope.repositoryId ?? ""}
 					onChange={(id) => onScope(scope.projectId, id || null)}
-					className="h-8 w-0 min-w-24 flex-1 text-xs md:max-w-60"
-				>
-					<option value="">Project default</option>
-					{page?.repositories.map((r) => (
-						<option key={r.id} value={r.id}>
-							{r.name}
-						</option>
-					))}
-				</SelectControl>
+					className="w-0 min-w-24 flex-1 md:max-w-60"
+					options={[
+						{ value: "", label: "Project default" },
+						...(page?.repositories.map((r) => ({
+							value: r.id,
+							label: r.name,
+						})) ?? []),
+					]}
+				/>
 				{!!page && (
 					<Button asChild variant="ghost" size="sm" className="ml-auto">
 						<Link
@@ -375,9 +375,9 @@ function MachineWorkspace({
 									<History size={13} />
 									Transitions
 								</Button>
-								<label
+								<Label
 									htmlFor="machine-all-gates"
-									className="flex items-center gap-1 px-1 text-basalt-xs"
+									className="flex items-center gap-1 px-1 text-basalt-xs font-normal"
 								>
 									<Checkbox
 										id="machine-all-gates"
@@ -389,7 +389,7 @@ function MachineWorkspace({
 										}
 									/>
 									All gates
-								</label>
+								</Label>
 							</div>
 						}
 					/>

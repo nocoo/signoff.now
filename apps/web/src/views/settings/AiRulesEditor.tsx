@@ -17,14 +17,14 @@ export function AiRulesEditor() {
 					onChange={vm.select}
 					disabled={vm.busy}
 					className="w-72"
-				>
-					<option value="common">General / common sense</option>
-					{vm.rules.data?.projects.map((p) => (
-						<option key={p.id} value={p.id}>
-							{p.name}
-						</option>
-					))}
-				</SelectControl>
+					options={[
+						{ value: "common", label: "General / common sense" },
+						...(vm.rules.data?.projects.map((p) => ({
+							value: p.id,
+							label: p.name,
+						})) ?? []),
+					]}
+				/>
 			</div>
 			<p className="text-sm text-basalt-muted-foreground">
 				Explain what the PR developer should do next. Project rules add context

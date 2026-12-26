@@ -24,18 +24,17 @@ export function AiScheduleSettings({
 				</Label>
 				<SelectControl
 					id={id}
+					size="sm"
 					aria-label="Jev evaluation cooldown"
 					value={String(vm.data?.cooldownSeconds ?? 300)}
 					disabled={!vm.data || vm.saving}
 					onChange={(value) => void vm.save(Number(value))}
-					className="h-8 w-28 text-xs"
-				>
-					{[60, 120, 300, 600, 900, 1800, 3600].map((seconds) => (
-						<option key={seconds} value={seconds}>
-							{seconds / 60} min
-						</option>
-					))}
-				</SelectControl>
+					className="w-28"
+					options={[60, 120, 300, 600, 900, 1800, 3600].map((seconds) => ({
+						value: String(seconds),
+						label: `${seconds / 60} min`,
+					}))}
+				/>
 			</div>
 			<p className="text-xs text-basalt-muted-foreground">
 				Changed watched PRs are evaluated individually in the background.

@@ -67,13 +67,11 @@ export default function PolicyInstructionsPage() {
 						if (next) void navigate(policyHref(next));
 					}}
 					className="w-72"
-				>
-					{projects.map((p) => (
-						<option key={p.id} value={p.id}>
-							{p.name}
-						</option>
-					))}
-				</SelectControl>
+					options={projects.map((p) => ({
+						value: p.id,
+						label: p.name,
+					}))}
+				/>
 			</div>
 			{projectId ? (
 				<PolicyEditor
@@ -111,14 +109,14 @@ function PolicyEditor({
 					value={scope.repositoryId ?? "project"}
 					onChange={(v) => onRepository(v === "project" ? null : v)}
 					className="w-72"
-				>
-					<option value="project">Project default</option>
-					{page?.repositories.map((r) => (
-						<option key={r.id} value={r.id}>
-							{r.name}
-						</option>
-					))}
-				</SelectControl>
+					options={[
+						{ value: "project", label: "Project default" },
+						...(page?.repositories.map((r) => ({
+							value: r.id,
+							label: r.name,
+						})) ?? []),
+					]}
+				/>
 				{Boolean(page?.inherited) && <Badge>Inherited from project</Badge>}
 				<Button
 					variant="outline"

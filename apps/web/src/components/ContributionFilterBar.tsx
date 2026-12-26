@@ -1,4 +1,4 @@
-import { Button, Field, Input, LayerCard, Switch } from "@nocoo/basalt";
+import { Button, Field, Input, Label, LayerCard, Switch } from "@nocoo/basalt";
 import {
 	MultiSelect,
 	type MultiSelectOption,
@@ -195,10 +195,11 @@ export function ContributionFilterBar({
 						onChange={(value) =>
 							setFilters({ audience: value as ContributionFilters["audience"] })
 						}
-					>
-						<option value="all">All authors</option>
-						<option value="followed">Followed members</option>
-					</SelectControl>
+						options={[
+							{ value: "all", label: "All authors" },
+							{ value: "followed", label: "Followed members" },
+						]}
+					/>
 				</Field>
 				<Field label="PR states" className="w-48">
 					<MultiSelect
@@ -227,12 +228,12 @@ export function ContributionFilterBar({
 						onCheckedChange={(includeDraft) => setFilters({ includeDraft })}
 						size="sm"
 					/>
-					<label
+					<Label
 						htmlFor={`contribution-drafts-${withDates ? "dates" : "all"}`}
-						className="text-xs"
+						className="text-xs font-normal"
 					>
 						Include drafts
-					</label>
+					</Label>
 				</div>
 				<Button
 					variant="ghost"

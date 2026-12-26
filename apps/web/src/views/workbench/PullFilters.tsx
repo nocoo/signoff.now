@@ -57,11 +57,12 @@ export function PullFilters({
 						onChange={(draft) =>
 							vm.setFilter({ draft: draft as PullFilter["draft"] })
 						}
-					>
-						<option value="exclude">Exclude drafts</option>
-						<option value="include">Include drafts</option>
-						<option value="only">Drafts only</option>
-					</SelectControl>
+						options={[
+							{ value: "exclude", label: "Exclude drafts" },
+							{ value: "include", label: "Include drafts" },
+							{ value: "only", label: "Drafts only" },
+						]}
+					/>
 				</Field>
 				<div className="relative">
 					<Field label="Authors">

@@ -250,15 +250,11 @@ function ContributorReport({ report }: { report: ContributionReport }) {
 						value={member.key}
 						onChange={select}
 						className="w-64 max-w-full"
-					>
-						{report.members.map((person) => (
-							<option key={person.key} value={person.key}>
-								{person.name}
-								{person.memberId ? " · Followed" : ""} ·{" "}
-								{person.total.toLocaleString()} PRs
-							</option>
-						))}
-					</SelectControl>
+						options={report.members.map((person) => ({
+							value: person.key,
+							label: `${person.name}${person.memberId ? " · Followed" : ""} · ${person.total.toLocaleString()} PRs`,
+						}))}
+					/>
 				) : null}
 			</LayerCard.Header>
 			{member ? (
@@ -372,13 +368,11 @@ function RepositoryReport({ report }: { report: ContributionReport }) {
 							setPage(1);
 						}}
 						className="w-64 max-w-full"
-					>
-						{report.repositories.map((repo) => (
-							<option key={repo.key} value={repo.key}>
-								{repo.name} · {repo.total.toLocaleString()} PRs
-							</option>
-						))}
-					</SelectControl>
+						options={report.repositories.map((repo) => ({
+							value: repo.key,
+							label: `${repo.name} · ${repo.total.toLocaleString()} PRs`,
+						}))}
+					/>
 				) : null}
 			</LayerCard.Header>
 			{repository ? (
