@@ -546,7 +546,7 @@ function DirectoryFilters({
 		>
 			{kind === "members" ? (
 				<SegmentControl
-					legend={<span className="sr-only">Member view</span>}
+					aria-label="Member view"
 					value={vm.filter.view}
 					onValueChange={(value) =>
 						vm.setFilter({ view: value as DirectoryFilter["view"] })

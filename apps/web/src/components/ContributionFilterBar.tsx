@@ -154,7 +154,6 @@ export function ContributionFilterBar({
 					<Field key={field} label={label} className="min-w-0">
 						<MultiSelect
 							showChips={false}
-							className="space-y-0 [&>button]:px-3 [&>button]:font-normal [&>button>svg]:opacity-50"
 							label={label}
 							placeholder={`All ${label.toLowerCase()}`}
 							options={retainSelected(options, filters[field])}
@@ -204,7 +203,6 @@ export function ContributionFilterBar({
 				<Field label="PR states" className="w-48">
 					<MultiSelect
 						showChips={false}
-						className="space-y-0 [&>button]:px-3 [&>button]:font-normal [&>button>svg]:opacity-50"
 						label="PR states"
 						placeholder="All states"
 						options={[

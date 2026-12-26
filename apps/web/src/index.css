@@ -51,7 +51,7 @@
 		@apply list-none pl-0;
 	}
 	.pull-markdown input[type="checkbox"] {
-		@apply mr-1.5;
+		@apply mr-2;
 	}
 	.pull-markdown a {
 		@apply text-basalt-primary underline underline-offset-2;
@@ -60,7 +60,7 @@
 		@apply border-l-2 border-basalt-border pl-4;
 	}
 	.pull-markdown code {
-		@apply rounded bg-basalt-muted px-1 py-0.5 font-mono text-xs text-basalt-foreground;
+		@apply rounded-basalt-xs bg-basalt-muted px-1 font-mono text-xs text-basalt-foreground;
 	}
 	.pull-markdown pre {
 		@apply overflow-x-auto rounded-basalt-md bg-basalt-muted p-3;
@@ -73,19 +73,5 @@
 	}
 	.pull-markdown hr {
 		@apply border-basalt-border;
-	}
-
-	body[data-scroll-locked] [data-basalt-sidebar],
-	body[data-scroll-locked] [data-slot="sidebar-nav"] {
-		isolation: auto;
-	}
-
-	body[data-scroll-locked] [data-slot="sidebar-search"] {
-		background-color: transparent;
-		transition: none;
-	}
-
-	body[data-scroll-locked] [data-slot="sidebar-search"] kbd {
-		opacity: 0;
 	}
 }

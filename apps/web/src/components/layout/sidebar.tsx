@@ -84,7 +84,6 @@ const SidebarQuickSearch = memo(({ source }: { source: "cli" | "demo" }) => {
 				shortcut="⌘K"
 				registerShortcut
 				aria-label="Quick search cached PRs"
-				className="bg-basalt-muted/50 [&_kbd]:bg-transparent"
 				onClick={() => setSearchOpen(true)}
 			>
 				Search PRs…
@@ -167,7 +166,7 @@ export function Sidebar({
 				))}
 			</SidebarNav>
 			<SidebarFooter
-				className={cn("gap-1.5 pt-1 pb-2 md:pb-3", !railCollapsed && "px-2.5")}
+				className={cn("gap-2 pt-1 pb-2 md:pb-3", !railCollapsed && "px-3")}
 			>
 				{!railCollapsed && tenantSwitcher}
 				{railCollapsed ? (

@@ -16,7 +16,6 @@ import {
 	AppSkipLink,
 	AppShell as BasaltAppShell,
 } from "@nocoo/basalt/components/app-shell";
-import { Breadcrumbs } from "@nocoo/basalt/components/breadcrumbs";
 import { useEffect, useRef, useState } from "react";
 import { Outlet, useLocation } from "react-router";
 import { SelectControl } from "@/components/SelectControl";
@@ -112,25 +111,20 @@ export function AppShell() {
 			<AppMain tabIndex={-1}>
 				<AppHeader
 					leading={
-						<>
-							{isMobile ? (
-								<AppHeaderMenuButton
-									ref={menuRef}
-									aria-controls="signoff-navigation"
-									onClick={() => setMobileOpen(true)}
-								/>
-							) : null}
-							<Breadcrumbs
-								items={trail}
-								className="min-w-0 [&>span]:min-w-0 [&>span>span]:truncate [&_svg]:shrink-0"
+						isMobile ? (
+							<AppHeaderMenuButton
+								ref={menuRef}
+								aria-controls="signoff-navigation"
+								onClick={() => setMobileOpen(true)}
 							/>
-						</>
+						) : undefined
 					}
+					breadcrumbs={trail}
 					actions={
 						<>
 							<SegmentControl
-								legend="Data source"
-								className="mr-2 [&>legend]:sr-only [&_[data-slot=segment-control-viewport]]:overflow-visible [&_[data-slot=segment-control-viewport]]:pb-0"
+								aria-label="Data source"
+								className="mr-2"
 								value={vm.filter.source}
 								onValueChange={(source) =>
 									vm.setFilter({ source: source as PullFilter["source"] })
