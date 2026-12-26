@@ -155,7 +155,7 @@ function GroupSummary({
 					</span>
 					<span className="tabular-nums">{collectorSchedule(group, now)}</span>
 				</div>
-				<div className="grid gap-x-4 gap-y-1 text-[11px] font-normal sm:grid-cols-2">
+				<div className="grid gap-x-4 gap-y-1 text-basalt-xs font-normal sm:grid-cols-2">
 					<span>Last finished: {collectorTime(group.lastCompletedAt)}</span>
 					<span>
 						Next:{" "}

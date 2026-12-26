@@ -182,7 +182,7 @@ export function ProjectsPage() {
 								padding="none"
 								aria-label={`${project.name} project`}
 							>
-								<LayerCard.Header className="items-center">
+								<LayerCard.Header>
 									<div className="flex min-w-0 items-center gap-3">
 										<span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-basalt-md bg-basalt-primary/10 text-basalt-primary">
 											<Boxes
@@ -200,7 +200,7 @@ export function ProjectsPage() {
 													{project.name}
 												</Link>
 											</h2>
-											<p className="mt-1 truncate text-[11px]">
+											<p className="mt-1 truncate text-basalt-xs">
 												{project.organization} / {project.projectKey}
 											</p>
 										</div>
@@ -230,7 +230,7 @@ export function ProjectsPage() {
 									<p className="text-xs leading-5 text-basalt-muted-foreground">
 										{project.description || "No description added."}
 									</p>
-									<p className="text-[11px] text-basalt-muted-foreground break-words">
+									<p className="text-basalt-xs text-basalt-muted-foreground break-words">
 										Scope:{" "}
 										{project.repositories?.length
 											? project.repositories.join(", ")
@@ -270,7 +270,7 @@ export function ProjectsPage() {
 												>
 													{metric.count.toLocaleString()}
 												</p>
-												<p className="mt-1 text-[11px] text-basalt-muted-foreground">
+												<p className="mt-1 text-basalt-xs text-basalt-muted-foreground">
 													{metric.label}
 												</p>
 											</div>
@@ -290,7 +290,7 @@ export function ProjectsPage() {
 										heightClass="h-1.5"
 										gapClass="gap-0"
 									/>
-									<div className="flex flex-wrap items-center gap-1.5 text-[11px] text-basalt-muted-foreground">
+									<div className="flex flex-wrap items-center gap-2 text-basalt-xs text-basalt-muted-foreground">
 										<GitBranch className="mr-1 h-3.5 w-3.5" aria-hidden />
 										{repositories.length ? (
 											repositories.map((repository) => (
@@ -298,7 +298,7 @@ export function ProjectsPage() {
 													key={repository.key}
 													variant="outline"
 													size="sm"
-													className="h-auto px-2 py-1 text-[11px] font-normal"
+													className="text-basalt-xs font-normal"
 													asChild
 												>
 													<Link
@@ -332,7 +332,7 @@ export function ProjectsPage() {
 									/>
 								</LayerCard.Body>
 								<ProjectScanStatus project={project} job={job} />
-								<LayerCard.Footer className="flex-wrap justify-between gap-2">
+								<LayerCard.Footer className="justify-between">
 									<div className="flex items-center gap-1">
 										<Button variant="ghost" size="sm" asChild>
 											<Link
@@ -406,12 +406,12 @@ export function ProjectsPage() {
 									<div className="flex min-w-0 items-start gap-3">
 										{scan.state === "complete" ? (
 											<Check
-												className="mt-0.5 h-4 w-4 shrink-0 text-basalt-success"
+												className="mt-1 h-4 w-4 shrink-0 text-basalt-success"
 												aria-hidden
 											/>
 										) : (
 											<CircleAlert
-												className="mt-0.5 h-4 w-4 shrink-0 text-basalt-warning"
+												className="mt-1 h-4 w-4 shrink-0 text-basalt-warning"
 												aria-hidden
 											/>
 										)}
@@ -430,7 +430,7 @@ export function ProjectsPage() {
 											</p>
 										</div>
 									</div>
-									<span className="shrink-0 text-[11px] text-basalt-muted-foreground">
+									<span className="shrink-0 text-basalt-xs text-basalt-muted-foreground">
 										{relativeTime(scan.completedAt)}
 									</span>
 								</div>
@@ -472,9 +472,7 @@ export function ProjectsPage() {
 						</AlertDialogDescription>
 					</AlertDialogHeader>
 					{vm.mutationError ? (
-						<AlertBanner variant="error" className="mt-4">
-							{vm.mutationError}
-						</AlertBanner>
+						<AlertBanner variant="error">{vm.mutationError}</AlertBanner>
 					) : null}
 					<AlertDialogFooter>
 						<AlertDialogCancel disabled={Boolean(vm.busy)}>
@@ -524,9 +522,9 @@ function ProjectScanStatus({
 	const label = job ? jobLabels[job.state] : labels[project.scanState];
 	const Icon = project.scanState === "complete" ? Check : CircleAlert;
 	return (
-		<LayerCard.Well className="py-3">
-			<div className="flex flex-wrap items-center justify-between gap-2 text-[11px] text-basalt-muted-foreground">
-				<span className="inline-flex items-center gap-1.5">
+		<LayerCard.Well>
+			<div className="flex flex-wrap items-center justify-between gap-2 text-basalt-xs text-basalt-muted-foreground">
+				<span className="inline-flex items-center gap-2">
 					<Icon className="h-3.5 w-3.5" aria-hidden />
 					{label}
 				</span>

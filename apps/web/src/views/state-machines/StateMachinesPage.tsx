@@ -243,7 +243,7 @@ function MachineWorkspace({
 	return (
 		<div className="machine-workspace absolute inset-0 flex min-h-0 flex-col overflow-hidden text-xs">
 			<h1 className="sr-only">State machines</h1>
-			<div className="flex shrink-0 flex-wrap items-center gap-2 border-b border-basalt-border px-3 py-1.5">
+			<div className="flex shrink-0 flex-wrap items-center gap-2 border-b border-basalt-border px-3 py-2">
 				<Network className="h-4 w-4 text-basalt-primary" aria-hidden />
 				<SelectControl
 					aria-label="State machine project"
@@ -271,12 +271,7 @@ function MachineWorkspace({
 					))}
 				</SelectControl>
 				{!!page && (
-					<Button
-						asChild
-						variant="ghost"
-						size="sm"
-						className="ml-auto h-8 text-xs"
-					>
+					<Button asChild variant="ghost" size="sm" className="ml-auto">
 						<Link
 							to={policyHref(
 								page.project,
@@ -291,7 +286,6 @@ function MachineWorkspace({
 				<Button
 					size="sm"
 					variant="ghost"
-					className="h-8 text-xs"
 					onClick={() =>
 						void Promise.allSettled([
 							query.reload(),
@@ -324,7 +318,7 @@ function MachineWorkspace({
 				<AlertBanner variant="error">{query.error || detail.error}</AlertBanner>
 			)}
 			{!!pull && (
-				<div className="flex shrink-0 flex-wrap items-center gap-2 border-b border-basalt-border px-3 py-1.5 text-[11px]">
+				<div className="flex shrink-0 flex-wrap items-center gap-2 border-b border-basalt-border px-3 py-2 text-basalt-xs">
 					<Badge>
 						{pull.readiness.previous
 							? `Previous: ${pull.readiness.previous.kind}`
@@ -362,10 +356,9 @@ function MachineWorkspace({
 							option("tab", mode === "observed" ? "history" : "inspect");
 						}}
 						toolbar={
-							<div className="flex flex-wrap items-center gap-1 rounded-lg border border-basalt-border bg-basalt-card/95 p-1 shadow-sm">
+							<div className="flex flex-wrap items-center gap-1 rounded-basalt-lg border border-basalt-border bg-basalt-popover p-1 shadow-basalt-floating">
 								<Button
 									size="sm"
-									className="h-7 px-2 text-xs"
 									variant={mode === "model" ? "secondary" : "ghost"}
 									aria-pressed={mode === "model"}
 									onClick={() => option("view", null)}
@@ -375,7 +368,6 @@ function MachineWorkspace({
 								</Button>
 								<Button
 									size="sm"
-									className="h-7 px-2 text-xs"
 									variant={mode === "observed" ? "secondary" : "ghost"}
 									aria-pressed={mode === "observed"}
 									onClick={() => option("view", "transitions")}
@@ -385,7 +377,7 @@ function MachineWorkspace({
 								</Button>
 								<label
 									htmlFor="machine-all-gates"
-									className="flex items-center gap-1 px-1 text-[11px]"
+									className="flex items-center gap-1 px-1 text-basalt-xs"
 								>
 									<Checkbox
 										id="machine-all-gates"
@@ -415,9 +407,8 @@ function MachineWorkspace({
 											: "Evidence inspector"}
 								</h2>
 								<Button
-									size="icon"
+									size="icon-sm"
 									variant="ghost"
-									className="h-7 w-7"
 									aria-label="Close inspector"
 									onClick={() => option("tab", null)}
 								>

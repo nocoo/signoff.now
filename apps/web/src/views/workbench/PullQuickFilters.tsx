@@ -104,7 +104,7 @@ function FilterChip({
 			title={title}
 			onClick={onClick}
 			className={cn(
-				"h-8 shrink-0 gap-1.5 whitespace-nowrap border border-transparent px-2 text-[11px] hover:bg-current/5 aria-pressed:border-current/30 aria-pressed:bg-current/10",
+				"h-8 shrink-0 gap-2 whitespace-nowrap border border-transparent px-2 text-basalt-xs hover:bg-current/5 aria-pressed:border-current/30 aria-pressed:bg-current/10",
 				color,
 			)}
 		>
@@ -113,7 +113,7 @@ function FilterChip({
 				{label}
 			</span>
 			{count !== undefined ? (
-				<span className="font-mono text-[11px] tabular-nums opacity-80">
+				<span className="font-mono text-basalt-xs tabular-nums opacity-80">
 					{count === null ? "—" : count.toLocaleString()}
 				</span>
 			) : null}
@@ -140,7 +140,7 @@ export function PullQuickFilters({
 			<div className="flex w-max min-w-full items-center gap-2">
 				<fieldset
 					aria-label="PR state: choose one"
-					className="flex shrink-0 items-center gap-0.5"
+					className="flex shrink-0 items-center gap-1"
 				>
 					{states.map(([state, label, Icon, color]) => (
 						<FilterChip
@@ -179,7 +179,7 @@ export function PullQuickFilters({
 				</fieldset>
 				<fieldset
 					aria-label="Watch status: optional, choose one"
-					className="flex shrink-0 items-center gap-0.5 border-l border-basalt-border pl-2"
+					className="flex shrink-0 items-center gap-1 border-l border-basalt-border pl-2"
 				>
 					{watches.map(([watching, label, Icon, color]) => (
 						<FilterChip
@@ -205,7 +205,7 @@ export function PullQuickFilters({
 				</fieldset>
 				<fieldset
 					aria-label="Open PR readiness: optional, choose one"
-					className="flex shrink-0 items-center gap-0.5 border-l border-basalt-border pl-2"
+					className="flex shrink-0 items-center gap-1 border-l border-basalt-border pl-2"
 				>
 					{readiness.map(([status, label, Icon, color]) => (
 						<FilterChip
@@ -245,7 +245,7 @@ export function PullQuickFilters({
 							vm.setFilter({ status: status as typeof filter.status })
 						}
 						className={cn(
-							"h-8 w-auto min-w-20 shrink-0 border-transparent bg-transparent px-2 text-[11px] shadow-none",
+							"h-8 w-auto min-w-20 shrink-0 border-transparent bg-transparent px-2 text-basalt-xs shadow-none",
 							detailed &&
 								"border-basalt-warning/30 bg-basalt-warning/10 text-basalt-warning",
 						)}

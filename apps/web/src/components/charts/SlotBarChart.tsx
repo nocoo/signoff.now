@@ -18,7 +18,7 @@ export function SlotBarChart({
 	items,
 	ariaLabel,
 	heightClass = "h-2",
-	gapClass = "gap-0.5",
+	gapClass = "gap-1",
 	className,
 }: SlotBarChartProps) {
 	if (items.length === 0) {

@@ -155,7 +155,7 @@ export function RepositoryScopeLinks({
 				rel="noopener noreferrer"
 				aria-label={`Open ${kind} ${label} (new tab)`}
 				title={`Open ${kind} ${label} (new tab)`}
-				className="rounded-sm underline-offset-4 hover:text-basalt-primary hover:underline focus-visible:outline-2 focus-visible:outline-basalt-ring"
+				className="rounded-basalt-sm underline-offset-4 hover:text-basalt-primary hover:underline focus-visible:outline-2 focus-visible:outline-basalt-ring"
 			>
 				{label}
 			</a>

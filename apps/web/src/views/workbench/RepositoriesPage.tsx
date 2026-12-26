@@ -50,7 +50,7 @@ const SOURCE_LINK = {
 	target: "_blank",
 	rel: "noopener noreferrer",
 	className:
-		"rounded-sm underline-offset-4 hover:text-basalt-primary hover:underline focus-visible:outline-2 focus-visible:outline-basalt-ring",
+		"rounded-basalt-sm underline-offset-4 hover:text-basalt-primary hover:underline focus-visible:outline-2 focus-visible:outline-basalt-ring",
 };
 
 export function RepositoriesPage() {
@@ -172,9 +172,9 @@ function RepositoryComparison({
 							<span className="truncate text-right text-basalt-muted-foreground">
 								{repo.label}
 							</span>
-							<div className="h-4 w-full overflow-hidden rounded-sm bg-basalt-muted/50">
+							<div className="h-4 w-full overflow-hidden rounded-basalt-xs bg-basalt-muted/50">
 								<div
-									className="flex h-full overflow-hidden rounded-sm"
+									className="flex h-full overflow-hidden rounded-basalt-xs"
 									style={{ width: `${widthPct}%` }}
 								>
 									{SERIES.map((s) => {
@@ -260,7 +260,7 @@ export function RepositoryOverview({
 					<div className="overflow-x-auto">
 						<Table
 							aria-label="Repository pull request counts"
-							className="min-w-[920px]"
+							className="min-w-230"
 						>
 							<TableHeader>
 								<TableRow>
@@ -302,7 +302,7 @@ export function RepositoryOverview({
 									return (
 										<TableRow key={repository.key}>
 											<TableCell className="min-w-56 max-w-80">
-												<div className="break-words text-[13px] font-medium">
+												<div className="break-words text-basalt-md font-medium">
 													{project ? (
 														<a
 															{...SOURCE_LINK}
@@ -315,7 +315,7 @@ export function RepositoryOverview({
 														repository.name
 													)}
 												</div>
-												<div className="mt-1 break-words text-[11px] text-basalt-muted-foreground">
+												<div className="mt-1 break-words text-basalt-xs text-basalt-muted-foreground">
 													{project ? (
 														<ProjectLinks project={project} />
 													) : (
@@ -375,8 +375,7 @@ export function RepositoryOverview({
 						<div className="flex items-center gap-2">
 							<Button
 								variant="outline"
-								size="icon"
-								className="h-7 w-7"
+								size="icon-sm"
 								aria-label="Previous repository page"
 								disabled={page <= 1}
 								onClick={() => setPage(page - 1)}
@@ -388,8 +387,7 @@ export function RepositoryOverview({
 							</span>
 							<Button
 								variant="outline"
-								size="icon"
-								className="h-7 w-7"
+								size="icon-sm"
 								aria-label="Next repository page"
 								disabled={page >= pageCount}
 								onClick={() => setPage(page + 1)}

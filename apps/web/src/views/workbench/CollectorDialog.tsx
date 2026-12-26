@@ -36,7 +36,7 @@ export function CollectorDialog({
 		<DialogContent
 			size="xl"
 			showCloseButton={false}
-			className="flex h-[88dvh] flex-col gap-4 overflow-hidden sm:w-[76rem]"
+			className="h-[calc(100dvh-4rem)] overflow-hidden sm:w-304"
 		>
 			<div className="flex shrink-0 items-start justify-between gap-3">
 				<DialogHeader>
@@ -147,7 +147,7 @@ export function CollectorDialog({
 							],
 						].map(([label, value]) => (
 							<div key={label}>
-								<dt className="text-[11px] text-basalt-muted-foreground">
+								<dt className="text-basalt-xs text-basalt-muted-foreground">
 									{label}
 								</dt>
 								<dd className="mt-1 text-sm font-medium tabular-nums">
@@ -236,7 +236,7 @@ export function RefreshCooldown({ vm }: { vm: WorkbenchViewModel }) {
 				role={feedback ? (error ? "alert" : "status") : undefined}
 				title={feedback || undefined}
 				className={cn(
-					"mt-0.5 min-h-3.5 overflow-y-auto break-words text-[11px] leading-[14px]",
+					"mt-1 min-h-4 overflow-y-auto break-words text-basalt-xs leading-4",
 					error ? "text-basalt-danger" : "text-basalt-muted-foreground",
 				)}
 			>

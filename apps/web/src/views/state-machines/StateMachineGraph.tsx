@@ -47,7 +47,7 @@ function FactNode({ data, selected }: NodeProps<MachineNode>) {
 	return (
 		<div
 			className={cn(
-				"machine-node h-full rounded-xl border bg-basalt-card p-3 text-basalt-foreground shadow-sm",
+				"machine-node h-full rounded-basalt-lg border bg-basalt-card p-3 text-basalt-foreground shadow-basalt-card",
 				data.category === "gate" &&
 					!data.status &&
 					"border-dashed text-basalt-muted-foreground",
@@ -67,9 +67,9 @@ function FactNode({ data, selected }: NodeProps<MachineNode>) {
 				position={Position.Left}
 				style={{ background: MACHINE_COLORS[data.color] }}
 			/>
-			<div className="flex items-start gap-2.5">
+			<div className="flex items-start gap-3">
 				<div
-					className="flex h-7 w-7 shrink-0 items-center justify-center rounded-lg"
+					className="flex h-7 w-7 shrink-0 items-center justify-center rounded-basalt-md"
 					style={{
 						backgroundColor: `${MACHINE_COLORS[data.color]}1a`,
 						color: MACHINE_COLORS[data.color],
@@ -78,10 +78,10 @@ function FactNode({ data, selected }: NodeProps<MachineNode>) {
 					<Icon size={16} aria-hidden />
 				</div>
 				<div className="min-w-0 flex-1">
-					<div className="truncate text-[12px] font-semibold leading-5">
+					<div className="truncate text-basalt-sm font-semibold leading-5">
 						{data.label}
 					</div>
-					<p className="mt-1 line-clamp-2 text-[11px] leading-4 text-basalt-muted-foreground">
+					<p className="mt-1 line-clamp-2 text-basalt-xs leading-4 text-basalt-muted-foreground">
 						{data.detail}
 					</p>
 				</div>
@@ -104,8 +104,8 @@ function FactNode({ data, selected }: NodeProps<MachineNode>) {
 }
 function GroupNode({ data }: NodeProps<MachineNode>) {
 	return (
-		<div className="h-full rounded-2xl border border-basalt-border/70 bg-basalt-muted/20 px-4 py-3">
-			<span className="text-[11px] font-semibold uppercase tracking-[0.09em] text-basalt-muted-foreground">
+		<div className="h-full rounded-basalt-xl border border-basalt-border/70 bg-basalt-muted/20 px-4 py-3">
+			<span className="text-basalt-xs font-semibold uppercase tracking-wider text-basalt-muted-foreground">
 				{data.label}
 			</span>
 		</div>
@@ -294,7 +294,7 @@ export function StateMachineGraph({
 			{!!arranging && (
 				<p
 					role="status"
-					className="absolute left-4 top-16 z-10 rounded-lg bg-basalt-card px-3 py-2 text-xs"
+					className="absolute left-4 top-16 z-10 rounded-basalt-md bg-basalt-card px-3 py-2 text-xs"
 				>
 					Arranging graph…
 				</p>
@@ -302,13 +302,13 @@ export function StateMachineGraph({
 			{layoutError ? (
 				<p
 					role="alert"
-					className="absolute left-4 top-16 z-10 rounded bg-basalt-card p-3 text-sm text-basalt-danger"
+					className="absolute left-4 top-16 z-10 rounded-basalt-md bg-basalt-card p-3 text-sm text-basalt-danger"
 				>
 					{layoutError}
 				</p>
 			) : null}
 			{mode === "observed" && !graph.edges.length ? (
-				<div className="absolute left-4 top-16 z-10 max-w-xs rounded-xl border border-basalt-border bg-basalt-card/95 p-3 text-xs text-basalt-muted-foreground">
+				<div className="absolute left-4 top-16 z-10 max-w-xs rounded-basalt-lg border border-basalt-border bg-basalt-card/95 p-3 text-xs text-basalt-muted-foreground">
 					<GitMerge size={16} className="mb-2" aria-hidden />
 					No retained observations for this PR yet. History starts with new
 					collected evidence.

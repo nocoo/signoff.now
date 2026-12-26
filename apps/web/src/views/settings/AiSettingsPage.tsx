@@ -273,6 +273,7 @@ export function AiSettingsPage() {
 					</Badge>
 				</div>
 				<SegmentControl
+					appearance="surface"
 					legend="Connection mode"
 					value={vm.mode}
 					onValueChange={(next) => vm.selectMode(next as AiMode)}

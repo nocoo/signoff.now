@@ -40,9 +40,8 @@ export function CollectionStatus({
 			size={collapsed ? "icon" : "md"}
 			aria-label={summary}
 			className={cn(
-				collapsed
-					? "rounded-basalt-md"
-					: "group h-auto w-full flex-col items-stretch justify-start gap-0.5 rounded-basalt-md px-1.5 py-1.5 text-left",
+				!collapsed &&
+					"group h-auto w-full flex-col items-stretch justify-start gap-1 px-2 py-1 text-left",
 			)}
 		>
 			{collapsed ? (
@@ -52,8 +51,8 @@ export function CollectionStatus({
 				/>
 			) : (
 				<>
-					<div className="flex w-full items-center justify-between gap-2 text-[11px] leading-4">
-						<span className="inline-flex min-w-0 items-center gap-1.5 font-semibold text-basalt-foreground">
+					<div className="flex w-full items-center justify-between gap-2 text-basalt-xs leading-4">
+						<span className="inline-flex min-w-0 items-center gap-2 font-semibold text-basalt-foreground">
 							<Icon
 								aria-hidden
 								className={cn("h-3.5 w-3.5 shrink-0", statusColor(status.tone))}
@@ -70,7 +69,7 @@ export function CollectionStatus({
 							/>
 						</span>
 					</div>
-					<div className="flex w-full items-center justify-between gap-2 text-[11px] leading-4 text-basalt-muted-foreground">
+					<div className="flex w-full items-center justify-between gap-2 text-basalt-xs leading-4 text-basalt-muted-foreground">
 						<p className="min-w-0 truncate font-normal" role="status">
 							{vm.collectionError
 								? "Status unknown · View details"

@@ -56,7 +56,6 @@ export function PullsPage() {
 				<WorkbenchFeedback vm={vm} />
 				<SectionRule
 					title="Filters"
-					className="space-y-2"
 					actions={
 						<span className="max-w-full truncate text-xs tabular-nums text-basalt-muted-foreground">
 							{scopeProject ? (
@@ -84,7 +83,7 @@ export function PullsPage() {
 						padding="sm"
 						role="region"
 						aria-label="PR filters"
-						className="space-y-2.5"
+						className="space-y-3"
 					>
 						<RepositoryFilters vm={vm} />
 						{vm.catalogError && vm.catalogError !== SERVICE_UNAVAILABLE ? (
@@ -106,7 +105,6 @@ export function PullsPage() {
 									: "Results unavailable"}
 						</span>
 					}
-					className="space-y-2"
 					actions={
 						<>
 							<Button asChild variant="ghost" size="sm">
@@ -131,7 +129,7 @@ export function PullsPage() {
 					<PendingWatchList vm={vm} />
 					<LayerCard padding="none" role="region" aria-label="PR results">
 						{vm.selectedCount > 0 ? (
-							<LayerCard.Header className="flex-wrap justify-start gap-2 px-3 py-2">
+							<LayerCard.Header divided className="flex-wrap justify-start">
 								<WatchToolbar vm={vm} />
 							</LayerCard.Header>
 						) : null}
@@ -283,7 +281,7 @@ function PendingWatchList({ vm }: { vm: ReturnType<typeof useWorkbench> }) {
 		return null;
 	return (
 		<LayerCard padding="none" role="region" aria-label="Pending watches">
-			<LayerCard.Header className="justify-between gap-3">
+			<LayerCard.Header>
 				<span className="text-sm font-medium tabular-nums">
 					{vm.pendingTotal
 						? `${vm.pendingTotal.toLocaleString()} watched PRs awaiting their first result`
@@ -337,7 +335,7 @@ function PendingWatchList({ vm }: { vm: ReturnType<typeof useWorkbench> }) {
 				))}
 			</LayerCard.Body>
 			{vm.pendingPageCount > 1 || vm.pendingPage > 1 ? (
-				<LayerCard.Footer className="justify-between gap-3">
+				<LayerCard.Footer className="justify-between">
 					<p className="text-xs tabular-nums text-basalt-muted-foreground">
 						{vm.pendingLoaded
 							? `${vm.pendingTotal.toLocaleString()} pending watches`
@@ -347,9 +345,8 @@ function PendingWatchList({ vm }: { vm: ReturnType<typeof useWorkbench> }) {
 					</p>
 					<div className="flex items-center gap-2">
 						<Button
-							size="icon"
+							size="icon-sm"
 							variant="outline"
-							className="h-7 w-7"
 							aria-label="Previous pending page"
 							disabled={vm.pendingPage <= 1}
 							onClick={() => vm.setPendingPage(vm.pendingPage - 1)}
@@ -362,9 +359,8 @@ function PendingWatchList({ vm }: { vm: ReturnType<typeof useWorkbench> }) {
 								: `Page ${vm.pendingPage.toLocaleString()}`}
 						</span>
 						<Button
-							size="icon"
+							size="icon-sm"
 							variant="outline"
-							className="h-7 w-7"
 							aria-label="Next pending page"
 							disabled={
 								!vm.pendingLoaded ||

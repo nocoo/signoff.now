@@ -236,7 +236,7 @@ function ContributorReport({ report }: { report: ContributionReport }) {
 	);
 	return (
 		<LayerCard padding="none" aria-label="Contributor perspective">
-			<LayerCard.Header className="flex flex-wrap items-center justify-between gap-3">
+			<LayerCard.Header className="flex-wrap">
 				<div>
 					<h2 className="text-sm font-semibold">Contributor perspective</h2>
 					<p className="mt-1 text-xs text-basalt-muted-foreground">
@@ -261,79 +261,75 @@ function ContributorReport({ report }: { report: ContributionReport }) {
 					</SelectControl>
 				) : null}
 			</LayerCard.Header>
-			<LayerCard.Well className="space-y-3">
-				{member ? (
-					<>
-						<div className="flex flex-wrap items-center justify-between gap-3 text-xs">
-							<Author row={member} />
-							<span className="tabular-nums text-basalt-muted-foreground">
-								{member.total.toLocaleString()} PRs ·{" "}
-								{contributions.length.toLocaleString()} repositories ·{" "}
-								{percent(member.merged, member.total)} merged
-							</span>
+			{member ? (
+				<LayerCard.Well className="space-y-3">
+					<div className="flex flex-wrap items-center justify-between gap-3 text-xs">
+						<Author row={member} />
+						<span className="tabular-nums text-basalt-muted-foreground">
+							{member.total.toLocaleString()} PRs ·{" "}
+							{contributions.length.toLocaleString()} repositories ·{" "}
+							{percent(member.merged, member.total)} merged
+						</span>
+					</div>
+					{contributions.length ? (
+						<div className="overflow-x-auto">
+							<Table
+								aria-label="Contributor repository counts"
+								className="min-w-170 text-xs"
+							>
+								<TableHeader>
+									<TableRow>
+										<TableHead>Repository</TableHead>
+										<CountHeaders />
+										<TableHead className="text-right">Repo share</TableHead>
+										<TableHead className="text-right">Rank</TableHead>
+									</TableRow>
+								</TableHeader>
+								<TableBody>
+									{contributions.map((row) => {
+										const repo = report.repositories.find(
+											(item) => item.key === row.repositoryKey,
+										);
+										const peers = report.contributions.filter(
+											(item) => item.repositoryKey === row.repositoryKey,
+										);
+										const rank =
+											1 + peers.filter((item) => item.total > row.total).length;
+										return (
+											<TableRow key={row.repositoryKey}>
+												<TableCell className="font-medium">
+													{repo?.name ?? row.repositoryKey}
+												</TableCell>
+												<CountCells counts={row} />
+												<TableCell className="text-right tabular-nums">
+													{percent(row.total, repo?.total ?? 0)}
+												</TableCell>
+												<TableCell className="text-right tabular-nums">
+													{rank.toLocaleString()} /{" "}
+													{peers.length.toLocaleString()}
+												</TableCell>
+											</TableRow>
+										);
+									})}
+								</TableBody>
+							</Table>
 						</div>
-						{contributions.length ? (
-							<div className="overflow-x-auto">
-								<Table
-									aria-label="Contributor repository counts"
-									className="min-w-[680px] text-xs"
-								>
-									<TableHeader>
-										<TableRow>
-											<TableHead>Repository</TableHead>
-											<CountHeaders />
-											<TableHead className="text-right">Repo share</TableHead>
-											<TableHead className="text-right">Rank</TableHead>
-										</TableRow>
-									</TableHeader>
-									<TableBody>
-										{contributions.map((row) => {
-											const repo = report.repositories.find(
-												(item) => item.key === row.repositoryKey,
-											);
-											const peers = report.contributions.filter(
-												(item) => item.repositoryKey === row.repositoryKey,
-											);
-											const rank =
-												1 +
-												peers.filter((item) => item.total > row.total).length;
-											return (
-												<TableRow key={row.repositoryKey}>
-													<TableCell className="font-medium">
-														{repo?.name ?? row.repositoryKey}
-													</TableCell>
-													<CountCells counts={row} />
-													<TableCell className="text-right tabular-nums">
-														{percent(row.total, repo?.total ?? 0)}
-													</TableCell>
-													<TableCell className="text-right tabular-nums">
-														{rank.toLocaleString()} /{" "}
-														{peers.length.toLocaleString()}
-													</TableCell>
-												</TableRow>
-											);
-										})}
-									</TableBody>
-								</Table>
-							</div>
-						) : (
-							<EmptyState
-								compact
-								icon={GitPullRequest}
-								title="No PRs in this period"
-								description="This followed person remains visible even without matching PRs. Calculate to discover missing history."
-							/>
-						)}
-					</>
-				) : (
-					<EmptyState
-						compact
-						icon={Users}
-						title="No matching contributors"
-						description="Follow a PR author or broaden the contributor filters."
-					/>
-				)}
-			</LayerCard.Well>
+					) : (
+						<EmptyState
+							compact
+							icon={GitPullRequest}
+							title="No PRs in this period"
+							description="This followed person remains visible even without matching PRs. Calculate to discover missing history."
+						/>
+					)}
+				</LayerCard.Well>
+			) : (
+				<LayerCard.Empty
+					icon={<Users aria-hidden />}
+					title="No matching contributors"
+					description="Follow a PR author or broaden the contributor filters."
+				/>
+			)}
 		</LayerCard>
 	);
 }
@@ -359,7 +355,7 @@ function RepositoryReport({ report }: { report: ContributionReport }) {
 	const visible = authors.slice((page - 1) * 20, page * 20);
 	return (
 		<LayerCard padding="none" aria-label="Repository perspective">
-			<LayerCard.Header className="flex flex-wrap items-center justify-between gap-3">
+			<LayerCard.Header className="flex-wrap">
 				<div>
 					<h2 className="text-sm font-semibold">Repository perspective</h2>
 					<p className="mt-1 text-xs text-basalt-muted-foreground">
@@ -385,121 +381,114 @@ function RepositoryReport({ report }: { report: ContributionReport }) {
 					</SelectControl>
 				) : null}
 			</LayerCard.Header>
-			<LayerCard.Well className="space-y-3">
-				{repository ? (
-					<>
-						<div className="flex flex-wrap items-center gap-x-6 gap-y-2 text-xs tabular-nums">
-							<span>
-								<strong>{repository.total.toLocaleString()}</strong> repository
-								PRs
-							</span>
-							<span>
-								<strong>{authors.length.toLocaleString()}</strong> authors
-							</span>
-							<span>
-								<strong>{selectedTotal.toLocaleString()}</strong> selected PRs ·{" "}
-								{percent(selectedTotal, repository.total)} of repository
-							</span>
+			{repository ? (
+				<LayerCard.Well className="space-y-3">
+					<div className="flex flex-wrap items-center gap-x-6 gap-y-2 text-xs tabular-nums">
+						<span>
+							<strong>{repository.total.toLocaleString()}</strong> repository
+							PRs
+						</span>
+						<span>
+							<strong>{authors.length.toLocaleString()}</strong> authors
+						</span>
+						<span>
+							<strong>{selectedTotal.toLocaleString()}</strong> selected PRs ·{" "}
+							{percent(selectedTotal, repository.total)} of repository
+						</span>
+					</div>
+					{selected.length ? (
+						<div className="flex flex-wrap items-center gap-2 text-xs">
+							{selected.slice(0, 10).map((row) => (
+								<Badge key={row.key} className="tabular-nums">
+									{row.name} · {row.total.toLocaleString()} PRs ·{" "}
+									{percent(row.total, repository.total)} · #
+									{(
+										1 + authors.filter((peer) => peer.total > row.total).length
+									).toLocaleString()}
+								</Badge>
+							))}
 						</div>
-						{selected.length ? (
-							<div className="flex flex-wrap items-center gap-2 text-xs">
-								{selected.slice(0, 10).map((row) => (
-									<Badge key={row.key} className="tabular-nums">
-										{row.name} · {row.total.toLocaleString()} PRs ·{" "}
-										{percent(row.total, repository.total)} · #
-										{(
-											1 +
-											authors.filter((peer) => peer.total > row.total).length
-										).toLocaleString()}
-									</Badge>
-								))}
-							</div>
-						) : null}
-						<div className="overflow-x-auto">
-							<Table
-								aria-label="Repository contributor counts"
-								className="min-w-[720px] text-xs"
-							>
-								<TableHeader>
-									<TableRow>
-										<TableHead className="w-12 text-right">Rank</TableHead>
-										<TableHead>Contributor</TableHead>
-										<CountHeaders />
-										<TableHead className="text-right">Repo share</TableHead>
+					) : null}
+					<div className="overflow-x-auto">
+						<Table
+							aria-label="Repository contributor counts"
+							className="min-w-180 text-xs"
+						>
+							<TableHeader>
+								<TableRow>
+									<TableHead className="w-12 text-right">Rank</TableHead>
+									<TableHead>Contributor</TableHead>
+									<CountHeaders />
+									<TableHead className="text-right">Repo share</TableHead>
+								</TableRow>
+							</TableHeader>
+							<TableBody>
+								{visible.map((row) => (
+									<TableRow
+										key={row.key}
+										variant={row.selected ? "selected" : "default"}
+									>
+										<TableCell className="text-right tabular-nums">
+											{(
+												1 +
+												authors.filter((peer) => peer.total > row.total).length
+											).toLocaleString()}
+										</TableCell>
+										<TableCell>
+											<Author row={row} />
+											{row.selected ? (
+												<span className="text-basalt-xs text-basalt-muted-foreground">
+													Selected contributor
+												</span>
+											) : null}
+										</TableCell>
+										<CountCells counts={row} />
+										<TableCell className="text-right tabular-nums">
+											{percent(row.total, repository.total)}
+										</TableCell>
 									</TableRow>
-								</TableHeader>
-								<TableBody>
-									{visible.map((row) => (
-										<TableRow
-											key={row.key}
-											data-state={row.selected ? "selected" : undefined}
-										>
-											<TableCell className="text-right tabular-nums">
-												{(
-													1 +
-													authors.filter((peer) => peer.total > row.total)
-														.length
-												).toLocaleString()}
-											</TableCell>
-											<TableCell>
-												<Author row={row} />
-												{row.selected ? (
-													<span className="text-[11px] text-basalt-muted-foreground">
-														Selected contributor
-													</span>
-												) : null}
-											</TableCell>
-											<CountCells counts={row} />
-											<TableCell className="text-right tabular-nums">
-												{percent(row.total, repository.total)}
-											</TableCell>
-										</TableRow>
-									))}
-								</TableBody>
-							</Table>
-						</div>
-						<div className="flex items-center justify-between gap-3 text-xs text-basalt-muted-foreground">
+								))}
+							</TableBody>
+						</Table>
+					</div>
+					<div className="flex items-center justify-between gap-3 text-xs text-basalt-muted-foreground">
+						<span className="tabular-nums">
+							{((page - 1) * 20 + 1).toLocaleString()}–
+							{Math.min(page * 20, authors.length).toLocaleString()} of{" "}
+							{authors.length.toLocaleString()} contributors
+						</span>
+						<div className="flex items-center gap-2">
+							<Button
+								variant="outline"
+								size="icon-sm"
+								aria-label="Previous contributor page"
+								disabled={page <= 1}
+								onClick={() => setPage(page - 1)}
+							>
+								<ChevronLeft className="h-4 w-4" aria-hidden />
+							</Button>
 							<span className="tabular-nums">
-								{((page - 1) * 20 + 1).toLocaleString()}–
-								{Math.min(page * 20, authors.length).toLocaleString()} of{" "}
-								{authors.length.toLocaleString()} contributors
+								{page.toLocaleString()} / {pages.toLocaleString()}
 							</span>
-							<div className="flex items-center gap-2">
-								<Button
-									variant="outline"
-									size="icon"
-									className="h-7 w-7"
-									aria-label="Previous contributor page"
-									disabled={page <= 1}
-									onClick={() => setPage(page - 1)}
-								>
-									<ChevronLeft className="h-4 w-4" aria-hidden />
-								</Button>
-								<span className="tabular-nums">
-									{page.toLocaleString()} / {pages.toLocaleString()}
-								</span>
-								<Button
-									variant="outline"
-									size="icon"
-									className="h-7 w-7"
-									aria-label="Next contributor page"
-									disabled={page >= pages}
-									onClick={() => setPage(page + 1)}
-								>
-									<ChevronRight className="h-4 w-4" aria-hidden />
-								</Button>
-							</div>
+							<Button
+								variant="outline"
+								size="icon-sm"
+								aria-label="Next contributor page"
+								disabled={page >= pages}
+								onClick={() => setPage(page + 1)}
+							>
+								<ChevronRight className="h-4 w-4" aria-hidden />
+							</Button>
 						</div>
-					</>
-				) : (
-					<EmptyState
-						compact
-						icon={GitPullRequest}
-						title="No discovered repository PRs"
-						description="Calculate to discover PRs for this period, or broaden the repository filters."
-					/>
-				)}
-			</LayerCard.Well>
+					</div>
+				</LayerCard.Well>
+			) : (
+				<LayerCard.Empty
+					icon={<GitPullRequest aria-hidden />}
+					title="No discovered repository PRs"
+					description="Calculate to discover PRs for this period, or broaden the repository filters."
+				/>
+			)}
 		</LayerCard>
 	);
 }

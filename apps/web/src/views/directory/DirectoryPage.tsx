@@ -85,7 +85,7 @@ function RowActions({
 	row: { id: string; name: string; archivedAt: number | null };
 }) {
 	return (
-		<div className="flex flex-wrap justify-end gap-1.5">
+		<div className="flex flex-wrap justify-end gap-2">
 			{row.archivedAt === null ? (
 				<Button
 					variant="outline"
@@ -112,7 +112,7 @@ function RowActions({
 
 function Tags({ tags, ids }: { tags: DirectoryTag[]; ids: string[] }) {
 	return (
-		<span className="flex flex-wrap gap-1.5">
+		<span className="flex flex-wrap gap-2">
 			{ids.length === 0 ? (
 				<span className="text-xs text-basalt-muted-foreground">No tags</span>
 			) : (
@@ -134,7 +134,7 @@ function MemberTeams({
 	source: DataSource;
 }) {
 	return (
-		<span className="flex flex-wrap gap-1.5">
+		<span className="flex flex-wrap gap-2">
 			{member.teamIds.length === 0 ? (
 				<span className="text-xs text-basalt-muted-foreground">
 					No team assigned
@@ -146,7 +146,7 @@ function MemberTeams({
 						const label = (
 							<Badge
 								key={team.id}
-								className="max-w-full gap-1.5 whitespace-normal break-words"
+								className="max-w-full gap-2 whitespace-normal break-words"
 							>
 								<EntityAvatar
 									name={team.name}
@@ -208,7 +208,7 @@ function MembersTable({
 									avatarUrl={member.avatarUrl}
 								/>
 								{member.archivedAt !== null ? (
-									<Badge className="mt-1.5">Archived</Badge>
+									<Badge className="mt-2">Archived</Badge>
 								) : null}
 							</TableCell>
 							<TableCell className="min-w-48 max-w-72">
@@ -217,7 +217,7 @@ function MembersTable({
 										No accounts linked
 									</span>
 								) : (
-									<ul className="space-y-1.5">
+									<ul className="space-y-2">
 										{data.identities
 											.filter((identity) =>
 												member.identityKeys.includes(identity.key),
@@ -246,7 +246,7 @@ function MembersTable({
 								<Tags tags={data.tags} ids={member.tagIds} />
 							</TableCell>
 							<TableCell className="min-w-56">
-								<div className="flex flex-wrap items-center justify-end gap-1.5">
+								<div className="flex flex-wrap items-center justify-end gap-2">
 									{member.archivedAt === null ? (
 										<Button asChild variant="ghost" size="sm">
 											<Link
@@ -409,7 +409,7 @@ function TeamsGrid({
 					padding="none"
 					className="min-w-0 flex flex-col"
 				>
-					<LayerCard.Header className="flex items-center justify-between gap-3">
+					<LayerCard.Header>
 						<EntityLabel
 							name={team.name}
 							avatarUrl={team.avatarUrl}
@@ -451,7 +451,7 @@ function TeamsGrid({
 							)}
 						</div>
 					</LayerCard.Body>
-					<LayerCard.Footer className="flex flex-wrap items-center justify-between gap-2">
+					<LayerCard.Footer className="justify-between">
 						{team.archivedAt === null ? (
 							<Button asChild variant="ghost" size="sm">
 								<Link to={insightLink(source, { team: team.id })}>
@@ -460,7 +460,7 @@ function TeamsGrid({
 								</Link>
 							</Button>
 						) : null}
-						<div className="flex flex-wrap items-center gap-1.5">
+						<div className="flex flex-wrap items-center gap-2">
 							{team.archivedAt === null ? (
 								<TeamMembersButton
 									source={source}

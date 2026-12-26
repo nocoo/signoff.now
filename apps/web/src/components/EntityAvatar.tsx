@@ -7,8 +7,8 @@ import { cn } from "@/lib/utils";
 export const AvatarSourceContext = createContext<DataSource>("cli");
 
 const SIZES = {
-	xs: "h-5 w-5 text-[9px]",
-	sm: "h-6 w-6 text-[10px]",
+	xs: "h-5 w-5 text-basalt-xs",
+	sm: "h-6 w-6 text-basalt-xs",
 	md: "h-8 w-8 text-xs",
 	lg: "h-10 w-10 text-sm",
 } as const;

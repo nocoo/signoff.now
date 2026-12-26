@@ -55,7 +55,6 @@ export function ProjectDialog({
 					</DialogDescription>
 				</DialogHeader>
 				<form
-					className="mt-5"
 					noValidate
 					onSubmit={(event) => {
 						event.preventDefault();

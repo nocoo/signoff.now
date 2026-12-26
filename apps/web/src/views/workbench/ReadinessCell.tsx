@@ -13,7 +13,7 @@ export function ReadinessCell({
 }) {
 	const [open, setOpen] = useState(false);
 	return (
-		<div className="space-y-0.5">
+		<div className="space-y-1">
 			<ReadinessBadge readiness={display.badge} />
 			{Boolean(display.note) && (
 				<Tooltip open={open} onOpenChange={setOpen}>
@@ -21,7 +21,7 @@ export function ReadinessCell({
 						<Button
 							variant="link"
 							className={cn(
-								"block h-auto max-w-full truncate p-0 text-left text-[11px] font-normal leading-4 text-basalt-muted-foreground",
+								"block h-auto max-w-full truncate p-0 text-left text-basalt-xs font-normal leading-4 text-basalt-muted-foreground",
 								failed && "text-basalt-danger",
 							)}
 							onClick={(event) => {

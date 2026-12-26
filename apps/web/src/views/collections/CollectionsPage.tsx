@@ -150,8 +150,9 @@ function CollectionWorkspace({
 						<div className="relative w-full sm:w-64">
 							<Search className="pointer-events-none absolute left-3 top-1/2 size-3.5 -translate-y-1/2 text-basalt-muted-foreground" />
 							<Input
+								size="sm"
 								aria-label="Find collections"
-								className="h-8 pl-9 text-xs"
+								className="pl-9"
 								placeholder="Find a collection…"
 								value={search.search}
 								onChange={(e) => search.setSearch(e.target.value)}
@@ -219,7 +220,7 @@ function CollectionCard({ collection: c }: { collection: PrCollection }) {
 				{c.description || "A shared view of work in progress."}
 			</p>
 			<CollectionProgress collection={c} />
-			<div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-[11px] tabular-nums text-basalt-muted-foreground">
+			<div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-basalt-xs tabular-nums text-basalt-muted-foreground">
 				<span className="text-basalt-warning">
 					{c.counts.open.toLocaleString()} open
 				</span>
@@ -314,7 +315,7 @@ function CollectionDetail({
 			) : null}
 			<LayerCard
 				padding="sm"
-				className="space-y-2.5"
+				className="space-y-3"
 				aria-label="PR filters"
 				role="region"
 			>
@@ -325,7 +326,7 @@ function CollectionDetail({
 				ids={rows.map((row) => row.pull.id)}
 			>
 				<LayerCard padding="none">
-					<LayerCard.Header className="flex-wrap justify-start gap-2 px-3 py-2">
+					<LayerCard.Header divided className="flex-wrap justify-start">
 						<span className="text-xs tabular-nums text-basalt-muted-foreground">
 							{list.selectedIds.size
 								? `${list.selectedIds.size.toLocaleString()} selected`
@@ -415,9 +416,9 @@ function CollectionDetail({
 						}
 						actions={(row) => (
 							<Button
-								size="icon"
+								size="icon-sm"
 								variant="ghost"
-								className="size-7 text-basalt-muted-foreground"
+								className="text-basalt-muted-foreground"
 								aria-label={`Remove PR #${row.pull.number} from collection`}
 								title="Remove from this collection"
 								disabled={mutation.busy}

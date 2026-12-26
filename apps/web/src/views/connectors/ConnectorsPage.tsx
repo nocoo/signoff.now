@@ -43,7 +43,7 @@ function Step({
 				aria-hidden
 				strokeWidth={1.5}
 				className={cn(
-					"mt-0.5 h-5 w-5 shrink-0",
+					"mt-1 h-5 w-5 shrink-0",
 					state === "done"
 						? statusColor("success")
 						: state === "current"

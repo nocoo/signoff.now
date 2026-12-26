@@ -173,7 +173,7 @@ export function PrSearchDialog({
 				value={query}
 				onValueChange={setQuery}
 			/>
-			<CommandList className="max-h-[24rem]">
+			<CommandList className="max-h-96">
 				<CommandEmpty>
 					{error
 						? error

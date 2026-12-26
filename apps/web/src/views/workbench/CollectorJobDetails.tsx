@@ -37,10 +37,10 @@ export function JobButton({
 }) {
 	return (
 		<Button
-			variant="ghost"
+			variant="outline"
 			onClick={onClick}
 			aria-expanded={selected}
-			className="h-auto w-full justify-start gap-2 rounded-basalt-md border border-basalt-border/60 px-3 py-2 text-left"
+			className="h-auto w-full justify-start gap-2 px-3 py-2 text-left"
 		>
 			{selected ? (
 				<ChevronDown className="h-3 w-3 shrink-0" />
@@ -51,7 +51,7 @@ export function JobButton({
 				<p className="truncate text-xs font-medium" title={name}>
 					{name}
 				</p>
-				<p className="mt-1 text-[11px] font-normal text-basalt-muted-foreground">
+				<p className="mt-1 text-basalt-xs font-normal text-basalt-muted-foreground">
 					{jobOperation(job)} · {job.progress.completed}
 					{job.progress.total === null
 						? " collected"
@@ -62,7 +62,7 @@ export function JobButton({
 			<div className="shrink-0 text-right">
 				<p className={cn("text-xs", jobColor(job))}>{JOB_STATES[job.state]}</p>
 				<p
-					className="mt-1 text-[11px] font-normal text-basalt-muted-foreground"
+					className="mt-1 text-basalt-xs font-normal text-basalt-muted-foreground"
 					title={exactTime(job.requestedAt)}
 				>
 					{relativeTime(Date.parse(job.requestedAt) / 1000, now)}
@@ -190,7 +190,7 @@ export function JobDetails({
 					No returned snapshot was recorded for this attempt.
 				</p>
 			) : null}
-			<p className="break-all font-mono text-[11px] text-basalt-muted-foreground">
+			<p className="break-all font-mono text-basalt-xs text-basalt-muted-foreground">
 				Task {job.id}
 			</p>
 		</div>

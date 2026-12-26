@@ -75,7 +75,7 @@ export function CollectionMemberPicker({
 		>
 			<DialogContent
 				size="xl"
-				className="flex max-h-[85dvh] flex-col gap-4"
+				className="overflow-hidden"
 				onCloseAutoFocus={(event) => {
 					event.preventDefault();
 					if (opener instanceof HTMLElement) opener.focus();
@@ -126,7 +126,7 @@ export function CollectionMemberPicker({
 								<Checkbox
 									id={`candidate-${item.id}`}
 									aria-label={`Select PR #${item.number}`}
-									className="mt-0.5"
+									className="mt-1"
 									disabled={
 										mutation.busy ||
 										membership.loading ||
@@ -148,7 +148,7 @@ export function CollectionMemberPicker({
 									<span className="block text-xs font-medium">
 										{item.title}
 									</span>
-									<span className="mt-1 flex flex-wrap items-center gap-2 text-[11px] text-basalt-muted-foreground">
+									<span className="mt-1 flex flex-wrap items-center gap-2 text-basalt-xs text-basalt-muted-foreground">
 										<span className="font-mono">#{item.number}</span>
 										<span>{item.repository.name}</span>
 										<LifecycleBadge pull={pull} />

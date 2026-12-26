@@ -145,8 +145,7 @@ export function CollectionEditor({
 											key={value}
 											type="button"
 											variant={draft.icon === value ? "secondary" : "ghost"}
-											size="icon"
-											className="size-8"
+											size="icon-sm"
 											aria-label={`${value} icon`}
 											aria-pressed={draft.icon === value}
 											onClick={() =>
@@ -168,9 +167,8 @@ export function CollectionEditor({
 											key={value}
 											type="button"
 											variant="ghost"
-											size="icon"
+											size="icon-sm"
 											className={cn(
-												"size-8",
 												draft.color === value && "ring-1 ring-basalt-ring",
 											)}
 											style={collectionStyle(value as PrCollection["color"])}

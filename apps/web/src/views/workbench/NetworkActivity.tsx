@@ -79,7 +79,7 @@ export function NetworkActivity() {
 	return (
 		<section
 			aria-label="Provider network requests in the last hour"
-			className="px-1.5 py-1 text-[11px]"
+			className="px-2 py-1 text-basalt-xs"
 		>
 			<div
 				className="flex items-center justify-between gap-2 text-basalt-muted-foreground"
@@ -161,14 +161,14 @@ export function NetworkActivity() {
 				) : null}
 			</div>
 			<div
-				className="mt-0.5 flex justify-between leading-4 text-basalt-muted-foreground/80 tabular-nums"
+				className="mt-1 flex justify-between leading-4 text-basalt-muted-foreground/80 tabular-nums"
 				aria-hidden="true"
 			>
 				{[0, 30, 59].map((i) => (
 					<span key={i}>{buckets[i] ? time(buckets[i].at) : "—"}</span>
 				))}
 			</div>
-			<div className="mt-0.5 flex items-center justify-between gap-1 leading-4 text-basalt-muted-foreground">
+			<div className="mt-1 flex items-center justify-between gap-1 leading-4 text-basalt-muted-foreground">
 				{series.map((s) => (
 					<span
 						key={s.key}
@@ -184,7 +184,7 @@ export function NetworkActivity() {
 				))}
 			</div>
 			{!!vm.error && !!vm.data ? (
-				<div className="mt-0.5 leading-4 text-basalt-danger" title={vm.error}>
+				<div className="mt-1 leading-4 text-basalt-danger" title={vm.error}>
 					Update delayed
 				</div>
 			) : null}
@@ -235,19 +235,19 @@ function NetworkTooltip({
 		<div
 			ref={panel}
 			data-network-tooltip=""
-			className="pointer-events-none fixed z-50 w-max max-w-[calc(100vw-16px)] rounded-md border border-basalt-border bg-basalt-card px-2.5 py-1.5 text-[11px] shadow-md"
+			className="pointer-events-none fixed z-50 w-max max-w-[calc(100vw-16px)] rounded-basalt-md border border-basalt-border bg-basalt-popover px-3 py-2 text-basalt-xs shadow-basalt-floating"
 			style={position}
 		>
 			<div className="mb-1 font-medium text-basalt-foreground tabular-nums">
 				{time(bucket.at)} · requests
 			</div>
-			<div className="space-y-0.5">
+			<div className="space-y-1">
 				{series.map((s) => (
 					<div
 						key={s.key}
 						className="flex items-center justify-between gap-3 tabular-nums"
 					>
-						<span className="inline-flex items-center gap-1.5 text-basalt-muted-foreground">
+						<span className="inline-flex items-center gap-2 text-basalt-muted-foreground">
 							<span
 								className="size-1.5 shrink-0 rounded-full"
 								style={{ background: s.color }}

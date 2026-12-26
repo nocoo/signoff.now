@@ -145,7 +145,8 @@ export function PullDetailSheet({
 			}}
 		>
 			<SheetContent
-				className="w-full gap-0 p-0 sm:w-[740px] lg:w-[800px]"
+				showCloseButton={!row && !loading}
+				className="w-full sm:w-185 lg:w-200"
 				onCloseAutoFocus={(event) => {
 					event.preventDefault();
 					const target = returnFocus.current?.isConnected
@@ -170,32 +171,34 @@ export function PullDetailSheet({
 				) : loading ? (
 					<PullDetailSkeleton />
 				) : error && !missing ? (
-					<div className="px-5 py-6 sm:px-6">
-						<SheetTitle>Unable to load PR details</SheetTitle>
-						<SheetDescription className="mt-2">
-							The saved PR could not be read. Retry to load its details.
-						</SheetDescription>
-						<AlertBanner variant="error" className="mt-6">
-							{error}
-						</AlertBanner>
-						<Button
-							className="mt-4"
-							variant="outline"
-							disabled={refreshing}
-							onClick={onRetry}
-							aria-label="Retry PR details"
-						>
-							Try again
-						</Button>
-					</div>
+					<>
+						<div className="space-y-2">
+							<SheetTitle>Unable to load PR details</SheetTitle>
+							<SheetDescription>
+								The saved PR could not be read. Retry to load its details.
+							</SheetDescription>
+						</div>
+						<AlertBanner variant="error">{error}</AlertBanner>
+						<div>
+							<Button
+								variant="outline"
+								disabled={refreshing}
+								onClick={onRetry}
+								aria-label="Retry PR details"
+							>
+								Try again
+							</Button>
+						</div>
+					</>
 				) : (
-					<div className="px-5 py-6 sm:px-6">
-						<SheetTitle>Pull request unavailable</SheetTitle>
-						<SheetDescription className="mt-2">
-							This PR is no longer in the current snapshot.
-						</SheetDescription>
+					<>
+						<div className="space-y-2">
+							<SheetTitle>Pull request unavailable</SheetTitle>
+							<SheetDescription>
+								This PR is no longer in the current snapshot.
+							</SheetDescription>
+						</div>
 						<EmptyState
-							className="mt-6"
 							icon={GitPullRequest}
 							title="PR not found"
 							description="The project may have been removed or its source changed."
@@ -205,7 +208,7 @@ export function PullDetailSheet({
 								</SheetClose>
 							}
 						/>
-					</div>
+					</>
 				)}
 			</SheetContent>
 		</Sheet>
@@ -215,7 +218,7 @@ export function PullDetailSheet({
 function PullDetailSkeleton() {
 	return (
 		<>
-			<div className="space-y-4 border-b border-basalt-border px-5 py-5 sm:px-6">
+			<div className="space-y-4 border-b border-basalt-border pb-4">
 				<SheetTitle className="sr-only">Loading PR details</SheetTitle>
 				<SheetDescription className="sr-only">
 					Reading the saved snapshot.
@@ -247,7 +250,7 @@ function PullDetailSkeleton() {
 				<Skeleton className="h-3 w-3/5" />
 			</div>
 			<div
-				className="flex gap-6 border-b border-basalt-border px-5 py-3 sm:px-6"
+				className="flex gap-6 border-b border-basalt-border pb-3"
 				aria-hidden="true"
 			>
 				<Skeleton className="h-4 w-16" />
@@ -257,9 +260,9 @@ function PullDetailSkeleton() {
 			<div
 				role="status"
 				aria-label="Loading PR details"
-				className="space-y-6 overflow-hidden px-5 py-6 sm:px-6"
+				className="space-y-6 overflow-hidden"
 			>
-				<div className="space-y-4 rounded-md border border-basalt-border p-4">
+				<div className="space-y-4 rounded-basalt-md border border-basalt-border p-4">
 					<Skeleton className="h-4 w-32" />
 					<Skeleton className="h-3 w-5/6" />
 					<Skeleton className="h-3 w-2/3" />
@@ -361,7 +364,7 @@ function PullDetail({
 					</Button>
 				</AlertBanner>
 			) : null}
-			<div className="space-y-4 border-b border-basalt-border px-5 py-5 sm:px-6">
+			<div className="space-y-4 border-b border-basalt-border pb-4">
 				<div className="flex items-center justify-between gap-3">
 					<div className="flex flex-wrap items-center gap-2">
 						<span className="font-mono text-sm text-basalt-muted-foreground">
@@ -428,27 +431,27 @@ function PullDetail({
 					</div>
 				</div>
 				<div className="flex min-w-0 items-start gap-2 text-xs text-basalt-muted-foreground">
-					<GitBranch className="mt-0.5 h-3.5 w-3.5 shrink-0" aria-hidden />
+					<GitBranch className="mt-1 h-3.5 w-3.5 shrink-0" aria-hidden />
 					<code className="min-w-0 break-all">{pull.sourceBranch}</code>
-					<ArrowRight className="mt-0.5 h-3.5 w-3.5 shrink-0" aria-hidden />
+					<ArrowRight className="mt-1 h-3.5 w-3.5 shrink-0" aria-hidden />
 					<code className="shrink-0">{pull.targetBranch}</code>
 				</div>
 			</div>
 			<Tabs defaultValue="overview" className="flex min-h-0 flex-1 flex-col">
 				<TabsList
-					className="w-full shrink-0 justify-start px-5 sm:px-6"
+					className="w-full shrink-0 justify-start"
 					aria-label="Pull request details"
 				>
 					<TabsTrigger value="overview">Overview</TabsTrigger>
 					<TabsTrigger value="checks">
 						Checks & builds{" "}
-						<span className="ml-1.5 text-xs text-basalt-muted-foreground">
+						<span className="ml-2 text-xs text-basalt-muted-foreground">
 							{pull.policies.length + pull.builds.length}
 						</span>
 					</TabsTrigger>
 					<TabsTrigger value="activity">Activity</TabsTrigger>
 				</TabsList>
-				<div className="min-h-0 flex-1 overflow-y-auto overscroll-contain px-5 pb-6 sm:px-6">
+				<div className="min-h-0 flex-1 overflow-y-auto overscroll-contain">
 					<TabsContent value="overview" className="space-y-5 pt-4">
 						<LayerCard padding="none" outlined>
 							<LayerCard.Header>
@@ -510,11 +513,9 @@ function PullDetail({
 											<span className="flex min-w-0 items-center gap-2 text-xs font-medium">
 												<CheckIcon state={build.state} />
 												{build.name}
-												{!build.required ? (
-													<Badge className="text-[11px]">Advisory</Badge>
-												) : null}
+												{!build.required ? <Badge>Advisory</Badge> : null}
 											</span>
-											<span className="shrink-0 text-[11px] text-basalt-muted-foreground">
+											<span className="shrink-0 text-basalt-xs text-basalt-muted-foreground">
 												{CHECK_LABELS[build.state]}
 											</span>
 										</div>
@@ -533,7 +534,7 @@ function PullDetail({
 								<div
 									role="status"
 									aria-label="Loading the full description"
-									className="space-y-2.5 py-1"
+									className="space-y-3 py-1"
 								>
 									<Skeleton className="h-3 w-full" />
 									<Skeleton className="h-3 w-11/12" />
@@ -573,7 +574,7 @@ function PullDetail({
 								{pull.additions === null && pull.deletions === null ? (
 									<span>Line changes unavailable</span>
 								) : null}
-								<span className="inline-flex items-center gap-1.5">
+								<span className="inline-flex items-center gap-2">
 									<MessageSquare className="h-3.5 w-3.5" aria-hidden />
 									{pull.comments === null
 										? "Comments unavailable"
@@ -625,23 +626,17 @@ function PullDetail({
 							<LayerCard padding="none">
 								<div className="divide-y divide-basalt-border">
 									{pull.policies.map((policy) => (
-										<div
-											key={policy.id}
-											className="flex items-start gap-3 p-3.5"
-										>
-											<CheckIcon state={policy.state} className="mt-0.5" />
+										<div key={policy.id} className="flex items-start gap-3 p-4">
+											<CheckIcon state={policy.state} className="mt-1" />
 											<div className="min-w-0 flex-1">
 												<div className="flex flex-wrap items-center gap-2">
 													<span className="text-xs font-medium">
 														{policy.name}
 													</span>
-													<Badge
-														variant={policy.required ? "outline" : "soft"}
-														className="text-[11px]"
-													>
+													<Badge variant={policy.required ? "outline" : "soft"}>
 														{policy.required ? "Required" : "Advisory"}
 													</Badge>
-													<span className="text-[11px] text-basalt-muted-foreground">
+													<span className="text-basalt-xs text-basalt-muted-foreground">
 														{policy.expired
 															? "Build Expired"
 															: CHECK_LABELS[policy.state]}
@@ -653,7 +648,7 @@ function PullDetail({
 												<EntityLabel
 													name={policy.owner}
 													size="xs"
-													className="mt-1 text-[11px] text-basalt-muted-foreground"
+													className="mt-1 text-basalt-xs text-basalt-muted-foreground"
 												/>
 											</div>
 										</div>
@@ -708,7 +703,7 @@ function PullDetail({
 												</span>
 												<time
 													dateTime={new Date(event.at * 1000).toISOString()}
-													className="text-[11px] text-basalt-muted-foreground"
+													className="text-basalt-xs text-basalt-muted-foreground"
 												>
 													{relativeTime(event.at)}
 												</time>
@@ -724,7 +719,7 @@ function PullDetail({
 					</TabsContent>
 				</div>
 			</Tabs>
-			<div className="flex flex-wrap items-center justify-between gap-2 border-t border-basalt-border px-5 py-3 text-[11px] text-basalt-muted-foreground sm:px-6">
+			<div className="flex flex-wrap items-center justify-between gap-2 border-t border-basalt-border pt-3 text-basalt-xs text-basalt-muted-foreground">
 				<span>
 					{project.source === "demo"
 						? "Sample data · approvals and failures require attention"
@@ -766,7 +761,7 @@ function Reviewers({
 					{pull.reviewers.map((reviewer) => (
 						<div
 							key={reviewer.id}
-							className="flex flex-wrap items-center justify-between gap-3 p-3.5"
+							className="flex flex-wrap items-center justify-between gap-3 p-4"
 						>
 							<EntityLabel
 								name={reviewer.name}
@@ -793,17 +788,14 @@ function BuildPipeline({ build, href }: { build: Build; href?: string }) {
 	return (
 		<LayerCard padding="none">
 			<AccordionItem value={build.id} className="border-0">
-				<AccordionTrigger className="px-4 py-3.5 hover:no-underline">
+				<AccordionTrigger className="px-4 py-3 hover:no-underline">
 					<span className="flex min-w-0 flex-1 flex-wrap items-center gap-2 text-left">
 						<CheckIcon state={build.state} />
 						<span className="text-sm font-semibold">{build.name}</span>
-						<span className="font-mono text-[11px] text-basalt-muted-foreground">
+						<span className="font-mono text-basalt-xs text-basalt-muted-foreground">
 							#{build.number}
 						</span>
-						<Badge
-							variant={build.required ? "outline" : "soft"}
-							className="text-[11px]"
-						>
+						<Badge variant={build.required ? "outline" : "soft"}>
 							{build.required ? "Required" : "Advisory"}
 						</Badge>
 						<span className="ml-auto mr-2 text-xs font-normal text-basalt-muted-foreground">
@@ -836,19 +828,17 @@ function BuildPipeline({ build, href }: { build: Build; href?: string }) {
 					<ol className="divide-y divide-basalt-border border-t border-basalt-border">
 						{build.stages.map((stage, index) => (
 							<li key={stage.id} className="flex items-start gap-3 px-4 py-3">
-								<span className="w-4 pt-0.5 text-[11px] tabular-nums text-basalt-muted-foreground">
+								<span className="w-4 pt-1 text-basalt-xs tabular-nums text-basalt-muted-foreground">
 									{index + 1}
 								</span>
-								<CheckIcon state={stage.state} className="mt-0.5" />
+								<CheckIcon state={stage.state} className="mt-1" />
 								<div className="min-w-0 flex-1">
 									<div className="flex flex-wrap items-center gap-2">
 										<span className="text-xs font-medium">{stage.name}</span>
-										<span className="text-[11px] text-basalt-muted-foreground">
+										<span className="text-basalt-xs text-basalt-muted-foreground">
 											{CHECK_LABELS[stage.state]}
 										</span>
-										{!stage.required ? (
-											<Badge className="text-[11px]">Advisory</Badge>
-										) : null}
+										{!stage.required ? <Badge>Advisory</Badge> : null}
 									</div>
 									<p className="mt-1 text-xs leading-5 text-basalt-muted-foreground">
 										{stage.detail}
@@ -856,10 +846,10 @@ function BuildPipeline({ build, href }: { build: Build; href?: string }) {
 									<EntityLabel
 										name={stage.owner}
 										size="xs"
-										className="mt-1 text-[11px] text-basalt-muted-foreground"
+										className="mt-1 text-basalt-xs text-basalt-muted-foreground"
 									/>
 								</div>
-								<span className="shrink-0 pt-0.5 font-mono text-[11px] text-basalt-muted-foreground">
+								<span className="shrink-0 pt-1 font-mono text-basalt-xs text-basalt-muted-foreground">
 									{duration(stage.durationSeconds)}
 								</span>
 							</li>

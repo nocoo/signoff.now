@@ -98,7 +98,7 @@ export function PullList({
 				density="compact"
 				aria-label={label}
 				aria-busy={loading}
-				className="table-auto text-[11px] [&_th]:w-px [&_th]:whitespace-nowrap [&_th]:px-3 [&_td]:whitespace-nowrap [&_td]:px-3 [&_td]:py-1.5"
+				className="table-auto text-basalt-xs [&_th]:w-px [&_th]:whitespace-nowrap [&_th]:px-3 [&_td]:whitespace-nowrap [&_td]:px-3 [&_td]:py-1"
 			>
 				<TableHeader>
 					<TableRow>
@@ -175,21 +175,21 @@ function PullTableSkeleton({
 		<TableRow
 			key={row}
 			aria-hidden="true"
-			className="pointer-events-none h-12 [&_td]:py-1.5 [&_td]:align-middle [&_div[aria-hidden=true]]:bg-basalt-muted-foreground/10"
+			className="pointer-events-none h-12 [&_td]:py-1 [&_td]:align-middle [&_div[aria-hidden=true]]:bg-basalt-muted-foreground/10"
 		>
 			{selectable ? (
 				<TableCell>
-					<Skeleton className="mx-auto h-4 w-4 [&>div]:rounded" />
+					<Skeleton className="mx-auto h-4 w-4 [&>div]:rounded-basalt-xs" />
 				</TableCell>
 			) : null}
 			<TableCell>
-				<div className="mx-auto flex h-7 w-7 items-center justify-center rounded-md bg-basalt-primary/5">
+				<div className="mx-auto flex h-7 w-7 items-center justify-center rounded-basalt-md bg-basalt-primary/5">
 					<Skeleton className="h-3.5 w-3.5 [&>div]:rounded-full" />
 				</div>
 			</TableCell>
 			{columns.includes("title") ? (
 				<TableCell>
-					<div className="w-[32rem] space-y-1.5">
+					<div className="w-128 space-y-2">
 						<Skeleton
 							className={cn("h-3", row % 3 === 0 ? "w-3/4" : "w-11/12")}
 						/>
@@ -304,8 +304,8 @@ function SortableHead({
 					<PopoverTrigger asChild>
 						<Button
 							variant="ghost"
-							size="icon"
-							className="ml-1 size-6 align-middle"
+							size="icon-sm"
+							className="ml-1 align-middle"
 							aria-label="Checks status legend"
 						>
 							<Info className="size-3.5" aria-hidden />
@@ -378,7 +378,7 @@ function PullTableRow({
 	const cells: Record<PullColumn, ReactNode> = {
 		title: (
 			<TableCell className="align-middle">
-				<div className="flex items-center gap-1.5">
+				<div className="flex items-center gap-2">
 					<Button
 						variant="link"
 						className="h-auto min-w-0 justify-start whitespace-nowrap p-0 text-left text-xs font-semibold leading-4 text-basalt-foreground"
@@ -391,13 +391,13 @@ function PullTableRow({
 					</Button>
 					<PullSourceLink pull={pull} project={project} />
 				</div>
-				<div className="mt-0.5 flex items-center gap-x-1.5 gap-y-0.5 text-[11px] leading-4 text-basalt-muted-foreground">
+				<div className="mt-1 flex items-center gap-x-2 gap-y-1 text-basalt-xs leading-4 text-basalt-muted-foreground">
 					<a
 						href={pullUrl(project, pull)}
 						target="_blank"
 						rel="noopener noreferrer"
 						title={`Open PR #${pull.number} in ${project.provider === "ado" ? "Azure DevOps" : "GitHub"} (new tab)`}
-						className="rounded-sm font-mono text-basalt-foreground/75 underline-offset-4 hover:text-basalt-primary hover:underline focus-visible:outline-2 focus-visible:outline-basalt-ring"
+						className="rounded-basalt-sm font-mono text-basalt-foreground/75 underline-offset-4 hover:text-basalt-primary hover:underline focus-visible:outline-2 focus-visible:outline-basalt-ring"
 					>
 						#{pull.number}
 					</a>
@@ -412,14 +412,14 @@ function PullTableRow({
 						rel="noopener noreferrer"
 						aria-label={`Open target branch ${pull.targetBranch} in ${project.projectKey}/${pull.repository.name} (new tab)`}
 						title={`Target branch: ${pull.targetBranch} · Open in a new tab`}
-						className="flex min-w-0 items-center gap-1.5 rounded-sm font-mono text-[11px] text-basalt-muted-foreground underline-offset-4 hover:text-basalt-primary hover:underline focus-visible:outline-2 focus-visible:outline-basalt-ring"
+						className="flex min-w-0 items-center gap-2 rounded-basalt-sm font-mono text-basalt-xs text-basalt-muted-foreground underline-offset-4 hover:text-basalt-primary hover:underline focus-visible:outline-2 focus-visible:outline-basalt-ring"
 					>
 						<GitBranch className="h-3.5 w-3.5 shrink-0" aria-hidden />
 						<span className="whitespace-nowrap">{pull.targetBranch}</span>
 					</a>
 					<PrCollectionMarker id={pull.id} number={pull.number} />
 					{pull.labels.includes("release blocker") ? (
-						<Badge tone="danger" className="ml-2 px-1.5 py-0 text-[11px]">
+						<Badge tone="danger" className="ml-2">
 							release blocker
 						</Badge>
 					) : null}
@@ -427,12 +427,14 @@ function PullTableRow({
 			</TableCell>
 		),
 		repository: (
-			<TableCell className={cn(repositoryColumn, "align-middle text-[11px]")}>
+			<TableCell
+				className={cn(repositoryColumn, "align-middle text-basalt-xs")}
+			>
 				<RepositoryScopeLinks project={project} repository={pull.repository} />
 			</TableCell>
 		),
 		author: (
-			<TableCell className={cn(authorColumn, "align-middle text-[11px]")}>
+			<TableCell className={cn(authorColumn, "align-middle text-basalt-xs")}>
 				<EntityLabel
 					name={pull.author.name}
 					avatarUrl={pull.author.avatarUrl}
@@ -458,14 +460,14 @@ function PullTableRow({
 			<TableCell className="align-middle">
 				{pull.checksObservedAt === null ? (
 					<p
-						className="text-[11px] text-basalt-muted-foreground"
+						className="text-basalt-xs text-basalt-muted-foreground"
 						title="Add to watch list to collect policies, builds and stages"
 					>
 						Checks not collected
 					</p>
 				) : (
 					<>
-						<div className="mb-1 flex items-baseline justify-between gap-3 text-[11px] leading-4">
+						<div className="mb-1 flex items-baseline justify-between gap-3 text-basalt-xs leading-4">
 							<span className="font-medium tabular-nums">
 								{progress.checksPassed}/{progress.checksTotal} required
 							</span>
@@ -484,13 +486,13 @@ function PullTableRow({
 		),
 		action: (
 			<TableCell className="align-middle">
-				<p className="text-[11px] leading-4" title={readiness.nextAction}>
+				<p className="text-basalt-xs leading-4" title={readiness.nextAction}>
 					{readiness.nextAction}
 				</p>
 			</TableCell>
 		),
 		evaluated: (
-			<TableCell className="align-middle text-right text-[11px] text-basalt-muted-foreground">
+			<TableCell className="align-middle text-right text-basalt-xs text-basalt-muted-foreground">
 				{evaluation && evaluatedAt !== null ? (
 					<time
 						dateTime={evaluation.evaluatedAt}
@@ -512,7 +514,7 @@ function PullTableRow({
 			</TableCell>
 		),
 		updated: (
-			<TableCell className="align-middle text-right text-[11px] whitespace-nowrap text-basalt-muted-foreground">
+			<TableCell className="align-middle text-right text-basalt-xs whitespace-nowrap text-basalt-muted-foreground">
 				<time
 					dateTime={new Date(pull.updatedAt * 1000).toISOString()}
 					title={new Date(pull.updatedAt * 1000).toLocaleString()}
@@ -522,7 +524,7 @@ function PullTableRow({
 			</TableCell>
 		),
 		stateChecked: (
-			<TableCell className="align-middle text-right text-[11px] whitespace-nowrap text-basalt-muted-foreground">
+			<TableCell className="align-middle text-right text-basalt-xs whitespace-nowrap text-basalt-muted-foreground">
 				<time
 					dateTime={new Date(stateAt * 1000).toISOString()}
 					title={`PR state checked: ${new Date(stateAt * 1000).toLocaleString()}`}
@@ -532,7 +534,7 @@ function PullTableRow({
 			</TableCell>
 		),
 		checksChecked: (
-			<TableCell className="align-middle text-right text-[11px] whitespace-nowrap text-basalt-muted-foreground">
+			<TableCell className="align-middle text-right text-basalt-xs whitespace-nowrap text-basalt-muted-foreground">
 				{checksAt === null ? (
 					<abbr title="Checks have not been collected" className="no-underline">
 						—
@@ -552,7 +554,7 @@ function PullTableRow({
 		<TableRow
 			data-pull-id={pull.id}
 			className="group h-12"
-			aria-selected={selection?.ids.has(pull.id)}
+			variant={selection?.ids.has(pull.id) ? "selected" : "default"}
 		>
 			{selection ? (
 				<TableCell className="w-10 px-2 align-middle">
@@ -645,7 +647,7 @@ export function PullListPagination({
 	const pageCount = Math.max(1, Math.ceil(total / pageSize));
 	if (total === 0 && page <= 1) return null;
 	return (
-		<LayerCard.Footer className="justify-between py-2">
+		<LayerCard.Footer className="justify-between">
 			<p className="text-xs tabular-nums text-basalt-muted-foreground">
 				{loaded
 					? `${((page - 1) * pageSize + 1).toLocaleString()}–${Math.min(page * pageSize, total).toLocaleString()} of ${total.toLocaleString()} pull requests`
@@ -656,8 +658,7 @@ export function PullListPagination({
 			<div className="flex items-center gap-2">
 				<Button
 					variant="outline"
-					size="icon"
-					className="h-7 w-7"
+					size="icon-sm"
 					aria-label="Previous page"
 					disabled={page <= 1 || busy}
 					onClick={() => onPage(page - 1)}
@@ -671,8 +672,7 @@ export function PullListPagination({
 				</span>
 				<Button
 					variant="outline"
-					size="icon"
-					className="h-7 w-7"
+					size="icon-sm"
 					aria-label="Next page"
 					disabled={!loaded || page >= pageCount || busy}
 					onClick={() => onPage(page + 1)}

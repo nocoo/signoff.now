@@ -68,7 +68,7 @@ export function CollectionProgress({
 				</span>
 			</div>
 			<div
-				className="flex h-1.5 gap-0.5 overflow-hidden rounded-full bg-basalt-muted"
+				className="flex h-1.5 gap-1 overflow-hidden rounded-full bg-basalt-muted"
 				role="img"
 				aria-label={`${merged} merged, ${open} open, ${draft} draft, ${closed} closed out of ${total}`}
 			>

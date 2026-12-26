@@ -41,7 +41,7 @@ export function ContributorProfile({
 			<PopoverTrigger asChild>
 				<Button
 					variant="ghost"
-					className={`h-auto min-w-0 max-w-full justify-start px-1 py-0.5 text-left ${className ?? ""}`}
+					className={`h-auto min-w-0 max-w-full justify-start px-1 py-1 text-left ${className ?? ""}`}
 					aria-label={`View ${name}'s profile`}
 					onPointerEnter={(event) => {
 						if (event.pointerType !== "mouse") return;
@@ -120,13 +120,8 @@ export function ContributorProfile({
 								</div>
 							))}
 						</dl>
-						<div className="grid grid-cols-[1.35fr_1fr_1fr] gap-1.5 border-t border-basalt-border pt-3">
-							<Button
-								asChild
-								size="sm"
-								variant="outline"
-								className="min-w-0 px-2"
-							>
+						<div className="grid grid-cols-[1.35fr_1fr_1fr] gap-2 border-t border-basalt-border pt-3">
+							<Button asChild size="sm" variant="outline" className="min-w-0">
 								<Link
 									to={`/insights?${new URLSearchParams({ source, contributor: contributorKey })}`}
 								>
@@ -135,7 +130,7 @@ export function ContributorProfile({
 							</Button>
 							<Button
 								size="sm"
-								className="min-w-0 px-2"
+								className="min-w-0"
 								variant="outline"
 								disabled={vm.busy || (vm.data.blocked && !vm.data.followed)}
 								onClick={() => void vm.setFollowed(!vm.data?.followed)}
@@ -144,7 +139,7 @@ export function ContributorProfile({
 							</Button>
 							<Button
 								size="sm"
-								className="min-w-0 px-2"
+								className="min-w-0"
 								variant="outline"
 								disabled={vm.busy}
 								onClick={() => void vm.setBlocked(!vm.data?.blocked)}

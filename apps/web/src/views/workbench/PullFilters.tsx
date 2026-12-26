@@ -43,7 +43,7 @@ export function PullFilters({
 						<Button
 							variant="link"
 							size="sm"
-							className="absolute top-0 right-0 h-5 p-0 text-[11px]"
+							className="absolute top-0 right-0 h-5 p-0 text-basalt-xs"
 							aria-label="Clear search query"
 							onClick={() => vm.setFilter({ query: "" })}
 						>
@@ -93,7 +93,7 @@ export function PullFilters({
 						<Button
 							variant="link"
 							size="sm"
-							className="absolute top-0 right-0 h-5 p-0 text-[11px]"
+							className="absolute top-0 right-0 h-5 p-0 text-basalt-xs"
 							aria-label="Clear author filter"
 							onClick={() => vm.setFilter({ authors: [] })}
 						>

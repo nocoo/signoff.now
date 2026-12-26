@@ -164,7 +164,7 @@ export function AdminPage() {
 								{data.admins.map((admin) => (
 									<TableRow key={admin.principal}>
 										<TableCell className="font-medium">
-											<span className="inline-flex items-center gap-1.5">
+											<span className="inline-flex items-center gap-2">
 												<ShieldCheck
 													className="h-4 w-4 text-basalt-primary"
 													aria-hidden

@@ -17,7 +17,7 @@ import { AiRulesEditor } from "@/views/settings/AiRulesEditor";
 
 function Facts({ value }: { value: unknown }) {
 	return (
-		<pre className="overflow-auto whitespace-pre-wrap break-all rounded-lg bg-basalt-muted/30 p-2 font-mono text-[11px] leading-5">
+		<pre className="overflow-auto whitespace-pre-wrap break-all rounded-basalt-md bg-basalt-muted/30 p-2 font-mono text-basalt-xs leading-5">
 			{JSON.stringify(value, null, 2)}
 		</pre>
 	);
@@ -81,7 +81,7 @@ export function MachineInspector({
 				{history.events.map((event) => (
 					<details
 						key={event.id}
-						className="rounded-lg border border-basalt-border p-2"
+						className="rounded-basalt-md border border-basalt-border p-2"
 					>
 						<summary className="cursor-pointer">
 							<time dateTime={new Date(event.at * 1000).toISOString()}>

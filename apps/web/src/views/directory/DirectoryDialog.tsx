@@ -33,7 +33,7 @@ export function DirectoryDialog({ vm }: { vm: DirectoryViewModel }) {
 				if (!open) vm.closeEditor();
 			}}
 		>
-			<DialogContent className="max-h-[85vh] overflow-y-auto sm:max-w-xl">
+			<DialogContent className="sm:max-w-xl">
 				<form
 					className="space-y-5"
 					onSubmit={(event) => {
@@ -142,7 +142,7 @@ export function DirectoryDialog({ vm }: { vm: DirectoryViewModel }) {
 
 					{editor.kind === "members" ? (
 						<>
-							<div className="space-y-1.5">
+							<div className="space-y-2">
 								<MultiSelect
 									modal
 									label="Linked accounts"

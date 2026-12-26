@@ -35,7 +35,7 @@ export function StatisticsModule({
 				: "neutral";
 	return (
 		<LayerCard padding="none" className={className} aria-label={title}>
-			<LayerCard.Header className="block space-y-1.5">
+			<LayerCard.Header className="block space-y-2">
 				<div className="flex flex-wrap items-center justify-between gap-2">
 					<h2 className="text-sm font-semibold text-basalt-foreground">
 						{title}
@@ -43,7 +43,7 @@ export function StatisticsModule({
 					<div className="flex flex-wrap items-center gap-2">
 						<Badge
 							tone={tone}
-							className="gap-1 text-xs font-normal"
+							className="font-normal"
 							title={
 								timestamp === null
 									? "No saved calculation for these filters"
@@ -78,33 +78,46 @@ export function StatisticsModule({
 					<p className="text-xs text-basalt-muted-foreground">{description}</p>
 				) : null}
 			</LayerCard.Header>
-			<LayerCard.Well
-				className="space-y-3"
-				aria-busy={state.refreshing || state.loading}
-			>
-				{state.error ? (
-					<AlertBanner variant="error">{state.error}</AlertBanner>
-				) : null}
-				{state.snapshot ? (
-					children(state.snapshot)
-				) : state.loading ? (
-					<div className="space-y-3 py-5">
-						<Skeleton className="h-6 w-1/3" />
-						<Skeleton className="h-32 w-full" />
-					</div>
-				) : (
-					<EmptyState
-						compact
-						icon={BarChart3}
-						title="No saved calculation"
-						description={
-							disabled
-								? "Choose valid filters to calculate this module."
-								: "Calculate this module for the selected filters. It stays unchanged until you refresh it."
-						}
-					/>
-				)}
-			</LayerCard.Well>
+			{!state.snapshot && !state.loading && !state.error ? (
+				<LayerCard.Empty
+					icon={<BarChart3 aria-hidden />}
+					title="No saved calculation"
+					description={
+						disabled
+							? "Choose valid filters to calculate this module."
+							: "Calculate this module for the selected filters. It stays unchanged until you refresh it."
+					}
+					aria-busy={state.refreshing || state.loading}
+				/>
+			) : (
+				<LayerCard.Well
+					className="space-y-3"
+					aria-busy={state.refreshing || state.loading}
+				>
+					{state.error ? (
+						<AlertBanner variant="error">{state.error}</AlertBanner>
+					) : null}
+					{state.snapshot ? (
+						children(state.snapshot)
+					) : state.loading ? (
+						<div className="space-y-3 py-5">
+							<Skeleton className="h-6 w-1/3" />
+							<Skeleton className="h-32 w-full" />
+						</div>
+					) : (
+						<EmptyState
+							compact
+							icon={BarChart3}
+							title="No saved calculation"
+							description={
+								disabled
+									? "Choose valid filters to calculate this module."
+									: "Calculate this module for the selected filters. It stays unchanged until you refresh it."
+							}
+						/>
+					)}
+				</LayerCard.Well>
+			)}
 		</LayerCard>
 	);
 }

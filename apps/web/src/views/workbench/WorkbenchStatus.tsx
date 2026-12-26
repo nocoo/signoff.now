@@ -38,11 +38,7 @@ export function LifecycleBadge({
 		} as const
 	)[pull.state === "open" && pull.draft ? "draft" : pull.state];
 	return (
-		<Badge
-			tone={tone}
-			className="px-1.5 py-0 text-[11px]"
-			title="Provider PR lifecycle"
-		>
+		<Badge tone={tone} title="Provider PR lifecycle">
 			{label}
 		</Badge>
 	);
@@ -119,7 +115,7 @@ export function ReadinessSwatch({
 			tone={COLOR_TONES[color]}
 			variant={color === "red" && !subtle ? "solid" : "soft"}
 			className={cn(
-				"max-w-full gap-1.5 whitespace-nowrap font-medium",
+				"max-w-full gap-2 whitespace-nowrap font-medium",
 				color === "cyan" &&
 					"bg-basalt-tag-teal text-basalt-tag-teal-foreground",
 				color === "purple" &&
@@ -212,7 +208,7 @@ export function StageLegend() {
 		>
 			{(["passed", "failed", "running", "waiting", "queued"] as const).map(
 				(state) => (
-					<span key={state} className="inline-flex items-center gap-1.5">
+					<span key={state} className="inline-flex items-center gap-2">
 						<Circle
 							aria-hidden
 							className="h-2 w-2 fill-current"
