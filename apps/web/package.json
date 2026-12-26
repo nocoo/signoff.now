@@ -14,7 +14,7 @@
 		"test:watch": "bun test --watch --isolate src/"
 	},
 	"dependencies": {
-		"@nocoo/basalt": "^3.8.0",
+		"@nocoo/basalt": "^3.10.0",
 		"@signoff/domain": "workspace:*",
 		"@xyflow/react": "13.1.0",
 		"clsx": "^2.1.1",

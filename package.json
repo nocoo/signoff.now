@@ -71,10 +71,10 @@
 		"source-map-js": "^1.2.2"
 	},
 	"dependencies": {
-		"@nocoo/basalt": "^3.8.0",
+		"@nocoo/basalt": "^3.10.0",
 		"jose": "6.3.1"
 	},
 	"patchedDependencies": {
-		"@nocoo/basalt@3.8.0": "patches/@nocoo%2Fbasalt@3.8.0.patch"
+		"@nocoo/basalt@3.10.0": "patches/@nocoo%2Fbasalt@3.10.0.patch"
 	}
 }
