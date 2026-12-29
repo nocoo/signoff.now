@@ -60,13 +60,14 @@ import type { AppEnv } from "./types.js";
 const app = new Hono<AppEnv>();
 
 app.use("*", entryControl);
+app.get("/api/live", liveRoute);
+
 app.use("/api/*", accessAuth);
 app.use("/api/*", resolvePrincipal);
 app.use("/api/*", authorize);
 app.use("/api/*", sameOriginWrites);
 
 app.get("/", (c) => c.text("signoff ok"));
-app.get("/api/live", liveRoute);
 app.get("/api/me", meRoute);
 app.route("/api/admin", adminRoutes);
 app.get("/api/auth/cli", connectorLoginRoute);

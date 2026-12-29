@@ -18,7 +18,7 @@ Docs: [README](README.md) · [Index](docs/README.md) · [Collector](docs/14-coll
 - Default-deny routes (`packages/worker/src/route-policy.ts`); connectors claim tenant-owner projects ([docs/23](docs/23-remote-connector-and-tenants.md)).
 - Access needs tenant membership (`SIGNOFF_ADMIN_EMAILS`/`admins`).
 - Service CRUD needs Access service token + Service Auth; match `common_name` (`service: true`), not `email`/`sub` ([docs/12](docs/12-agent-access.md)).
-- `/api/live`: public, `no-store`, D1-aware (503 on error), version-aligned (root/`worker`/`web`); sole Access bypass.
+- `/api/live`: public, `no-store`, D1-aware (503 on error), version-aligned (root/`worker`/`web`); sole Access bypass. For `/api/live` and monitoring setup, use `system1-live`.
 - Watches start empty; reads/idle daemon never call providers. Discovery scans all states over 90d (no early-stop, no PR ID order).
 - Reopened retained watches resume (new generation); removed/invalidated stay stopped. Reconcile by observation/metadata clock.
 - Key by `(source, provider, org, project, repositoryId, prNumber)`; guard writes via revisions, leases, versions, generations.
