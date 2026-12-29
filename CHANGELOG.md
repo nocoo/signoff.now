@@ -1,5 +1,9 @@
 # Changelog
 
+## v0.4.8 — 2026-12-29
+
+- Align `/api/live` with `system1-live`: early-return `GET /api/live` after `entryControl` (before `accessAuth`, `resolvePrincipal`, `authorize`, and `sameOriginWrites`), probe D1 via `SELECT 1 AS ok` with a 2,000 ms deadline and explicit missing-binding `503` handling (`status: "down"` + `console.error`), add `Content-Type: application/json; charset=utf-8`, `X-Robots-Tag: noindex`, `X-Content-Type-Options: nosniff`, and `checks: { db }`, and expand unit tests.
+
 ## v0.4.7 — 2026-12-21
 
 - Switch `@signoff/web` from `@vitejs/plugin-react-swc` to `@vitejs/plugin-react` `6.3.1` (Oxc) and remove `@swc/core`.
