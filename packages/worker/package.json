@@ -29,7 +29,7 @@
 		"@signoff/db": "workspace:*",
 		"@signoff/typescript": "workspace:*",
 		"@types/bun": "1.5.0",
-		"cf": "1.1.0",
+		"cf": "1.4.0",
 		"vite": "8.4.5"
 	}
 }
