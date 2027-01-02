@@ -1,5 +1,12 @@
 # Changelog
 
+## v0.4.9 — 2027-01-02
+
+- Upgrade `@nocoo/basalt` to `^3.10.5` (rebasing the `MultiSelect` `modal` + popover scroll-containment patch to `@nocoo/basalt@3.10.5`).
+- Align mobile Safari shell and root metadata (`viewport-fit=cover`, light/dark `theme-color` `#f2f2f2`/`#131313`, L0 `html` background and `min-height: 100%`, responsive `AppShell`, direct-child `ContentIsland`, `hidden md:flex` desktop `Sidebar` + persistent `SidebarDrawer`, `AppHeader titleAs="span"` + `AppHeaderMenuButton className="md:hidden"`, and `SheetBody` in `PullDetailSheet`).
+- Polish 6-Zone compliance and narrow-viewport containment: add explicit `grid-cols-1` + `min-w-0` across all responsive grids, bound wide selects to `max-w-full`, wrap wide tables in inner `overflow-x-auto` containers, strip redundant `LayerCard.Header flex-wrap` and `Button` `shrink-0`/`whitespace-nowrap`, preserve `shrink whitespace-normal` on multi-line card buttons, and keep compact inline link button heights aligned with PR list skeleton rows.
+- Include dependency security and toolchain updates (`cf` `1.4.0`, `vite` `8.4.6`, `ws` `8.23.4`).
+
 ## v0.4.8 — 2026-12-29
 
 - Align `/api/live` with `system1-live`: early-return `GET /api/live` after `entryControl` (before `accessAuth`, `resolvePrincipal`, `authorize`, and `sameOriginWrites`), probe D1 via `SELECT 1 AS ok` with a 2,000 ms deadline and explicit missing-binding `503` handling (`status: "down"` + `console.error`), add `Content-Type: application/json; charset=utf-8`, `X-Robots-Tag: noindex`, `X-Content-Type-Options: nosniff`, and `checks: { db }`, and expand unit tests.
