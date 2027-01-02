@@ -85,7 +85,7 @@ export function PrCollectionMarker({
 					variant="ghost"
 					size="sm"
 					className={cn(
-						"h-5 gap-1 px-1 py-0 text-basalt-xs",
+						"h-5 min-h-0 gap-1 px-1 py-0 text-basalt-xs",
 						collections.length
 							? "text-basalt-tag-violet-foreground"
 							: "text-basalt-muted-foreground/60",

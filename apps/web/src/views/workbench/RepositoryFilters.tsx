@@ -111,7 +111,7 @@ function ScopeField({
 					asChild
 					variant="ghost"
 					size="icon"
-					className="absolute -top-0.5 right-0 h-5 w-5 text-basalt-muted-foreground"
+					className="absolute -top-0.5 right-0 h-5 min-h-0 w-5 min-w-0 text-basalt-muted-foreground"
 				>
 					<a
 						href={href}

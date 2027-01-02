@@ -89,7 +89,7 @@ function CollectionWorkspace({
 					asChild
 					variant="link"
 					size="sm"
-					className="h-auto p-0 text-xs text-basalt-muted-foreground"
+					className="h-auto min-h-0 p-0 text-xs text-basalt-muted-foreground"
 				>
 					<Link
 						to={`/collections?source=${source === "cli" ? "live" : "sample"}`}

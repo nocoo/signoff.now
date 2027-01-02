@@ -816,7 +816,7 @@ function BuildPipeline({ build, href }: { build: Build; href?: string }) {
 								asChild
 								variant="link"
 								size="sm"
-								className="mt-2 h-auto p-0 text-xs"
+								className="mt-2 h-auto min-h-0 p-0 text-xs"
 							>
 								<a href={href} target="_blank" rel="noreferrer">
 									Open build in Azure DevOps{" "}
