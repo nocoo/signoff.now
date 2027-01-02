@@ -118,7 +118,7 @@ function GroupSummary({
 			variant="ghost"
 			aria-expanded={expanded}
 			onClick={onClick}
-			className="h-auto w-full justify-start gap-3 p-3 text-left"
+			className="h-auto w-full shrink justify-start gap-3 whitespace-normal p-3 text-left"
 		>
 			{expanded ? (
 				<ChevronDown className="h-4 w-4 shrink-0" />
@@ -155,7 +155,7 @@ function GroupSummary({
 					</span>
 					<span className="tabular-nums">{collectorSchedule(group, now)}</span>
 				</div>
-				<div className="grid gap-x-4 gap-y-1 text-basalt-xs font-normal sm:grid-cols-2">
+				<div className="grid min-w-0 grid-cols-1 gap-x-4 gap-y-1 text-basalt-xs font-normal sm:grid-cols-2">
 					<span>Last finished: {collectorTime(group.lastCompletedAt)}</span>
 					<span>
 						Next:{" "}

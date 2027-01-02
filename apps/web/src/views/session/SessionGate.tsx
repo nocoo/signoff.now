@@ -17,7 +17,7 @@ export function SessionGate({ children }: { children: ReactNode }) {
 		);
 	if (state.status === "error")
 		return (
-			<div className="flex min-h-svh items-center justify-center bg-basalt-background p-4">
+			<div className="flex min-h-dvh items-center justify-center bg-basalt-background p-4">
 				<EmptyState
 					icon={CloudOff}
 					title="SignOff is unavailable"

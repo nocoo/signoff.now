@@ -236,7 +236,7 @@ function ContributorReport({ report }: { report: ContributionReport }) {
 	);
 	return (
 		<LayerCard padding="none" aria-label="Contributor perspective">
-			<LayerCard.Header className="flex-wrap">
+			<LayerCard.Header>
 				<div>
 					<h2 className="text-sm font-semibold">Contributor perspective</h2>
 					<p className="mt-1 text-xs text-basalt-muted-foreground">
@@ -351,7 +351,7 @@ function RepositoryReport({ report }: { report: ContributionReport }) {
 	const visible = authors.slice((page - 1) * 20, page * 20);
 	return (
 		<LayerCard padding="none" aria-label="Repository perspective">
-			<LayerCard.Header className="flex-wrap">
+			<LayerCard.Header>
 				<div>
 					<h2 className="text-sm font-semibold">Repository perspective</h2>
 					<p className="mt-1 text-xs text-basalt-muted-foreground">

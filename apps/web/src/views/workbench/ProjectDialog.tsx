@@ -66,7 +66,7 @@ export function ProjectDialog({
 				>
 					<fieldset
 						disabled={busy}
-						className="grid min-w-0 gap-4 sm:grid-cols-2"
+						className="grid min-w-0 grid-cols-1 gap-4 sm:grid-cols-2"
 					>
 						<Field label="Provider" className="sm:col-span-2">
 							<SelectControl

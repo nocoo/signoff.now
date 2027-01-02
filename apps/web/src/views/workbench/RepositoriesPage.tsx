@@ -166,7 +166,7 @@ function RepositoryComparison({
 					return (
 						<div
 							key={repo.key}
-							className="grid grid-cols-[9rem_1fr_3.5rem] items-center gap-3 text-xs"
+							className="grid min-w-0 grid-cols-[minmax(0,6rem)_minmax(0,1fr)_3.5rem] items-center gap-3 text-xs sm:grid-cols-[9rem_1fr_3.5rem]"
 							title={`${repo.label} — ${summary}`}
 						>
 							<span className="truncate text-right text-basalt-muted-foreground">

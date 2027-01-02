@@ -22,7 +22,7 @@ export function RepositoryFilters({ vm }: { vm: WorkbenchViewModel }) {
 		!selectedRepository && Boolean(vm.filter.repository);
 	return (
 		<section aria-label="Repository scope" className="space-y-2">
-			<div className="grid grid-cols-2 gap-3 lg:grid-cols-[1fr_1fr_1.5fr]">
+			<div className="grid min-w-0 grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-[1fr_1fr_1.5fr]">
 				<ScopeField
 					label="Organization"
 					href={
@@ -59,7 +59,7 @@ export function RepositoryFilters({ vm }: { vm: WorkbenchViewModel }) {
 						]}
 					/>
 				</ScopeField>
-				<div className="col-span-2 lg:col-span-1">
+				<div className="min-w-0 sm:col-span-2 lg:col-span-1">
 					<ScopeField
 						label="Repository"
 						href={selectedRepository ? selectedRepository.url : undefined}
@@ -104,14 +104,14 @@ function ScopeField({
 	children: ReactNode;
 }) {
 	return (
-		<div className="relative">
+		<div className="relative min-w-0">
 			<Field label={label}>{children}</Field>
 			{href ? (
 				<Button
 					asChild
 					variant="ghost"
 					size="icon"
-					className="absolute -top-0.5 right-0 h-5 w-5 text-basalt-muted-foreground"
+					className="absolute -top-0.5 right-0 h-5 min-h-0 w-5 min-w-0 text-basalt-muted-foreground"
 				>
 					<a
 						href={href}

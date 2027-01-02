@@ -41,7 +41,7 @@ export function CollectionStatus({
 			aria-label={summary}
 			className={cn(
 				!collapsed &&
-					"group h-auto w-full flex-col items-stretch justify-start gap-1 px-2 py-1 text-left",
+					"group h-auto w-full shrink flex-col items-stretch justify-start gap-1 whitespace-normal px-2 py-1 text-left",
 			)}
 		>
 			{collapsed ? (

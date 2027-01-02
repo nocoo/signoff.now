@@ -122,7 +122,7 @@ export function ProjectsPage() {
 					/>
 				</LayerCard>
 			) : (
-				<div className="grid gap-4 lg:grid-cols-2">
+				<div className="grid min-w-0 grid-cols-1 gap-4 lg:grid-cols-2">
 					{vm.projects.map(({ project, metrics, repositories, total, job }) => {
 						const states = [
 							{
@@ -236,7 +236,7 @@ export function ProjectsPage() {
 											? project.repositories.join(", ")
 											: "All repositories"}
 									</p>
-									<div className="grid grid-cols-3 gap-2 sm:grid-cols-5">
+									<div className="grid min-w-0 grid-cols-1 gap-2 sm:grid-cols-5">
 										{[
 											{
 												label: "Open",
@@ -298,7 +298,7 @@ export function ProjectsPage() {
 													key={repository.key}
 													variant="outline"
 													size="sm"
-													className="text-basalt-xs font-normal"
+													className="max-w-full shrink whitespace-normal text-left text-basalt-xs font-normal"
 													asChild
 												>
 													<Link

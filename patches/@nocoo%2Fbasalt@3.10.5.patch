@@ -18,7 +18,7 @@ index b6f289b2a322d8306ad89696a7802002a40f06fc..32dba8df32727b52f4e00a3052f3d7ba
 -export declare function MultiSelect({ label, options, value, defaultValue, onValueChange, query, defaultQuery, onQueryChange, open, defaultOpen, onOpenChange, filterOptions, loading, disabled, name, form, placeholder, searchPlaceholder, emptyLabel, loadingLabel, removeLabel, showChips, formatSelectionCount, className, }: MultiSelectProps): import("react").JSX.Element;
 +export declare function MultiSelect({ modal, label, options, value, defaultValue, onValueChange, query, defaultQuery, onQueryChange, open, defaultOpen, onOpenChange, filterOptions, loading, disabled, name, form, placeholder, searchPlaceholder, emptyLabel, loadingLabel, removeLabel, showChips, formatSelectionCount, className, }: MultiSelectProps): import("react").JSX.Element;
 diff --git a/dist/components/multi-select.js b/dist/components/multi-select.js
-index 1cfcc3433fed78443bf7bb0c107a80eb606b63d8..812b1b5de84a80f996fe601772c10a07df2c659e 100644
+index 343284a37ccb1877d7946fe326772963e92af16e..e83cf965a944e3e33f737fefdde7138f79700545 100644
 --- a/dist/components/multi-select.js
 +++ b/dist/components/multi-select.js
 @@ -9,7 +9,7 @@ import { Input as c } from "./input.js";
@@ -35,7 +35,7 @@ index 1cfcc3433fed78443bf7bb0c107a80eb606b63d8..812b1b5de84a80f996fe601772c10a07
  			/* @__PURE__ */ u(ae, {
  				open: W,
 +				modal,
- 				onOpenChange: X,
+ 				onOpenChange: s,
  				children: [/* @__PURE__ */ l(se, {
  					asChild: !0,
 @@ -118,7 +119,8 @@ function d({ label: d, options: f, value: p, defaultValue: m = [], onValueChange

@@ -66,7 +66,7 @@ export default function PolicyInstructionsPage() {
 						const next = projects.find((p) => p.id === v);
 						if (next) void navigate(policyHref(next));
 					}}
-					className="w-72"
+					className="w-72 max-w-full"
 					options={projects.map((p) => ({
 						value: p.id,
 						label: p.name,
@@ -108,7 +108,7 @@ function PolicyEditor({
 					aria-label="Policy scope"
 					value={scope.repositoryId ?? "project"}
 					onChange={(v) => onRepository(v === "project" ? null : v)}
-					className="w-72"
+					className="w-72 max-w-full"
 					options={[
 						{ value: "project", label: "Project default" },
 						...(page?.repositories.map((r) => ({

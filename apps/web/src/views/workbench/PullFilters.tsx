@@ -19,9 +19,9 @@ export function PullFilters({
 		<>
 			<search
 				aria-label="Filter pull requests"
-				className="grid w-full grid-cols-2 items-start gap-3 xl:grid-cols-[minmax(180px,1.4fr)_170px_1.2fr]"
+				className="grid w-full min-w-0 grid-cols-1 items-start gap-3 sm:grid-cols-2 xl:grid-cols-[minmax(180px,1.4fr)_170px_1.2fr]"
 			>
-				<div className="relative">
+				<div className="relative min-w-0">
 					<Field label="Search PRs">
 						<div className="relative">
 							<Search
@@ -43,7 +43,7 @@ export function PullFilters({
 						<Button
 							variant="link"
 							size="sm"
-							className="absolute top-0 right-0 h-5 p-0 text-basalt-xs"
+							className="absolute top-0 right-0 h-5 min-h-0 p-0 text-basalt-xs"
 							aria-label="Clear search query"
 							onClick={() => vm.setFilter({ query: "" })}
 						>
@@ -51,7 +51,7 @@ export function PullFilters({
 						</Button>
 					) : null}
 				</div>
-				<Field label="Draft">
+				<Field label="Draft" className="min-w-0">
 					<SelectControl
 						value={vm.filter.draft}
 						onChange={(draft) =>
@@ -64,7 +64,7 @@ export function PullFilters({
 						]}
 					/>
 				</Field>
-				<div className="relative">
+				<div className="relative min-w-0">
 					<Field label="Authors">
 						<MultiSelect
 							label="Authors"
@@ -94,7 +94,7 @@ export function PullFilters({
 						<Button
 							variant="link"
 							size="sm"
-							className="absolute top-0 right-0 h-5 p-0 text-basalt-xs"
+							className="absolute top-0 right-0 h-5 min-h-0 p-0 text-basalt-xs"
 							aria-label="Clear author filter"
 							onClick={() => vm.setFilter({ authors: [] })}
 						>

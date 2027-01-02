@@ -104,7 +104,7 @@ function FilterChip({
 			title={title}
 			onClick={onClick}
 			className={cn(
-				"h-8 shrink-0 gap-2 whitespace-nowrap border border-transparent px-2 text-basalt-xs hover:bg-current/5 aria-pressed:border-current/30 aria-pressed:bg-current/10",
+				"h-8 gap-2 border border-transparent px-2 text-basalt-xs hover:bg-current/5 aria-pressed:border-current/30 aria-pressed:bg-current/10",
 				color,
 			)}
 		>
