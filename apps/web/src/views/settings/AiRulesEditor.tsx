@@ -16,7 +16,7 @@ export function AiRulesEditor() {
 					value={vm.scope}
 					onChange={vm.select}
 					disabled={vm.busy}
-					className="w-72"
+					className="w-72 max-w-full"
 					options={[
 						{ value: "common", label: "General / common sense" },
 						...(vm.rules.data?.projects.map((p) => ({

@@ -52,7 +52,7 @@ export function CollectorDialog({
 					</Button>
 				</DialogClose>
 			</div>
-			<div className="grid min-h-0 flex-1 auto-rows-max gap-5 overflow-y-auto md:auto-rows-fr md:grid-cols-[19rem_minmax(0,1fr)] md:overflow-hidden">
+			<div className="grid min-h-0 min-w-0 flex-1 grid-cols-1 auto-rows-max gap-5 overflow-y-auto md:auto-rows-fr md:grid-cols-[19rem_minmax(0,1fr)] md:overflow-hidden">
 				<section
 					aria-label="Collector metadata"
 					className="min-w-0 space-y-4 md:overflow-y-auto md:pr-4"

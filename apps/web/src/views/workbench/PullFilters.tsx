@@ -19,9 +19,9 @@ export function PullFilters({
 		<>
 			<search
 				aria-label="Filter pull requests"
-				className="grid w-full grid-cols-2 items-start gap-3 xl:grid-cols-[minmax(180px,1.4fr)_170px_1.2fr]"
+				className="grid w-full min-w-0 grid-cols-1 items-start gap-3 sm:grid-cols-2 xl:grid-cols-[minmax(180px,1.4fr)_170px_1.2fr]"
 			>
-				<div className="relative">
+				<div className="relative min-w-0">
 					<Field label="Search PRs">
 						<div className="relative">
 							<Search
@@ -51,7 +51,7 @@ export function PullFilters({
 						</Button>
 					) : null}
 				</div>
-				<Field label="Draft">
+				<Field label="Draft" className="min-w-0">
 					<SelectControl
 						value={vm.filter.draft}
 						onChange={(draft) =>
@@ -64,7 +64,7 @@ export function PullFilters({
 						]}
 					/>
 				</Field>
-				<div className="relative">
+				<div className="relative min-w-0">
 					<Field label="Authors">
 						<MultiSelect
 							label="Authors"

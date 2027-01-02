@@ -40,7 +40,7 @@ export function JobButton({
 			variant="outline"
 			onClick={onClick}
 			aria-expanded={selected}
-			className="h-auto w-full justify-start gap-2 px-3 py-2 text-left"
+			className="h-auto w-full shrink justify-start gap-2 whitespace-normal px-3 py-2 text-left"
 		>
 			{selected ? (
 				<ChevronDown className="h-3 w-3 shrink-0" />
@@ -89,7 +89,7 @@ export function JobDetails({
 			<p className="whitespace-pre-wrap break-words">
 				{job.message || "No additional message."}
 			</p>
-			<dl className="grid grid-cols-2 gap-2 sm:grid-cols-4">
+			<dl className="grid min-w-0 grid-cols-1 gap-2 sm:grid-cols-4">
 				{[
 					["Requested", exactTime(job.requestedAt)],
 					["Started", exactTime(job.startedAt)],

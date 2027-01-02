@@ -3,6 +3,7 @@ import {
 	Button,
 	LayerCard,
 	Sheet,
+	SheetBody,
 	SheetClose,
 	SheetContent,
 	SheetDescription,
@@ -364,7 +365,7 @@ function PullDetail({
 					</Button>
 				</AlertBanner>
 			) : null}
-			<div className="space-y-4 border-b border-basalt-border pb-4">
+			<div className="shrink-0 space-y-4 border-b border-basalt-border pb-4">
 				<div className="flex items-center justify-between gap-3">
 					<div className="flex flex-wrap items-center gap-2">
 						<span className="font-mono text-sm text-basalt-muted-foreground">
@@ -378,7 +379,6 @@ function PullDetail({
 						<Button
 							variant="ghost"
 							size="icon"
-							className="shrink-0"
 							aria-label="Close pull request details"
 						>
 							<X className="h-4 w-4" aria-hidden />
@@ -405,7 +405,7 @@ function PullDetail({
 						/>
 						<FollowAuthorButton project={project} author={pull.author} />
 					</div>
-					<div className="flex items-center gap-2">
+					<div className="flex flex-wrap items-center gap-2">
 						<WatchButton row={row} busy={busy} onToggleWatch={onToggleWatch} />
 						{project.source !== "demo" ? (
 							<Button variant="outline" size="sm" asChild>
@@ -451,7 +451,7 @@ function PullDetail({
 					</TabsTrigger>
 					<TabsTrigger value="activity">Activity</TabsTrigger>
 				</TabsList>
-				<div className="min-h-0 flex-1 overflow-y-auto overscroll-contain">
+				<SheetBody className="min-h-40 md:min-h-0">
 					<TabsContent value="overview" className="space-y-5 pt-4">
 						<LayerCard padding="none" outlined>
 							<LayerCard.Header>
@@ -717,9 +717,9 @@ function PullDetail({
 								))}
 						</ol>
 					</TabsContent>
-				</div>
+				</SheetBody>
 			</Tabs>
-			<div className="flex flex-wrap items-center justify-between gap-2 border-t border-basalt-border pt-3 text-basalt-xs text-basalt-muted-foreground">
+			<div className="flex shrink-0 flex-wrap items-center justify-between gap-2 border-t border-basalt-border pt-3 text-basalt-xs text-basalt-muted-foreground">
 				<span>
 					{project.source === "demo"
 						? "Sample data · approvals and failures require attention"

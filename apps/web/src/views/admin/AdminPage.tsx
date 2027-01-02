@@ -85,44 +85,51 @@ export function AdminPage() {
 								onAdd={(member) => vm.addMember(tenant.id, member)}
 							/>
 							{tenant.members.length ? (
-								<Table>
-									<TableHeader>
-										<TableRow>
-											<TableHead>Member</TableHead>
-											<TableHead>Added by</TableHead>
-											<TableHead>Added</TableHead>
-											<TableHead className="w-24 text-right">Action</TableHead>
-										</TableRow>
-									</TableHeader>
-									<TableBody>
-										{tenant.members.map((member) => (
-											<TableRow key={member.principal}>
-												<TableCell className="font-medium">
-													{member.principal}
-												</TableCell>
-												<TableCell>{member.addedBy}</TableCell>
-												<TableCell>{date(member.addedAt)}</TableCell>
-												<TableCell className="text-right">
-													<Button
-														variant="ghost"
-														size="sm"
-														disabled={vm.busy !== null}
-														onClick={() =>
-															void vm.removeMember(tenant.id, member.principal)
-														}
-														aria-label={`Remove ${member.principal}`}
-													>
-														<UserMinus
-															className="h-4 w-4"
-															aria-hidden
-															strokeWidth={1.5}
-														/>
-													</Button>
-												</TableCell>
+								<div className="overflow-x-auto">
+									<Table>
+										<TableHeader>
+											<TableRow>
+												<TableHead>Member</TableHead>
+												<TableHead>Added by</TableHead>
+												<TableHead>Added</TableHead>
+												<TableHead className="w-24 text-right">
+													Action
+												</TableHead>
 											</TableRow>
-										))}
-									</TableBody>
-								</Table>
+										</TableHeader>
+										<TableBody>
+											{tenant.members.map((member) => (
+												<TableRow key={member.principal}>
+													<TableCell className="font-medium">
+														{member.principal}
+													</TableCell>
+													<TableCell>{member.addedBy}</TableCell>
+													<TableCell>{date(member.addedAt)}</TableCell>
+													<TableCell className="text-right">
+														<Button
+															variant="ghost"
+															size="sm"
+															disabled={vm.busy !== null}
+															onClick={() =>
+																void vm.removeMember(
+																	tenant.id,
+																	member.principal,
+																)
+															}
+															aria-label={`Remove ${member.principal}`}
+														>
+															<UserMinus
+																className="h-4 w-4"
+																aria-hidden
+																strokeWidth={1.5}
+															/>
+														</Button>
+													</TableCell>
+												</TableRow>
+											))}
+										</TableBody>
+									</Table>
+								</div>
 							) : (
 								<EmptyState
 									compact
@@ -140,66 +147,68 @@ export function AdminPage() {
 							busy={vm.busy !== null}
 							onAdd={vm.addAdmin}
 						/>
-						<Table>
-							<TableHeader>
-								<TableRow>
-									<TableHead>Administrator</TableHead>
-									<TableHead>Source</TableHead>
-									<TableHead>Added</TableHead>
-									<TableHead className="w-24 text-right">Action</TableHead>
-								</TableRow>
-							</TableHeader>
-							<TableBody>
-								{data.admins.length === 0 ? (
+						<div className="overflow-x-auto">
+							<Table>
+								<TableHeader>
 									<TableRow>
-										<TableCell
-											colSpan={4}
-											className="text-basalt-muted-foreground"
-										>
-											No administrators yet. Permanent administrators come from
-											the SIGNOFF_ADMIN_EMAILS secret.
-										</TableCell>
+										<TableHead>Administrator</TableHead>
+										<TableHead>Source</TableHead>
+										<TableHead>Added</TableHead>
+										<TableHead className="w-24 text-right">Action</TableHead>
 									</TableRow>
-								) : null}
-								{data.admins.map((admin) => (
-									<TableRow key={admin.principal}>
-										<TableCell className="font-medium">
-											<span className="inline-flex items-center gap-2">
-												<ShieldCheck
-													className="h-4 w-4 text-basalt-primary"
-													aria-hidden
-													strokeWidth={1.5}
-												/>
-												{admin.principal}
-											</span>
-										</TableCell>
-										<TableCell>
-											{admin.source === "environment"
-												? "Environment"
-												: `Added by ${admin.createdBy}`}
-										</TableCell>
-										<TableCell>{date(admin.createdAt)}</TableCell>
-										<TableCell className="text-right">
-											{admin.source === "database" ? (
-												<Button
-													variant="ghost"
-													size="sm"
-													disabled={vm.busy !== null}
-													onClick={() => void vm.removeAdmin(admin.principal)}
-													aria-label={`Remove administrator ${admin.principal}`}
-												>
-													<UserMinus
-														className="h-4 w-4"
+								</TableHeader>
+								<TableBody>
+									{data.admins.length === 0 ? (
+										<TableRow>
+											<TableCell
+												colSpan={4}
+												className="text-basalt-muted-foreground"
+											>
+												No administrators yet. Permanent administrators come
+												from the SIGNOFF_ADMIN_EMAILS secret.
+											</TableCell>
+										</TableRow>
+									) : null}
+									{data.admins.map((admin) => (
+										<TableRow key={admin.principal}>
+											<TableCell className="font-medium">
+												<span className="inline-flex items-center gap-2">
+													<ShieldCheck
+														className="h-4 w-4 text-basalt-primary"
 														aria-hidden
 														strokeWidth={1.5}
 													/>
-												</Button>
-											) : null}
-										</TableCell>
-									</TableRow>
-								))}
-							</TableBody>
-						</Table>
+													{admin.principal}
+												</span>
+											</TableCell>
+											<TableCell>
+												{admin.source === "environment"
+													? "Environment"
+													: `Added by ${admin.createdBy}`}
+											</TableCell>
+											<TableCell>{date(admin.createdAt)}</TableCell>
+											<TableCell className="text-right">
+												{admin.source === "database" ? (
+													<Button
+														variant="ghost"
+														size="sm"
+														disabled={vm.busy !== null}
+														onClick={() => void vm.removeAdmin(admin.principal)}
+														aria-label={`Remove administrator ${admin.principal}`}
+													>
+														<UserMinus
+															className="h-4 w-4"
+															aria-hidden
+															strokeWidth={1.5}
+														/>
+													</Button>
+												) : null}
+											</TableCell>
+										</TableRow>
+									))}
+								</TableBody>
+							</Table>
+						</div>
 					</LayerCard>
 				</>
 			)}

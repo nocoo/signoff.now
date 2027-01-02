@@ -76,28 +76,36 @@ function isActivePath(pathname: string, item: NavItem): boolean {
 	return pathname === item.href || pathname.startsWith(`${item.href}/`);
 }
 
-const SidebarQuickSearch = memo(({ source }: { source: "cli" | "demo" }) => {
-	const [searchOpen, setSearchOpen] = useState(false);
-	return (
-		<>
-			<SidebarSearch
-				shortcut="⌘K"
-				registerShortcut
-				aria-label="Quick search cached PRs"
-				onClick={() => setSearchOpen(true)}
-			>
-				Search PRs…
-			</SidebarSearch>
-			{searchOpen ? (
-				<PrSearchDialog
-					open={searchOpen}
-					onOpenChange={setSearchOpen}
-					source={source}
-				/>
-			) : null}
-		</>
-	);
-});
+const SidebarQuickSearch = memo(
+	({
+		source,
+		registerShortcut = true,
+	}: {
+		source: "cli" | "demo";
+		registerShortcut?: boolean;
+	}) => {
+		const [searchOpen, setSearchOpen] = useState(false);
+		return (
+			<>
+				<SidebarSearch
+					shortcut="⌘K"
+					registerShortcut={registerShortcut}
+					aria-label="Quick search cached PRs"
+					onClick={() => setSearchOpen(true)}
+				>
+					Search PRs…
+				</SidebarSearch>
+				{searchOpen ? (
+					<PrSearchDialog
+						open={searchOpen}
+						onOpenChange={setSearchOpen}
+						source={source}
+					/>
+				) : null}
+			</>
+		);
+	},
+);
 
 export function Sidebar({
 	admin = false,
@@ -105,12 +113,14 @@ export function Sidebar({
 	resizable,
 	onToggle,
 	onNavigate,
+	className,
 }: {
 	admin?: boolean;
 	tenantSwitcher?: ReactNode;
 	resizable?: boolean;
 	onToggle?: () => void;
 	onNavigate?: () => void;
+	className?: string;
 }) {
 	const { railCollapsed } = useSidebar();
 	const GROUPS = visibleNavGroups(admin).map(resolveGroup);
@@ -127,7 +137,7 @@ export function Sidebar({
 	};
 
 	return (
-		<BasaltSidebar resizable={resizable}>
+		<BasaltSidebar resizable={resizable} className={className}>
 			<SidebarHeader>
 				<SidebarBrand
 					logo={
@@ -145,7 +155,10 @@ export function Sidebar({
 			</SidebarHeader>
 
 			<SidebarNav>
-				<SidebarQuickSearch source={workbench.filter.source} />
+				<SidebarQuickSearch
+					source={workbench.filter.source}
+					registerShortcut={!onNavigate}
+				/>
 				{GROUPS.map((group) => (
 					<SidebarGroup key={group.label} label={group.label} defaultOpen>
 						{group.items.map((item) => {

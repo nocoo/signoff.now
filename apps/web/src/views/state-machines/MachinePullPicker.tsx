@@ -153,7 +153,6 @@ export function MachinePullPicker({
 				<Button
 					size="sm"
 					variant={watchedOnly ? "secondary" : "ghost"}
-					className="shrink-0"
 					aria-label="Watched"
 					aria-pressed={watchedOnly}
 					onClick={() => setWatchedOnly((value) => !value)}

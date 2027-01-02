@@ -19,7 +19,6 @@ import {
 import { useEffect, useRef, useState } from "react";
 import { Outlet, useLocation } from "react-router";
 import { SelectControl } from "@/components/SelectControl";
-import { useIsMobile } from "@/hooks/use-mobile";
 import { breadcrumbsFromPathname } from "@/lib/navigation";
 import type { PullFilter } from "@/models/workbench";
 import { useSession } from "@/viewmodels/SessionProvider";
@@ -30,7 +29,6 @@ const SIDEBAR_KEY = "signoff-sidebar-collapsed";
 
 export function AppShell() {
 	const vm = useWorkbench();
-	const isMobile = useIsMobile();
 	const location = useLocation();
 	const [mobileOpen, setMobileOpen] = useState(false);
 	const menuRef = useRef<HTMLButtonElement>(null);
@@ -84,38 +82,39 @@ export function AppShell() {
 	return (
 		<BasaltAppShell className="relative">
 			<AppSkipLink>Skip to main content</AppSkipLink>
-			{!isMobile ? (
-				<SidebarProvider storageKey={SIDEBAR_KEY}>
-					<Sidebar admin={admin} tenantSwitcher={tenantSwitcher} />
-				</SidebarProvider>
-			) : (
-				<SidebarDrawer
-					open={mobileOpen}
-					onOpenChange={setMobileOpen}
-					id="signoff-navigation"
-					returnFocusRef={menuRef}
-					title="Navigation"
-					description="Choose a page in signoff.now."
-				>
-					<Sidebar
-						admin={admin}
-						tenantSwitcher={tenantSwitcher}
-						onToggle={() => setMobileOpen(false)}
-						onNavigate={() => setMobileOpen(false)}
-						resizable={false}
-					/>
-				</SidebarDrawer>
-			)}
+			<SidebarProvider storageKey={SIDEBAR_KEY}>
+				<Sidebar
+					admin={admin}
+					tenantSwitcher={tenantSwitcher}
+					className="hidden md:flex"
+				/>
+			</SidebarProvider>
+			<SidebarDrawer
+				open={mobileOpen}
+				onOpenChange={setMobileOpen}
+				id="signoff-navigation"
+				returnFocusRef={menuRef}
+				title="Navigation"
+				description="Choose a page in signoff.now."
+			>
+				<Sidebar
+					admin={admin}
+					tenantSwitcher={tenantSwitcher}
+					onToggle={() => setMobileOpen(false)}
+					onNavigate={() => setMobileOpen(false)}
+					resizable={false}
+				/>
+			</SidebarDrawer>
 			<AppMain tabIndex={-1}>
 				<AppHeader
+					titleAs="span"
 					leading={
-						isMobile ? (
-							<AppHeaderMenuButton
-								ref={menuRef}
-								aria-controls="signoff-navigation"
-								onClick={() => setMobileOpen(true)}
-							/>
-						) : undefined
+						<AppHeaderMenuButton
+							ref={menuRef}
+							className="md:hidden"
+							aria-controls="signoff-navigation"
+							onClick={() => setMobileOpen(true)}
+						/>
 					}
 					breadcrumbs={trail}
 					actions={
@@ -143,11 +142,9 @@ export function AppShell() {
 						</>
 					}
 				/>
-				<div className="flex min-h-0 flex-1 flex-col px-basalt-space-lg pb-basalt-space-lg md:px-basalt-layout-sm md:pb-basalt-layout-sm">
-					<ContentIsland className="relative">
-						<Outlet />
-					</ContentIsland>
-				</div>
+				<ContentIsland className="relative">
+					<Outlet />
+				</ContentIsland>
 			</AppMain>
 		</BasaltAppShell>
 	);

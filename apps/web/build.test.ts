@@ -36,7 +36,7 @@ describe("apps/web Bun native build", () => {
 				"utf8",
 			);
 			expect(mainCss).not.toContain("@apply");
-			expect(mainCss).toContain(".col-span-2");
+			expect(mainCss).toContain(".sm\\:col-span-2");
 			expect(mainCss).toContain(".start-basalt-menu-x");
 
 			// XYFlow base rule and local override appear once each in deterministic order.

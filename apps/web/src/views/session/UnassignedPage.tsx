@@ -4,7 +4,7 @@ import { EmptyState } from "@/components/EmptyState";
 
 export function UnassignedPage({ session }: { session: Session }) {
 	return (
-		<div className="flex min-h-svh items-center justify-center bg-basalt-background p-4">
+		<div className="flex min-h-dvh items-center justify-center bg-basalt-background p-4">
 			<EmptyState
 				icon={UserRoundX}
 				title="Waiting for access"

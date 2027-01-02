@@ -160,7 +160,7 @@ function CollectionWorkspace({
 						</div>
 					</div>
 					{items.length ? (
-						<div className="grid gap-4 md:grid-cols-2 xl:grid-cols-3">
+						<div className="grid min-w-0 grid-cols-1 gap-4 md:grid-cols-2 xl:grid-cols-3">
 							{items.map((c) => (
 								<CollectionCard key={c.id} collection={c} />
 							))}
@@ -298,7 +298,7 @@ function CollectionDetail({
 					</>
 				}
 			/>
-			<div className="grid items-center gap-4 rounded-basalt-lg border border-basalt-border bg-basalt-muted/20 px-4 py-3 sm:grid-cols-[minmax(200px,1fr)_auto]">
+			<div className="grid min-w-0 grid-cols-1 items-center gap-4 rounded-basalt-lg border border-basalt-border bg-basalt-muted/20 px-4 py-3 sm:grid-cols-[minmax(200px,1fr)_auto]">
 				<CollectionProgress collection={c} />
 				<p className="flex items-center gap-2 text-xs text-basalt-muted-foreground">
 					<GitMerge className="size-4 text-basalt-success" />
@@ -326,7 +326,7 @@ function CollectionDetail({
 				ids={rows.map((row) => row.pull.id)}
 			>
 				<LayerCard padding="none">
-					<LayerCard.Header divided className="flex-wrap justify-start">
+					<LayerCard.Header divided className="justify-start">
 						<span className="text-xs tabular-nums text-basalt-muted-foreground">
 							{list.selectedIds.size
 								? `${list.selectedIds.size.toLocaleString()} selected`

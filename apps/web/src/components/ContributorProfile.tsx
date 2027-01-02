@@ -41,7 +41,7 @@ export function ContributorProfile({
 			<PopoverTrigger asChild>
 				<Button
 					variant="ghost"
-					className={`h-auto min-w-0 max-w-full justify-start px-1 py-1 text-left ${className ?? ""}`}
+					className={`h-auto min-w-0 max-w-full shrink justify-start whitespace-normal px-1 py-1 text-left ${className ?? ""}`}
 					aria-label={`View ${name}'s profile`}
 					onPointerEnter={(event) => {
 						if (event.pointerType !== "mouse") return;

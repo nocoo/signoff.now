@@ -381,7 +381,7 @@ function PullTableRow({
 				<div className="flex items-center gap-2">
 					<Button
 						variant="link"
-						className="h-auto min-w-0 justify-start whitespace-nowrap p-0 text-left text-xs font-semibold leading-4 text-basalt-foreground"
+						className="h-auto min-w-0 justify-start p-0 text-left text-xs font-semibold leading-4 text-basalt-foreground"
 						aria-label={`Open PR #${pull.number}: ${pull.title}`}
 						onClick={(event) => {
 							onOpen(event.currentTarget);

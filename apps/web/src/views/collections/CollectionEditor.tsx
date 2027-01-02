@@ -137,7 +137,7 @@ export function CollectionEditor({
 								}
 							/>
 						</Field>
-						<div className="grid gap-4 sm:grid-cols-2">
+						<div className="grid min-w-0 grid-cols-1 gap-4 sm:grid-cols-2">
 							<Field label="Icon">
 								<div className="flex flex-wrap gap-1">
 									{Object.entries(COLLECTION_ICONS).map(([value, Icon]) => (

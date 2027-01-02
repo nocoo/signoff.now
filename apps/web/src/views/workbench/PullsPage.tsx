@@ -129,7 +129,7 @@ export function PullsPage() {
 					<PendingWatchList vm={vm} />
 					<LayerCard padding="none" role="region" aria-label="PR results">
 						{vm.selectedCount > 0 ? (
-							<LayerCard.Header divided className="flex-wrap justify-start">
+							<LayerCard.Header divided className="justify-start">
 								<WatchToolbar vm={vm} />
 							</LayerCard.Header>
 						) : null}

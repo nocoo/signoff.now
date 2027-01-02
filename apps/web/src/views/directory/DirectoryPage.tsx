@@ -184,88 +184,90 @@ function MembersTable({
 	const data = vm.data;
 	if (!data) return null;
 	return (
-		<LayerCard padding="none" className="overflow-x-auto">
-			<Table aria-label="Followed members">
-				<TableHeader>
-					<TableRow>
-						<TableHead>Member</TableHead>
-						<TableHead>Linked accounts</TableHead>
-						<TableHead>Teams</TableHead>
-						<TableHead>Tags</TableHead>
-						<TableHead>
-							<span className="sr-only">Actions</span>
-						</TableHead>
-					</TableRow>
-				</TableHeader>
-				<TableBody>
-					{vm.members.map((member) => (
-						<TableRow key={member.id}>
-							<TableCell className="min-w-44">
-								<ContributorProfile
-									source={source}
-									contributorKey={`member:${member.id}`}
-									name={member.name}
-									avatarUrl={member.avatarUrl}
-								/>
-								{member.archivedAt !== null ? (
-									<Badge className="mt-2">Archived</Badge>
-								) : null}
-							</TableCell>
-							<TableCell className="min-w-48 max-w-72">
-								{member.identityKeys.length === 0 ? (
-									<span className="text-xs text-basalt-muted-foreground">
-										No accounts linked
-									</span>
-								) : (
-									<ul className="space-y-2">
-										{data.identities
-											.filter((identity) =>
-												member.identityKeys.includes(identity.key),
-											)
-											.map((identity) => (
-												<li key={identity.key} className="min-w-0 text-xs">
-													<div
-														className="truncate"
-														title={identity.handle ?? identity.name}
-													>
-														{identity.handle ?? identity.name}
-													</div>
-													<div className="truncate text-basalt-muted-foreground">
-														{identity.provider === "ado" ? "ADO" : "GitHub"} ·{" "}
-														{identity.organization}
-													</div>
-												</li>
-											))}
-									</ul>
-								)}
-							</TableCell>
-							<TableCell className="min-w-40">
-								<MemberTeams member={member} data={data} source={source} />
-							</TableCell>
-							<TableCell>
-								<Tags tags={data.tags} ids={member.tagIds} />
-							</TableCell>
-							<TableCell className="min-w-56">
-								<div className="flex flex-wrap items-center justify-end gap-2">
-									{member.archivedAt === null ? (
-										<Button asChild variant="ghost" size="sm">
-											<Link
-												to={insightLink(source, {
-													contributor: `member:${member.id}`,
-												})}
-											>
-												Contributions
-												<ArrowUpRight className="h-3.5 w-3.5" aria-hidden />
-											</Link>
-										</Button>
-									) : null}
-									<RowActions vm={vm} row={member} />
-								</div>
-							</TableCell>
+		<LayerCard padding="none">
+			<div className="overflow-x-auto">
+				<Table aria-label="Followed members">
+					<TableHeader>
+						<TableRow>
+							<TableHead>Member</TableHead>
+							<TableHead>Linked accounts</TableHead>
+							<TableHead>Teams</TableHead>
+							<TableHead>Tags</TableHead>
+							<TableHead>
+								<span className="sr-only">Actions</span>
+							</TableHead>
 						</TableRow>
-					))}
-				</TableBody>
-			</Table>
+					</TableHeader>
+					<TableBody>
+						{vm.members.map((member) => (
+							<TableRow key={member.id}>
+								<TableCell className="min-w-44">
+									<ContributorProfile
+										source={source}
+										contributorKey={`member:${member.id}`}
+										name={member.name}
+										avatarUrl={member.avatarUrl}
+									/>
+									{member.archivedAt !== null ? (
+										<Badge className="mt-2">Archived</Badge>
+									) : null}
+								</TableCell>
+								<TableCell className="min-w-48 max-w-72">
+									{member.identityKeys.length === 0 ? (
+										<span className="text-xs text-basalt-muted-foreground">
+											No accounts linked
+										</span>
+									) : (
+										<ul className="space-y-2">
+											{data.identities
+												.filter((identity) =>
+													member.identityKeys.includes(identity.key),
+												)
+												.map((identity) => (
+													<li key={identity.key} className="min-w-0 text-xs">
+														<div
+															className="truncate"
+															title={identity.handle ?? identity.name}
+														>
+															{identity.handle ?? identity.name}
+														</div>
+														<div className="truncate text-basalt-muted-foreground">
+															{identity.provider === "ado" ? "ADO" : "GitHub"} ·{" "}
+															{identity.organization}
+														</div>
+													</li>
+												))}
+										</ul>
+									)}
+								</TableCell>
+								<TableCell className="min-w-40">
+									<MemberTeams member={member} data={data} source={source} />
+								</TableCell>
+								<TableCell>
+									<Tags tags={data.tags} ids={member.tagIds} />
+								</TableCell>
+								<TableCell className="min-w-56">
+									<div className="flex flex-wrap items-center justify-end gap-2">
+										{member.archivedAt === null ? (
+											<Button asChild variant="ghost" size="sm">
+												<Link
+													to={insightLink(source, {
+														contributor: `member:${member.id}`,
+													})}
+												>
+													Contributions
+													<ArrowUpRight className="h-3.5 w-3.5" aria-hidden />
+												</Link>
+											</Button>
+										) : null}
+										<RowActions vm={vm} row={member} />
+									</div>
+								</TableCell>
+							</TableRow>
+						))}
+					</TableBody>
+				</Table>
+			</div>
 		</LayerCard>
 	);
 }
@@ -370,11 +372,11 @@ function BlockedContributors({ vm }: { vm: DirectoryViewModel }) {
 			</p>
 			{rows.length ? (
 				<ul
-					className="grid gap-2 sm:grid-cols-2 lg:grid-cols-3"
+					className="grid min-w-0 grid-cols-1 gap-2 sm:grid-cols-2 lg:grid-cols-3"
 					aria-label="Hidden contributors"
 				>
 					{rows.map((row) => (
-						<li key={row.key}>
+						<li key={row.key} className="min-w-0">
 							<ContributorProfile
 								source={data.source}
 								contributorKey={row.key}
@@ -402,7 +404,7 @@ function TeamsGrid({
 	const data = vm.data;
 	if (!data) return null;
 	return (
-		<div className="grid gap-4 lg:grid-cols-2 xl:grid-cols-3">
+		<div className="grid min-w-0 grid-cols-1 gap-4 lg:grid-cols-2 xl:grid-cols-3">
 			{vm.teams.map((team) => (
 				<LayerCard
 					key={team.id}
@@ -487,45 +489,47 @@ function TagsTable({
 	source: DataSource;
 }) {
 	return (
-		<LayerCard padding="none" className="overflow-x-auto">
-			<Table aria-label="Directory tags">
-				<TableHeader>
-					<TableRow>
-						<TableHead>Tag</TableHead>
-						<TableHead>Status</TableHead>
-						<TableHead>
-							<span className="sr-only">Actions</span>
-						</TableHead>
-					</TableRow>
-				</TableHeader>
-				<TableBody>
-					{vm.tags.map((tag) => (
-						<TableRow key={tag.id}>
-							<TableCell>
-								<EntityTag tag={tag} />
-							</TableCell>
-							<TableCell>
-								<Badge tone={tag.archivedAt === null ? "success" : "neutral"}>
-									{tag.archivedAt === null ? "Active" : "Archived"}
-								</Badge>
-							</TableCell>
-							<TableCell>
-								<div className="flex flex-wrap items-center justify-end gap-2">
-									{tag.archivedAt === null ? (
-										<Button asChild variant="ghost" size="sm">
-											<Link to={insightLink(source, { tag: tag.id })}>
-												Contributions
-												<ArrowUpRight className="h-3.5 w-3.5" aria-hidden />
-											</Link>
-										</Button>
-									) : null}
-									<RowActions vm={vm} row={tag} />
-								</div>
-							</TableCell>
+		<LayerCard padding="none">
+			<div className="overflow-x-auto">
+				<Table aria-label="Directory tags">
+					<TableHeader>
+						<TableRow>
+							<TableHead>Tag</TableHead>
+							<TableHead>Status</TableHead>
+							<TableHead>
+								<span className="sr-only">Actions</span>
+							</TableHead>
 						</TableRow>
-					))}
-				</TableBody>
-			</Table>
+					</TableHeader>
+					<TableBody>
+						{vm.tags.map((tag) => (
+							<TableRow key={tag.id}>
+								<TableCell>
+									<EntityTag tag={tag} />
+								</TableCell>
+								<TableCell>
+									<Badge tone={tag.archivedAt === null ? "success" : "neutral"}>
+										{tag.archivedAt === null ? "Active" : "Archived"}
+									</Badge>
+								</TableCell>
+								<TableCell>
+									<div className="flex flex-wrap items-center justify-end gap-2">
+										{tag.archivedAt === null ? (
+											<Button asChild variant="ghost" size="sm">
+												<Link to={insightLink(source, { tag: tag.id })}>
+													Contributions
+													<ArrowUpRight className="h-3.5 w-3.5" aria-hidden />
+												</Link>
+											</Button>
+										) : null}
+										<RowActions vm={vm} row={tag} />
+									</div>
+								</TableCell>
+							</TableRow>
+						))}
+					</TableBody>
+				</Table>
+			</div>
 		</LayerCard>
 	);
 }
